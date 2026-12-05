@@ -1,6 +1,6 @@
 # Production module: functional spec
 
-Rebuild of the legacy **Production MIS** (`legacy/production/index.html`, 7,167 lines) and the stand-alone **Matt Weight System** (`legacy/production/weight-system.html`, 2,058 lines). Server code is in `api/src/modules/production`, screens are in `web/src/modules/production`, the schema is in `db/migrations/0009_production.sql`, and the shared calculations are in `api/src/contracts/production.ts`.
+Rebuild of the legacy **Production MIS** (`legacy/production/index.html`, 7,167 lines) and the stand-alone **Matt Weight System** (`legacy/production/weight-system.html`, 2,058 lines). Server code is in `api/src/modules/production`, screens are in `web/src/modules/production`, the schema is in `db/sqlite-archive/0009_production.sql`, and the shared calculations are in `api/src/contracts/production.ts`.
 
 ## 1. Documents
 

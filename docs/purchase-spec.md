@@ -1,6 +1,6 @@
 # Purchase module: functional spec
 
-Rebuild of the legacy **Purchase ERP** (`legacy/erp/index.html`, 5,727 lines, 214 functions). Server code is in `api/src/modules/purchase`, screens are in `web/src/modules/purchase`, the schema is in `db/migrations/0006_purchase.sql`, and the calculation is in `api/src/contracts/purchase.ts` (`calcEntry`, shared by the server and the form preview).
+Rebuild of the legacy **Purchase ERP** (`legacy/erp/index.html`, 5,727 lines, 214 functions). Server code is in `api/src/modules/purchase`, screens are in `web/src/modules/purchase`, the schema is in `db/sqlite-archive/0006_purchase.sql`, and the calculation is in `api/src/contracts/purchase.ts` (`calcEntry`, shared by the server and the form preview).
 
 ## 1. Materials and the calculation
 

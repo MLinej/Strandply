@@ -1,6 +1,6 @@
 # Stock module: functional spec
 
-Rebuild of the legacy **Stock Management** app (`legacy/stock/index.html`, 2,436 lines, SKU Master v8). Server code is in `api/src/modules/stock`, screens are in `web/src/modules/stock`, and the schema is in `db/migrations/0008_stock.sql`.
+Rebuild of the legacy **Stock Management** app (`legacy/stock/index.html`, 2,436 lines, SKU Master v8). Server code is in `api/src/modules/stock`, screens are in `web/src/modules/stock`, and the schema is in `db/sqlite-archive/0008_stock.sql`.
 
 ## 1. Items, SKU codes and movements
 

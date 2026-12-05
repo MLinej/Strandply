@@ -15,7 +15,7 @@ const VENDOR_PAGES = ['vendors', 'vendor_reports', 'vendor_masters', 'vendor_set
 
 export const UPGRADES: Upgrade[] = [
   {
-    // Same as db/migrations/0005_vendors.sql on an existing database.
+    // Same as db/sqlite-archive/0005_vendors.sql on an existing database.
     name: '0005_vendors',
     apply(data, seed) {
       // Admin gets the whole Vendors module; Management can view vendors and reports (the new defaults).
@@ -56,7 +56,7 @@ function grant(data: Partial<MemoryData>, roles: string[], pages: readonly strin
 const PURCHASE_PAGES = ['purchase_dashboard', 'purchase_entries', 'purchase_orders', 'purchase_notes', 'purchase_inventory'] as const;
 
 UPGRADES.push({
-  // Same as db/migrations/0006_purchase.sql on an existing database. The new tables come from the seed.
+  // Same as db/sqlite-archive/0006_purchase.sql on an existing database. The new tables come from the seed.
   name: '0006_purchase',
   apply(data, seed) {
     grant(data, ['superadmin', 'admin'], PURCHASE_PAGES, ['purchase_approve']);
@@ -73,7 +73,7 @@ UPGRADES.push({
 const STORES_PAGES = ['stores_dashboard', 'stores_gate', 'stores_grn', 'stores_accounting', 'stores_reports', 'stores_settings'] as const;
 
 UPGRADES.push({
-  // Same as db/migrations/0007_stores.sql on an existing database. The new tables come from the seed.
+  // Same as db/sqlite-archive/0007_stores.sql on an existing database. The new tables come from the seed.
   name: '0007_stores',
   apply(data, seed) {
     grant(data, ['superadmin', 'admin'], STORES_PAGES, ['stores_review', 'stores_approve', 'stores_account']);
@@ -86,7 +86,7 @@ UPGRADES.push({
 const STOCK_PAGES = ['stock_dashboard', 'stock_slips', 'stock_ledger', 'stock_reclass', 'stock_masters'] as const;
 
 UPGRADES.push({
-  // Same as db/migrations/0008_stock.sql on an existing database. The new tables come from the seed.
+  // Same as db/sqlite-archive/0008_stock.sql on an existing database. The new tables come from the seed.
   name: '0008_stock',
   apply(data, seed) {
     grant(data, ['superadmin', 'admin'], STOCK_PAGES);
@@ -99,7 +99,7 @@ UPGRADES.push({
 const PRODUCTION_PAGES = ['production_dashboard', 'production_planning', 'production_press', 'production_matt', 'production_materials', 'production_settings'] as const;
 
 UPGRADES.push({
-  // Same as db/migrations/0009_production.sql on an existing database. The new tables come from the seed.
+  // Same as db/sqlite-archive/0009_production.sql on an existing database. The new tables come from the seed.
   name: '0009_production',
   apply(data, seed) {
     grant(data, ['superadmin', 'admin'], PRODUCTION_PAGES, ['production_review', 'production_approve']);
@@ -112,7 +112,7 @@ UPGRADES.push({
 const SALES_PAGES = ['sales_dashboard', 'sales_masters', 'sales_proforma', 'sales_orders', 'sales_invoices', 'sales_dispatch', 'sales_reports', 'sales_settings'] as const;
 
 UPGRADES.push({
-  // Same as db/migrations/0010_sales.sql on an existing database. The new tables come from the seed.
+  // Same as db/sqlite-archive/0010_sales.sql on an existing database. The new tables come from the seed.
   name: '0010_sales',
   apply(data, seed) {
     grant(data, ['superadmin', 'admin'], SALES_PAGES, ['sales_approve']);
@@ -129,7 +129,7 @@ UPGRADES.push({
 const CRM_PAGES = ['crm_dashboard', 'crm_leads', 'crm_followups', 'crm_customers', 'crm_pipeline', 'crm_masters', 'crm_reports'] as const;
 
 UPGRADES.push({
-  // Same as db/migrations/0011_crm.sql on an existing database. The new tables come from the seed.
+  // Same as db/sqlite-archive/0011_crm.sql on an existing database. The new tables come from the seed.
   name: '0011_crm',
   apply(data, seed) {
     grant(data, ['superadmin', 'admin'], CRM_PAGES);
@@ -148,7 +148,7 @@ UPGRADES.push({
 const TRANSPORT_PAGES = ['transport_dashboard', 'transport_freight', 'transport_masters', 'transport_reports'] as const;
 
 UPGRADES.push({
-  // Same as db/migrations/0012_transport.sql on an existing database. The new tables come from the seed.
+  // Same as db/sqlite-archive/0012_transport.sql on an existing database. The new tables come from the seed.
   name: '0012_transport',
   apply(data, seed) {
     grant(data, ['superadmin', 'admin'], TRANSPORT_PAGES, ['transport_approve']);
@@ -164,7 +164,7 @@ UPGRADES.push({
 const MAINTENANCE_PAGES = ['maintenance_dashboard', 'maintenance_orders', 'maintenance_masters', 'maintenance_reports'] as const;
 
 UPGRADES.push({
-  // Same as db/migrations/0013_maintenance.sql on an existing database. The new tables come from the seed.
+  // Same as db/sqlite-archive/0013_maintenance.sql on an existing database. The new tables come from the seed.
   name: '0013_maintenance',
   apply(data, seed) {
     grant(data, ['superadmin', 'admin'], MAINTENANCE_PAGES);
@@ -179,7 +179,7 @@ UPGRADES.push({
 const ELECTRICITY_PAGES = ['electricity_dashboard', 'electricity_readings', 'electricity_reports', 'electricity_bills', 'electricity_settings'] as const;
 
 UPGRADES.push({
-  // Same as db/migrations/0014_electricity.sql on an existing database. The new tables come from the seed.
+  // Same as db/sqlite-archive/0014_electricity.sql on an existing database. The new tables come from the seed.
   name: '0014_electricity',
   apply(data, seed) {
     grant(data, ['superadmin', 'admin'], ELECTRICITY_PAGES);
@@ -194,7 +194,7 @@ UPGRADES.push({
 const COMPLAINTS_PAGES = ['complaints_dashboard', 'complaints_register', 'complaints_reports', 'complaints_masters'] as const;
 
 UPGRADES.push({
-  // Same as db/migrations/0015_complaints.sql on an existing database. The new tables come from the seed.
+  // Same as db/sqlite-archive/0015_complaints.sql on an existing database. The new tables come from the seed.
   name: '0015_complaints',
   apply(data, seed) {
     grant(data, ['superadmin', 'admin'], COMPLAINTS_PAGES);
@@ -210,7 +210,7 @@ UPGRADES.push({
 const DWPAS_PAGES = ['dwpas_dashboard', 'dwpas_plans', 'dwpas_reports', 'dwpas_masters'] as const;
 
 UPGRADES.push({
-  // Same as db/migrations/0016_dwpas.sql on an existing database. The new tables come from the seed.
+  // Same as db/sqlite-archive/0016_dwpas.sql on an existing database. The new tables come from the seed.
   name: '0016_dwpas',
   apply(data, seed) {
     grant(data, ['superadmin', 'admin'], DWPAS_PAGES, ['dwpas_approve']);
@@ -221,7 +221,7 @@ UPGRADES.push({
 });
 
 UPGRADES.push({
-  // Same as db/migrations/0017_hub.sql on an existing database: only role permissions.
+  // Same as db/sqlite-archive/0017_hub.sql on an existing database: only role permissions.
   name: '0017_hub',
   apply(data) {
     grant(data, ['superadmin', 'admin'], ['hub_dashboard', 'hub_modules', 'hub_periodic', 'hub_sources']);
@@ -230,7 +230,7 @@ UPGRADES.push({
 });
 
 UPGRADES.push({
-  // Same as db/migrations/0018_change_requests.sql on an existing database.
+  // Same as db/sqlite-archive/0018_change_requests.sql on an existing database.
   name: '0018_change_requests',
   apply(data) {
     for (const v of data.vendors ?? []) {
@@ -289,7 +289,7 @@ UPGRADES.push({
 });
 
 UPGRADES.push({
-  // Same as db/migrations/0019_item_weight.sql on an existing database.
+  // Same as db/sqlite-archive/0019_item_weight.sql on an existing database.
   name: '0019_item_weight',
   apply(data) {
     // Each item takes its latest weight-chart weight; the weight chart itself is no longer used.

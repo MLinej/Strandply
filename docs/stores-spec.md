@@ -1,6 +1,6 @@
 # Stores module: functional spec
 
-Rebuild of the legacy **Stores – MRN & GRN** app (`legacy/stores/index.html`, 2,008 lines, 103 functions). Server code is in `api/src/modules/stores`, screens are in `web/src/modules/stores`, and the schema is in `db/migrations/0007_stores.sql`.
+Rebuild of the legacy **Stores – MRN & GRN** app (`legacy/stores/index.html`, 2,008 lines, 103 functions). Server code is in `api/src/modules/stores`, screens are in `web/src/modules/stores`, and the schema is in `db/sqlite-archive/0007_stores.sql`.
 
 ## 1. The flow
 

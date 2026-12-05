@@ -1,4 +1,4 @@
-// Item (SKU group) master from the legacy Stock app (SKU Master v8). Same rows as the seed in db/migrations/0008_stock.sql.
+// Item (SKU group) master from the legacy Stock app (SKU Master v8). Same rows as the seed in db/sqlite-archive/0008_stock.sql.
 // A full SKU code is prefix + 2-digit thickness (OC-611 + 12 = OC-61112); groups without thicknesses are fixed codes.
 import type { SkuGroup } from '../contracts/stock';
 

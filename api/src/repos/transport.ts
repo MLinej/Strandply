@@ -1,5 +1,5 @@
 // Repo interfaces for the Transport module (shared record-table shape). Quotes and the approval trail live inside
-// the rate comparison here; in D1 they are child tables (db/migrations/0012_transport.sql).
+// the rate comparison here; in D1 they are child tables (db/sqlite-archive/0012_transport.sql).
 import type { FreightOrder, Inquiry, RateComparison, Transporter, TransporterFilters, VehicleType } from '../contracts/transport';
 import type { RecordTable } from './record-table';
 

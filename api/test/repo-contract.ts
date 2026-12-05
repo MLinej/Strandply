@@ -1,11 +1,12 @@
 // Shared repo contract. Any DataLayer implementation must pass it.
-// Today: memory (repo-contract.memory.test.ts). TODO(d1): add repo-contract.d1.test.ts against a local D1.
+// Implementations: memory (repo-contract.memory.test.ts) and PostgreSQL (repo-contract.pg.test.ts).
 import { describe, expect, it } from 'vitest';
 import type { Courier, Dispatch, Party, Product, SampleRequest, SampleRequestItem, State } from '../src/contracts/sampletrack';
 import type { TncClause, Vendor, VendorCategory, VendorProduct } from '../src/contracts/vendors';
 import type { PurchaseDocument, PurchaseOrder } from '../src/contracts/purchase';
 import { grn, mrn, productionFixtures, salesFixtures, crmFixtures, purchaseEntry, stockFixtures, transportFixtures, maintenanceFixtures, electricityFixtures, complaintFixtures, dwpasFixtures } from './helpers';
 import { DEFAULT_ROLE_PERMISSIONS } from '../src/domain/access';
+import { REF_SALES_ITEMS } from '../src/seed/sales-items';
 import { UniqueViolationError, type ActivityEntry, type DataLayer, type NewUser, type Session } from '../src/repos';
 
 /** Returns an EMPTY data layer (no users, sessions, permissions or activity). */
@@ -133,6 +134,9 @@ export function runRepoContract(name: string, makeEmpty: DataLayerFactory) {
     describe('sessions', () => {
       it('create, get by hash, touch, delete, deleteByUser', async () => {
         const { repos } = await makeEmpty();
+        // Sessions belong to real users (a foreign key in SQL).
+        await repos.users.create(user('u1'));
+        await repos.users.create(user('u2'));
         await repos.sessions.create(session('s1', 'u1'));
         await repos.sessions.create(session('s2', 'u1'));
         await repos.sessions.create(session('s3', 'u2'));
@@ -158,6 +162,7 @@ export function runRepoContract(name: string, makeEmpty: DataLayerFactory) {
           updatedAt: ts,
           updatedBy: null,
         });
+        await repos.users.create(user('u1')); // updatedBy points at a real user
         await repos.rolePermissions.upsert(row('dispatch', at(1)));
         await repos.rolePermissions.upsert(row('admin', at(1)));
         await repos.rolePermissions.upsert({
@@ -179,6 +184,7 @@ export function runRepoContract(name: string, makeEmpty: DataLayerFactory) {
     describe('activity', () => {
       it('lists newest first with filters and a [from, to) range', async () => {
         const { repos } = await makeEmpty();
+        await repos.users.create(user('u1'));
         await repos.activity.append(entry('e1', '2026-10-01T10:00:00.000Z', { userId: 'u1', userName: 'Asha' }));
         await repos.activity.append(entry('e2', '2026-10-02T10:00:00.000Z', { action: 'Edit', entityType: 'user' }));
         await repos.activity.append(entry('e3', '2026-10-03T10:00:00.000Z', { details: 'special thing' }));
@@ -199,6 +205,36 @@ export function runRepoContract(name: string, makeEmpty: DataLayerFactory) {
         await repos.activity.append(entry('new', at(3)));
         expect(await repos.activity.purgeBefore(at(2))).toBe(1);
         expect((await repos.activity.list({})).rows.map((e) => e.id)).toEqual(['new', 'edge']);
+      });
+    });
+
+    describe('settings and counters', () => {
+      it('counters: next increments from 0, per name; rolled back with the unit of work', async () => {
+        const { repos, uow } = await makeEmpty();
+        expect(await repos.counters.current('REQ')).toBe(0);
+        expect(await repos.counters.next('REQ', at(1))).toBe(1);
+        expect(await repos.counters.next('REQ', at(2))).toBe(2);
+        expect(await repos.counters.next('DSP', at(2))).toBe(1);
+        await expect(
+          uow.run(async (tx) => {
+            await tx.counters.next('REQ', at(3));
+            throw new Error('insert failed');
+          }),
+        ).rejects.toThrow();
+        expect(await repos.counters.current('REQ')).toBe(2);
+      });
+
+      it('settings: getMany returns only existing keys; set inserts then replaces, keeping created*', async () => {
+        const { repos } = await makeEmpty();
+        await repos.users.create(user('u1')); // createdBy points at a real user
+        await repos.settings.set('company.name', 'Acme', 'u1', at(1));
+        await repos.settings.set('sheets.interval_min', 15, null, at(1));
+        const replaced = await repos.settings.set('company.name', 'Acme LLP', 'u2', at(2));
+        expect(replaced).toMatchObject({ value: 'Acme LLP', createdBy: 'u1', createdAt: at(1), updatedAt: at(2) });
+        expect(await repos.settings.getMany(['company.name', 'sheets.interval_min', 'missing'])).toEqual({
+          'company.name': 'Acme LLP',
+          'sheets.interval_min': 15,
+        });
       });
     });
 
@@ -280,6 +316,10 @@ export function runRepoContract(name: string, makeEmpty: DataLayerFactory) {
  */
 export interface MasterSeed {
   states: State[];
+  /** Rows the requests and dispatches point at (foreign keys in SQL). */
+  parties?: Party[];
+  products?: Product[];
+  couriers?: Courier[];
   requests?: SampleRequest[];
   requestItems?: SampleRequestItem[];
   dispatches?: Dispatch[];
@@ -482,6 +522,9 @@ export function runMasterRepoContract(name: string, makeWith: (seed: MasterSeed)
       });
       const { repos } = await makeWith({
         states,
+        parties: [{ ...party('pa'), deletedAt: null }, { ...party('pb'), deletedAt: null }],
+        products: [{ ...product('prod'), deletedAt: null }],
+        couriers: [{ ...courier('cx'), deletedAt: null }],
         requests: [request('r1', 'pa'), request('r2', 'pa'), request('r3', 'pa', del), request('r4', 'pb')],
         requestItems: [
           line('r1-1', 'r1', 'prod'),
@@ -569,21 +612,6 @@ export function runWorkflowRepoContract(name: string, makeEmpty: DataLayerFactor
   }
 
   describe(`repo contract (workflow): ${name}`, () => {
-    it('counters: next increments from 0, per name; rolled back with the unit of work', async () => {
-      const { repos, uow } = await makeEmpty();
-      expect(await repos.counters.current('REQ')).toBe(0);
-      expect(await repos.counters.next('REQ', at(1))).toBe(1);
-      expect(await repos.counters.next('REQ', at(2))).toBe(2);
-      expect(await repos.counters.next('DSP', at(2))).toBe(1);
-      await expect(
-        uow.run(async (tx) => {
-          await tx.counters.next('REQ', at(3));
-          throw new Error('insert failed');
-        }),
-      ).rejects.toThrow();
-      expect(await repos.counters.current('REQ')).toBe(2);
-    });
-
     it('requests: views join party, requester and ordered live lines', async () => {
       const { repos } = await seeded();
       const v = await repos.requests.getView('r1');
@@ -698,18 +726,6 @@ export function runWorkflowRepoContract(name: string, makeEmpty: DataLayerFactor
       expect(await repos.usage.requestDispatches('r1')).toBe(0);
     });
 
-    it('settings: getMany returns only existing keys; set inserts then replaces, keeping created*', async () => {
-      const { repos } = await makeEmpty();
-      await repos.settings.set('company.name', 'Acme', 'u1', at(1));
-      await repos.settings.set('sheets.interval_min', 15, null, at(1));
-      const replaced = await repos.settings.set('company.name', 'Acme LLP', 'u2', at(2));
-      expect(replaced).toMatchObject({ value: 'Acme LLP', createdBy: 'u1', createdAt: at(1), updatedAt: at(2) });
-      expect(await repos.settings.getMany(['company.name', 'sheets.interval_min', 'missing'])).toEqual({
-        'company.name': 'Acme LLP',
-        'sheets.interval_min': 15,
-      });
-    });
-
     it('notifications: create and list newest first with filters', async () => {
       const { repos } = await makeEmpty();
       const n = (id: string, createdAt: string, entityId: string | null) => ({
@@ -724,6 +740,8 @@ export function runWorkflowRepoContract(name: string, makeEmpty: DataLayerFactor
         createdAt,
         updatedAt: createdAt,
       });
+      await repos.users.create(user('u1')); // read state and targets belong to real users
+      await repos.users.create(user('u2'));
       await repos.notifications.create(n('n1', at(1), 'r1'));
       await repos.notifications.create(n('n2', at(2), null));
       expect((await repos.notifications.list({})).rows.map((x) => x.id)).toEqual(['n2', 'n1']);
@@ -787,6 +805,8 @@ export function runVendorRepoContract(name: string, make: DataLayerFactory) {
 
     it('products: code and name unique; filter by category; count per category', async () => {
       const { repos } = await make();
+      await repos.vendorCategories.create(cat('c1', 'Resin', 1)); // products belong to real categories
+      await repos.vendorCategories.create(cat('c2', 'Timber', 2));
       await repos.vendorProducts.create(product('p1', 'P-1', 'MDI Resin', 'c1'));
       await repos.vendorProducts.create(product('p2', 'P-2', 'Dry Strands', 'c2'));
       await expect(repos.vendorProducts.create(product('p3', 'p-1', 'Other', 'c1'))).rejects.toBeInstanceOf(UniqueViolationError);
@@ -798,9 +818,14 @@ export function runVendorRepoContract(name: string, make: DataLayerFactory) {
 
     it('vendors: filters (status, categoryId, state ignoring case), code unique, counts', async () => {
       const { repos } = await make();
+      // Linked categories and products exist.
+      await repos.vendorCategories.create(cat('c1', 'Resin', 1));
+      await repos.vendorCategories.create(cat('c2', 'Timber', 2));
+      await repos.vendorProducts.create(product('p1', 'P-1', 'MDI Resin', 'c1'));
+      await repos.vendorProducts.create(product('p2', 'P-2', 'Dry Strands', 'c2'));
       await repos.vendors.create(vendor('v1', { status: 'active', categoryIds: ['c1'], productIds: ['p1'], state: 'Gujarat', rating: 4 }));
       await repos.vendors.create(vendor('v2', { categoryIds: ['c1', 'c2'], productIds: ['p1', 'p2'], state: 'Maharashtra', rating: 5 }));
-      await repos.vendors.create(vendor('v3', { status: 'blacklisted', categoryIds: ['c2'] }));
+      await repos.vendors.create(vendor('v3', { status: 'blacklisted', blacklistReason: 'Quality', categoryIds: ['c2'] }));
       await expect(repos.vendors.create(vendor('v4', { code: 'v1' }))).rejects.toBeInstanceOf(UniqueViolationError);
       const ids = async (filters: object, sort?: string) => (await repos.vendors.list({ filters, sort })).rows.map((v) => v.id);
       expect(await ids({ status: 'active' })).toEqual(['v1']);
@@ -882,6 +907,7 @@ export function runPurchaseRepoContract(name: string, make: DataLayerFactory) {
       const doc = (id: string, entryId: string | null, type: PurchaseDocument['type']): Omit<PurchaseDocument, 'deletedAt'> => ({
         id, name: `${id}.pdf`, type, mime: 'application/pdf', sizeBytes: 1, blobKey: id, entryId, ...audit,
       });
+      await repos.purchaseEntries.create(entry('e1')); // documents attach to a real entry
       await repos.purchaseDocuments.create(doc('d1', 'e1', 'Invoice'));
       await repos.purchaseDocuments.create(doc('d2', 'e1', 'Photo'));
       await repos.purchaseDocuments.create(doc('d3', null, 'Invoice'));
@@ -930,10 +956,12 @@ export function runStoresRepoContract(name: string, make: DataLayerFactory) {
 
     it('GRNs: lookup by MRN; status / accounted filters; counts per status', async () => {
       const { repos } = await make();
-      const m = mrn('m', 1);
+      // Each GRN receives a real MRN (and its lines).
+      const [m, m2, m3] = [mrn('m', 1), mrn('m2', 2), mrn('m3', 3)];
+      for (const x of [m, m2, m3]) await repos.mrns.create(row(x));
       await repos.grns.create(row(grn('g1', 1, m)));
-      await repos.grns.create(row(grn('g2', 2, { ...m, id: 'm2' }, { status: 'approved', createdAt: at(1) })));
-      await repos.grns.create(row(grn('g3', 3, { ...m, id: 'm3' }, { status: 'approved', accounted: true, voucherNo: 'V1', createdAt: at(2) })));
+      await repos.grns.create(row(grn('g2', 2, m2, { status: 'approved', createdAt: at(1) })));
+      await repos.grns.create(row(grn('g3', 3, m3, { status: 'approved', accounted: true, voucherNo: 'V1', createdAt: at(2) })));
       await expect(repos.grns.create(row(grn('g4', 1, m)))).rejects.toBeInstanceOf(UniqueViolationError);
       expect((await repos.grns.getByMrn('m2'))?.id).toBe('g2');
       expect((await repos.grns.getByGrnNo('grn/26-27/0003'))?.id).toBe('g3');
@@ -956,6 +984,11 @@ export function runStockRepoContract(name: string, make: DataLayerFactory) {
     id, prefix, label: prefix, family: 'OC' as const, dept: 'Stock (GRA)' as const, size: null, grade: null, unit: 'pcs', thicknesses: ['12'], sortOrder, createdBy: null, createdAt: at(0), updatedAt: at(0),
   });
 
+  /** The fixtures' SKU groups (reference data in a real database). */
+  const fixtureGroups = async (repos: DataLayer['repos']) => {
+    for (const [i, prefix] of ['OC-611', 'OC-I01', 'OC-621', 'RM-05000'].entries()) await repos.skuGroups.create({ ...group(`skug-${prefix.toLowerCase()}`, prefix, i + 1) });
+  };
+
   describe(`repo contract (stock): ${name}`, () => {
     it('groups: prefix unique ignoring case; listAll by sortOrder', async () => {
       const { repos } = await make();
@@ -970,6 +1003,7 @@ export function runStockRepoContract(name: string, make: DataLayerFactory) {
 
     it('slips: search both SKUs, type / date / sku filters; listAll oldest first; soft delete', async () => {
       const { repos } = await make();
+      await fixtureGroups(repos);
       const f = stockFixtures();
       const s1 = f.skSlips[0]!;
       await repos.stockSlips.create(strip({ ...s1, id: 'b', date: '2026-09-20', slipNo: 'MRS/2026/001', type: 'SRS' as const }));
@@ -986,6 +1020,7 @@ export function runStockRepoContract(name: string, make: DataLayerFactory) {
 
     it('opening and reclass: listAll oldest first, soft delete', async () => {
       const { repos } = await make();
+      await fixtureGroups(repos);
       const f = stockFixtures();
       for (const o of [...f.skOpening].reverse()) await repos.stockOpening.create(strip(o));
       await repos.reclasses.create(strip(f.skReclass[0]!));
@@ -1022,12 +1057,37 @@ export function runProductionRepoContract(name: string, make: DataLayerFactory) 
       expect(await ids({})).toEqual(['hp-1']);
     });
 
+    it('every report kind reads back exactly as saved, lines included', async () => {
+      const { repos } = await make();
+      const f = productionFixtures();
+      // Lots point at purchase entries.
+      for (const id of ['pe-1', 'pe-2']) await repos.purchaseEntries.create(strip(purchaseEntry(id)));
+      const roundTrip = async <T extends { id: string; deletedAt: string | null }>(repo: { create(r: never): Promise<T>; getById(id: string): Promise<T | null> }, row: T) => {
+        await repo.create(strip(row) as never);
+        expect(await repo.getById(row.id)).toEqual({ ...row, deletedAt: null });
+      };
+      await roundTrip(repos.prodHotpress, f.prHotpress[0]!);
+      await roundTrip(repos.prodCutting, f.prCutting[0]!);
+      await roundTrip(repos.prodChipping, f.prChipping[0]!);
+      await roundTrip(repos.wipBatches, f.prWip[0]!);
+      await roundTrip(repos.prodResin, f.prResin[0]!);
+      await roundTrip(repos.mattBatches, f.prMatt[0]!);
+      await roundTrip(repos.prodPlans, f.prPlans[0]!);
+      await roundTrip(repos.prodSummary, f.prSummary[0]!);
+      await roundTrip(repos.prodMdo, f.prMdo[0]!);
+      // Lines are replaced by an update.
+      const hp = f.prHotpress[0]!;
+      const charges = [{ ...hp.charges[0]!, pcs: 1 }];
+      expect((await repos.prodHotpress.update(hp.id, { charges, updatedAt: at(5) }))?.charges).toEqual(charges);
+    });
+
     it('matt batches and WIP: status filter, lookup by chipping, adjustments oldest first', async () => {
       const { repos } = await make();
       const f = productionFixtures();
       await repos.mattBatches.create(strip(f.prMatt[0]!));
       await repos.mattBatches.create(strip({ ...f.prMatt[0]!, id: 'm2', docNo: 'MWB-0002', status: 'closed' as const }));
       expect((await repos.mattBatches.list({ filters: { status: 'closed' } })).rows.map((r) => r.id)).toEqual(['m2']);
+      await repos.prodChipping.create(strip({ ...f.prChipping[0]!, lots: [] })); // the WIP batch's chipping report
       await repos.wipBatches.create(strip(f.prWip[0]!));
       expect((await repos.wipBatches.getByChipping('ch-1'))?.docNo).toBe('WIP-0001');
       await repos.wipAdjustments.create({ id: 'a2', wipId: 'wip-1', date: '2026-09-25', qty: 5, reason: 'x', createdBy: null, createdAt: at(2), updatedAt: at(2) });
@@ -1041,6 +1101,13 @@ export function runSalesRepoContract(name: string, make: DataLayerFactory) {
   const strip = <T extends { deletedAt: string | null }>(r: T) => {
     const { deletedAt: _d, ...rest } = r;
     return rest;
+  };
+
+  /** What the documents point at: their parties, item sli-1 and the approving user. */
+  const salesParents = async (repos: DataLayer['repos']) => {
+    for (const c of salesFixtures().slCustomers) await repos.salesCustomers.create(strip(c));
+    await repos.salesItems.create({ ...REF_SALES_ITEMS[0]!, weightKg: 0, createdBy: null, createdAt: at(0), updatedAt: at(0) });
+    await repos.users.create(user('u-admin'));
   };
 
   describe(`repo contract (sales): ${name}`, () => {
@@ -1059,6 +1126,7 @@ export function runSalesRepoContract(name: string, make: DataLayerFactory) {
 
     it('documents: number unique; firm / status / date / FY filters; numeric number sort; search by party and PO', async () => {
       const { repos } = await make();
+      await salesParents(repos);
       const f = salesFixtures();
       for (const o of f.slOrders) await repos.salesOrders.create(strip(o));
       await repos.salesOrders.create(strip({ ...f.slOrders[0]!, id: 'so-10', soNo: 'SO/10/26-27', date: '2026-03-20', firm: 'osb' as const, status: 'cancelled' as const, createdAt: at(1) }));
@@ -1075,12 +1143,18 @@ export function runSalesRepoContract(name: string, make: DataLayerFactory) {
       expect((await repos.salesOrders.getByNo('SO/2/26-27'))?.id).toBe('so-2');
 
       for (const i of f.slInvoices) await repos.salesInvoices.create(strip(i));
+      // Documents read back exactly as saved: lines, dispatch details, every field.
+      expect(await repos.salesOrders.getById('so-1')).toEqual({ ...f.slOrders[0]!, deletedAt: null });
+      expect(await repos.salesInvoices.getById('inv-2')).toEqual({ ...f.slInvoices[1]!, deletedAt: null });
+      await repos.proformas.create(strip(f.slProformas[0]!));
+      expect(await repos.proformas.getById(f.slProformas[0]!.id)).toEqual({ ...f.slProformas[0]!, deletedAt: null });
       expect((await repos.salesInvoices.list({ filters: { status: 'approved' } })).rows.map((r) => r.id)).toEqual(['inv-2']);
       expect((await repos.salesInvoices.list({ sort: 'totalPaise' })).rows.map((r) => r.id)).toEqual(['inv-2', 'inv-1']);
     });
 
     it('price entries, FG stock and inter-company: create, update, soft delete; inter-company date filter', async () => {
       const { repos } = await make();
+      await salesParents(repos);
       const f = salesFixtures();
       await repos.salesPrices.create(strip(f.slPrices[0]!));
       await repos.salesPrices.update('pl-1', { ratePaise: 45000, updatedAt: at(1) });
@@ -1115,6 +1189,7 @@ export function runCrmRepoContract(name: string, make: DataLayerFactory) {
       expect(await ids({ filters: { converted: true } })).toEqual(['crl-b']);
       expect(await ids({ filters: { stage: 'Qualified' } })).toEqual(['crl-b']);
       expect(await ids({ q: 'zeta' })).toEqual(['crl-c']);
+      for (const c of f.crmCustomers) await repos.crmCustomers.create(strip(c)); // follow-ups belong to real customers
       for (const x of f.crmFollowups) await repos.crmFollowups.create(strip(x));
       expect((await repos.crmFollowups.list({ filters: { from: '2026-09-21', customerId: 'crc-a' } })).rows.map((r) => r.id)).toEqual(['fu-2', 'fu-1']);
       expect((await repos.crmFollowups.list({ filters: { status: 'Completed' } })).rows.map((r) => r.id)).toEqual(['fu-3']);
@@ -1123,6 +1198,9 @@ export function runCrmRepoContract(name: string, make: DataLayerFactory) {
     it('unique quotation and order numbers and master names; soft delete hides rows', async () => {
       const { repos } = await make();
       const f = crmFixtures();
+      // A quotation belongs to a real customer and opportunity.
+      for (const c of f.crmCustomers) await repos.crmCustomers.create(strip(c));
+      for (const o of f.crmOpportunities) await repos.crmOpportunities.create(strip(o));
       await repos.crmQuotations.create(strip(f.crmQuotations[0]!));
       await expect(repos.crmQuotations.create(strip({ ...f.crmQuotations[0]!, id: 'qt-2', quoteNo: 'qt/26-27/0001' }))).rejects.toBeInstanceOf(UniqueViolationError);
       await repos.crmCampaigns.create(strip(f.crmCampaigns[0]!));
@@ -1146,6 +1224,7 @@ export function runTransportRepoContract(name: string, make: DataLayerFactory) {
       const { repos } = await make();
       const f = transportFixtures();
       for (const t of f.trTransporters) await repos.trTransporters.create(strip(t));
+      expect(await repos.trTransporters.getById('trt-a')).toEqual({ ...f.trTransporters[0]!, deletedAt: null });
       await repos.trTransporters.update('trt-b', { operatingCities: [{ city: 'Pune', state: null, pincode: null }], updatedAt: at(1) });
       const ids = async (q: object) => (await repos.trTransporters.list(q)).rows.map((r) => r.id);
       expect(await ids({})).toEqual(['trt-a', 'trt-b', 'trt-c']);
@@ -1160,17 +1239,21 @@ export function runTransportRepoContract(name: string, make: DataLayerFactory) {
     it('inquiries, comparisons and orders: status and date filters, newest first; soft delete frees the number', async () => {
       const { repos } = await make();
       const f = transportFixtures();
+      for (const t of f.trTransporters) await repos.trTransporters.create(strip(t)); // quoted and ordered transporters exist
       for (const i of f.trInquiries) await repos.trInquiries.create(strip(i));
+      expect(await repos.trInquiries.getById(f.trInquiries[0]!.id)).toEqual({ ...f.trInquiries[0]!, deletedAt: null });
       const ids = async (q: object) => (await repos.trInquiries.list(q)).rows.map((r) => r.id);
       expect(await ids({ filters: { status: 'open' } })).toEqual(['inq-5', 'inq-1']);
       expect(await ids({ filters: { from: '2026-09-23', to: '2026-09-24' } })).toEqual(['inq-4', 'inq-3']);
       for (const rc of f.trRateCmps) await repos.trRateCmps.create(strip(rc));
+      expect(await repos.trRateCmps.getById(f.trRateCmps[0]!.id)).toEqual({ ...f.trRateCmps[0]!, deletedAt: null });
       expect((await repos.trRateCmps.list({ filters: { inquiryId: 'inq-2' } })).rows.map((r) => r.id)).toEqual(['rc-2']);
       expect((await repos.trRateCmps.list({ filters: { status: 'approved' } })).total).toBe(2);
       await repos.trOrders.create(strip(f.trOrders[0]!));
       await expect(repos.trOrders.create(strip({ ...f.trOrders[0]!, id: 'sfo-2', orderNo: 'sfo-26-001' }))).rejects.toBeInstanceOf(UniqueViolationError);
       await repos.trOrders.softDelete('sfo-1', at(1));
       await repos.trOrders.create(strip({ ...f.trOrders[0]!, id: 'sfo-3' }));
+      expect(await repos.trOrders.getById('sfo-3')).toEqual({ ...f.trOrders[0]!, id: 'sfo-3', deletedAt: null });
       expect((await repos.trOrders.list({ filters: { transporterId: 'trt-a' } })).rows.map((r) => r.id)).toEqual(['sfo-3']);
     });
   });
@@ -1186,6 +1269,9 @@ export function runMaintenanceRepoContract(name: string, make: DataLayerFactory)
     it('work orders: unique number, newest first, status / area / overdue-as-of / raised-date filters, search', async () => {
       const { repos } = await make();
       for (const w of maintenanceFixtures().mtWorkOrders) await repos.mtWorkOrders.create(strip(w));
+      for (const w of maintenanceFixtures().mtWorkOrders) expect(await repos.mtWorkOrders.getById(w.id)).toEqual({ ...w, deletedAt: null }); // timeline too
+      const woPhotos = [{ id: 'wp-1', name: 'pump.jpg', mime: 'image/jpeg', sizeBytes: 5, uploadedAt: at(5), uploadedBy: null, uploadedByName: 'Ravi' }];
+      expect((await repos.mtWorkOrders.update('wo-a', { photos: woPhotos, updatedAt: at(5) }))?.photos).toEqual(woPhotos);
       const ids = async (q: object) => (await repos.mtWorkOrders.list(q)).rows.map((r) => r.id);
       expect(await ids({})).toEqual(['wo-b', 'wo-a', 'wo-d', 'wo-c']);
       expect(await ids({ sort: 'dueDate' })).toEqual(['wo-c', 'wo-a', 'wo-b', 'wo-d']);
@@ -1229,6 +1315,10 @@ export function runElectricityRepoContract(name: string, make: DataLayerFactory)
     it('bills: unique bill date, newest first; rates list by effective date', async () => {
       const { repos } = await make();
       for (const b of electricityFixtures().elBills) await repos.elBills.create(strip(b));
+      for (const b of electricityFixtures().elBills) expect(await repos.elBills.getById(b.id)).toEqual({ ...b, deletedAt: null }); // charges
+      const invoice = { name: 'bill.pdf', mime: 'application/pdf', sizeBytes: 100, blobKey: 'electricity/elb-1' };
+      expect((await repos.elBills.update('elb-1', { invoice, updatedAt: at(5) }))?.invoice).toEqual(invoice);
+      expect((await repos.elBills.update('elb-1', { invoice: null, updatedAt: at(6) }))?.invoice).toBeNull();
       expect((await repos.elBills.list({})).rows.map((b) => b.id)).toEqual(['elb-2', 'elb-1']);
       expect((await repos.elBills.list({ filters: { from: '2026-09-01' } })).rows.map((b) => b.id)).toEqual(['elb-2']);
       await expect(repos.elBills.create(strip({ ...electricityFixtures().elBills[0]!, id: 'elb-x' }))).rejects.toBeInstanceOf(UniqueViolationError);
@@ -1249,7 +1339,22 @@ export function runComplaintsRepoContract(name: string, make: DataLayerFactory) 
   describe(`repo contract (complaints): ${name}`, () => {
     it('complaints: unique number, newest first, status / open / date / customer filters, search', async () => {
       const { repos } = await make();
+      // Complaints point at a Sales party and invoice (and the invoice at its order and item).
+      const sf = salesFixtures();
+      for (const c of sf.slCustomers) await repos.salesCustomers.create(strip(c));
+      await repos.salesItems.create({ ...REF_SALES_ITEMS[0]!, weightKg: 0, createdBy: null, createdAt: at(0), updatedAt: at(0) });
+      await repos.salesOrders.create(strip(sf.slOrders[0]!));
+      await repos.salesInvoices.create(strip(sf.slInvoices[0]!));
       for (const c of complaintFixtures().complaints) await repos.complaints.create(strip(c));
+      // Photos and timeline (with its files) read back as saved.
+      for (const c of complaintFixtures().complaints) expect(await repos.complaints.getById(c.id)).toEqual({ ...c, deletedAt: null });
+      // Attachments: complaint photos, and files on a timeline comment; taking a photo off hides it.
+      const c0 = complaintFixtures().complaints[0]!;
+      const photos = [{ id: 'ph-1', kind: 'photo' as const, name: 'crack.jpg', mime: 'image/jpeg', sizeBytes: 10, blobKey: `complaints/${c0.id}/ph-1` }];
+      const comment = { id: 'ev-x', type: 'comment' as const, text: 'See the video', by: null, byName: 'QA', at: '2027-01-01T00:00:00.000Z', files: [{ id: 'vd-1', kind: 'video' as const, name: 'a.mp4', mime: 'video/mp4', sizeBytes: 99, blobKey: `complaints/${c0.id}/vd-1` }] };
+      const withFiles = await repos.complaints.update(c0.id, { photos, timeline: [...c0.timeline, comment], updatedAt: at(5) });
+      expect(withFiles).toMatchObject({ photos, timeline: [...c0.timeline, comment] });
+      expect((await repos.complaints.update(c0.id, { photos: [], updatedAt: at(6) }))?.photos).toEqual([]);
       const ids = async (q: object) => (await repos.complaints.list(q)).rows.map((r) => r.id);
       expect(await ids({})).toEqual(['cmp-c', 'cmp-b', 'cmp-a', 'cmp-d']);
       expect(await ids({ filters: { open: false } })).toEqual(['cmp-a', 'cmp-d']);
@@ -1278,6 +1383,7 @@ export function runDwpasRepoContract(name: string, make: DataLayerFactory) {
     it('plans: one per date, newest first, status and date filters', async () => {
       const { repos } = await make();
       for (const p of dwpasFixtures().dwPlans) await repos.dwPlans.create(strip(p));
+      for (const p of dwpasFixtures().dwPlans) expect(await repos.dwPlans.getById(p.id)).toEqual({ ...p, deletedAt: null }); // lines and trail
       const ids = async (q: object) => (await repos.dwPlans.list(q)).rows.map((r) => r.id);
       expect(await ids({})).toEqual(['dwp-c', 'dwp-b', 'dwp-a']);
       expect(await ids({ filters: { status: 'Submitted' } })).toEqual(['dwp-b']);

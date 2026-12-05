@@ -1,6 +1,6 @@
 # Vendors module: functional spec
 
-Rebuild of the legacy **Vendor Portal** (`legacy/vendor/index.html`, 1,831 lines, 115 functions). Server code is in `api/src/modules/vendors`, screens are in `web/src/modules/vendors`, and the schema is in `db/migrations/0005_vendors.sql`.
+Rebuild of the legacy **Vendor Portal** (`legacy/vendor/index.html`, 1,831 lines, 115 functions). Server code is in `api/src/modules/vendors`, screens are in `web/src/modules/vendors`, and the schema is in `db/sqlite-archive/0005_vendors.sql`.
 
 ## 1. What carried over
 

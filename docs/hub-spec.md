@@ -1,6 +1,6 @@
 # Reports Hub: functional spec
 
-Rebuild of the legacy **Reports Hub** (`legacy/reports/index.html`, 2,239 lines). It holds no records of its own: every figure is read from the other modules' records through their repos and worked out with those modules' own calculations, so the hub always agrees with the module screens. Server code is in `api/src/modules/hub`, screens are in `web/src/modules/reports`, and the shapes are in `api/src/contracts/hub.ts`. `db/migrations/0017_hub.sql` only grants the pages to roles.
+Rebuild of the legacy **Reports Hub** (`legacy/reports/index.html`, 2,239 lines). It holds no records of its own: every figure is read from the other modules' records through their repos and worked out with those modules' own calculations, so the hub always agrees with the module screens. Server code is in `api/src/modules/hub`, screens are in `web/src/modules/reports`, and the shapes are in `api/src/contracts/hub.ts`. `db/sqlite-archive/0017_hub.sql` only grants the pages to roles.
 
 The legacy hub read each module's browser storage (or a pasted JSON export). Here it reads the live data, so the legacy "Data Sources" import screen becomes a read-only summary of what each module holds.
 

@@ -1,5 +1,5 @@
 // Vendors module seed, from the legacy Vendor Portal defaults (dCat, dProd, dTnc, dV).
-// Categories, products and T&C are reference data (also in db/migrations/0005_vendors.sql).
+// Categories, products and T&C are reference data (also in db/sqlite-archive/0005_vendors.sql).
 // The vendors themselves are DEV ONLY demo data.
 import type { TncClause, Vendor, VendorCategory, VendorProduct } from '../contracts/vendors';
 

@@ -1,6 +1,6 @@
 # Electricity module: functional spec
 
-Rebuild of the legacy **Electricity & Meter MIS** (`legacy/electricity/index.html`, 1,953 lines). Server code is in `api/src/modules/electricity` (the costing is in `calc.ts`), screens are in `web/src/modules/electricity`, the schema is in `db/migrations/0014_electricity.sql`, and the shared types are in `api/src/contracts/electricity.ts`.
+Rebuild of the legacy **Electricity & Meter MIS** (`legacy/electricity/index.html`, 1,953 lines). Server code is in `api/src/modules/electricity` (the costing is in `calc.ts`), screens are in `web/src/modules/electricity`, the schema is in `db/sqlite-archive/0014_electricity.sql`, and the shared types are in `api/src/contracts/electricity.ts`.
 
 ## 1. Records
 

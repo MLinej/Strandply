@@ -1,6 +1,6 @@
 # DWPAS: functional spec
 
-Rebuild of the legacy **Daily Work Plan & Achievement System** (`legacy/dwpas/index.html`, 2,088 lines). Server code is in `api/src/modules/dwpas`, screens are in `web/src/modules/dwpas`, the schema is in `db/migrations/0016_dwpas.sql`, and the shared rules are in `api/src/contracts/dwpas.ts`.
+Rebuild of the legacy **Daily Work Plan & Achievement System** (`legacy/dwpas/index.html`, 2,088 lines). Server code is in `api/src/modules/dwpas`, screens are in `web/src/modules/dwpas`, the schema is in `db/sqlite-archive/0016_dwpas.sql`, and the shared rules are in `api/src/contracts/dwpas.ts`.
 
 ## 1. Records
 

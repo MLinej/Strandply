@@ -5,7 +5,10 @@
   "scripts": {
     "dev": "tsx watch src/entry.node.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:migrate": "tsx scripts/db-migrate.ts",
+    "db:check": "tsx scripts/db-check.ts",
+    "db:create-admin": "tsx scripts/db-create-admin.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.3",
@@ -17,6 +20,7 @@
     "@hono/node-server": "^2.1.3",
     "@noble/hashes": "^2.4.0",
     "hono": "^4.13.12",
+    "postgres": "3.4.9",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "zod": "^4.6.5"
   }

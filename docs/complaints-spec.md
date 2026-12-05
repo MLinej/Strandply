@@ -1,6 +1,6 @@
 # Complaints module: functional spec
 
-Rebuild of the legacy **Complaint Registration** (`legacy/complaint/index.html`, 1,683 lines). Server code is in `api/src/modules/complaints`, screens are in `web/src/modules/complaints`, the schema is in `db/migrations/0015_complaints.sql`, and the shared types are in `api/src/contracts/complaints.ts`.
+Rebuild of the legacy **Complaint Registration** (`legacy/complaint/index.html`, 1,683 lines). Server code is in `api/src/modules/complaints`, screens are in `web/src/modules/complaints`, the schema is in `db/sqlite-archive/0015_complaints.sql`, and the shared types are in `api/src/contracts/complaints.ts`.
 
 ## 1. Records
 

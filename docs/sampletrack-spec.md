@@ -2,7 +2,7 @@
 
 Source: `legacy/sampletrack/index.html` ("SampleTrack Pro", the dispatch module, one 3,900-line HTML file with inline JS).
 This document lists **what the old app does**, so the React + Hono rebuild covers every function. The old UI and CSS are out of scope.
-Schema: `db/migrations/0002_sampletrack.sql`. Reference seed: `0003_sampletrack_seed.sql`.
+Schema: `db/sqlite-archive/0002_sampletrack.sql`. Reference seed: `0003_sampletrack_seed.sql`.
 
 How to read it: each section has the legacy behaviour (function names in `code`) and then a **Rebuild** note wherever the new app must behave differently. **Legacy defects** are listed in §14 so they don't get copied over.
 

@@ -1,5 +1,5 @@
 // SampleTrack wire types: the entities as the API returns them, plus input shapes.
-// Field names are camelCase versions of the st_* columns (db/migrations/0002_sampletrack.sql).
+// Field names are camelCase versions of the st_* columns (db/sqlite-archive/0002_sampletrack.sql).
 // Money is integer paise and timestamps are UTC ISO strings.
 
 export * from './common';

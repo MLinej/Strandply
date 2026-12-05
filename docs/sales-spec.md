@@ -1,6 +1,6 @@
 # Sales module: functional spec
 
-Rebuild of the legacy **Sales ERP** (`legacy/sales/index.html`, 6,927 lines). Server code is in `api/src/modules/sales`, screens are in `web/src/modules/sales`, the schema is in `db/migrations/0010_sales.sql`, and the shared calculations are in `api/src/contracts/sales.ts`.
+Rebuild of the legacy **Sales ERP** (`legacy/sales/index.html`, 6,927 lines). Server code is in `api/src/modules/sales`, screens are in `web/src/modules/sales`, the schema is in `db/sqlite-archive/0010_sales.sql`, and the shared calculations are in `api/src/contracts/sales.ts`.
 
 ## 1. Records
 

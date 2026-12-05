@@ -2,7 +2,7 @@ import type { Transporter, VehicleType } from '../contracts/transport';
 
 type Bare<T> = Omit<T, 'createdBy' | 'createdAt' | 'updatedAt' | 'deletedAt'>;
 
-/** Legacy VEHICLES. Same rows as db/migrations/0012_transport.sql. */
+/** Legacy VEHICLES. Same rows as db/sqlite-archive/0012_transport.sql. */
 export const REF_VEHICLE_TYPES: Bare<VehicleType>[] = [
   { id: 'trv-lcv', name: 'LCV (1-2T)', description: 'Light Commercial Vehicle', capacity: '2 Ton', active: true },
   { id: 'trv-20ft', name: '20FT (5T)', description: '20 Foot Container Truck', capacity: '5 Ton', active: true },

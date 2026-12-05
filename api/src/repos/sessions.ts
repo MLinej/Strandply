@@ -1,4 +1,4 @@
-/** Table `sessions` (db/migrations/0004_access_control.sql). Short-lived, so rows are hard-deleted. */
+/** Table `sessions` (db/sqlite-archive/0004_access_control.sql). Short-lived, so rows are hard-deleted. */
 export interface Session {
   id: string;
   userId: string;

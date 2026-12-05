@@ -1,5 +1,5 @@
 // Repo interfaces for the CRM module. Every read ignores soft-deleted rows. Rows are returned as copies.
-// One shape for every CRM table; list() filters are per table (see repos/memory/crm.ts and db/migrations/0011_crm.sql).
+// One shape for every CRM table; list() filters are per table (see repos/memory/crm.ts and db/sqlite-archive/0011_crm.sql).
 import type { Campaign, CrmCustomer, CrmCustomerFilters, CrmProduct, CrmTask, Followup, FollowupFilters, Lead, LeadFilters, Opportunity, OrderLost, OrderWon, Quotation, Salesperson } from '../contracts/crm';
 
 import type { RecordTable } from './record-table';

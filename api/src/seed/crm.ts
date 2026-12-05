@@ -2,7 +2,7 @@ import { DEFAULT_LOST_REASONS, DEFAULT_SOURCES, type CrmProduct, type Salesperso
 
 type Bare<T> = Omit<T, 'createdBy' | 'createdAt' | 'updatedAt' | 'deletedAt'>;
 
-/** CRM settings (st_settings keys). Same as the seed rows in db/migrations/0011_crm.sql. */
+/** CRM settings (st_settings keys). Same as the seed rows in db/sqlite-archive/0011_crm.sql. */
 export const DEFAULT_CRM_SETTINGS: Record<string, unknown> = {
   'crm.sources': DEFAULT_SOURCES,
   'crm.lost_reasons': DEFAULT_LOST_REASONS,

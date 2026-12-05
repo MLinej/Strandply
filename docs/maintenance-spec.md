@@ -1,6 +1,6 @@
 # Maintenance module: functional spec
 
-Rebuild of the legacy **Maintenance Work Tracker** (`legacy/maintenance/index.html`, 985 lines). Server code is in `api/src/modules/maintenance`, screens are in `web/src/modules/maintenance`, the schema is in `db/migrations/0013_maintenance.sql`, and the shared rules are in `api/src/contracts/maintenance.ts`.
+Rebuild of the legacy **Maintenance Work Tracker** (`legacy/maintenance/index.html`, 985 lines). Server code is in `api/src/modules/maintenance`, screens are in `web/src/modules/maintenance`, the schema is in `db/sqlite-archive/0013_maintenance.sql`, and the shared rules are in `api/src/contracts/maintenance.ts`.
 
 ## 1. Records
 

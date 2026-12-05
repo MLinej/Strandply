@@ -1,6 +1,6 @@
 # Transport module: functional spec
 
-Rebuild of the legacy **Transport Module** (`legacy/transport/index.html`, 1,153 lines). Server code is in `api/src/modules/transport`, screens are in `web/src/modules/transport`, the schema is in `db/migrations/0012_transport.sql`, and the shared rules are in `api/src/contracts/transport.ts`.
+Rebuild of the legacy **Transport Module** (`legacy/transport/index.html`, 1,153 lines). Server code is in `api/src/modules/transport`, screens are in `web/src/modules/transport`, the schema is in `db/sqlite-archive/0012_transport.sql`, and the shared rules are in `api/src/contracts/transport.ts`.
 
 ## 1. The freight flow
 

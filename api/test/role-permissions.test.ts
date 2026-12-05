@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { DEFAULT_SETTINGS } from '../src/seed/settings';
+import { buildSeed } from '../src/seed';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_ROLE_PERMISSIONS, FULL_PERMISSIONS, LOCKED_ROLES, normalizePermissionSet, ROLES, type PermissionSet } from '../src/domain/access';
 import { makeTestApp, testClock } from './helpers';
@@ -98,31 +98,23 @@ describe('role permissions', () => {
   });
 });
 
+// The PostgreSQL reference data (db/migrations/0002_reference_data.sql) must hold exactly the code's defaults.
+// The file is parsed, never executed.
+const referenceSql = () => readFileSync(new URL('../../db/migrations/0002_reference_data.sql', import.meta.url), 'utf8');
+const sqlString = (s: string) => s.replace(/''/g, "'");
+
 describe('SQL seed stays in sync with the code defaults', () => {
-  it('0004 seed + the 0005–0017 appends give exactly DEFAULT_ROLE_PERMISSIONS (files are parsed, never executed)', () => {
-    const read = (f: string) => readFileSync(new URL(`../../db/migrations/${f}`, import.meta.url), 'utf8');
-    const rows = [...read('0004_access_control.sql').matchAll(/^\s+\('(\w+)', '(\{.*\})', ([01])\)/gm)].map(
-      (m) => [m[1]!, JSON.parse(m[2]!) as PermissionSet, m[3] === '1'] as const,
+  it('0002_reference_data.sql seeds exactly DEFAULT_ROLE_PERMISSIONS and the locked roles', () => {
+    const rows = [...referenceSql().matchAll(/^\s+\('(\w+)', '(\{.*\})', (true|false), NULL, NULL, NULL\)[,;]$/gm)].map(
+      (m) => [m[1]!, normalizePermissionSet(JSON.parse(sqlString(m[2]!)) as PermissionSet), m[3] === 'true'] as const,
     );
-    // 0005: UPDATE … json_insert(permissions, '$.pages[#]', 'x', …) … WHERE role IN ('a', 'b');
-    for (const stmt of ['0005_vendors.sql', '0006_purchase.sql', '0007_stores.sql', '0008_stock.sql', '0009_production.sql', '0010_sales.sql', '0011_crm.sql', '0012_transport.sql', '0013_maintenance.sql', '0014_electricity.sql', '0015_complaints.sql', '0016_dwpas.sql', '0017_hub.sql'].map(read).join('\n').matchAll(/UPDATE st_role_permissions\s+SET permissions = json_insert\(permissions,([\s\S]*?)\)[\s\S]*?WHERE role IN \(([^)]*)\);/g)) {
-      const appends = [...stmt[1]!.matchAll(/'\$\.(pages|actions|widgets)\[#\]', '(\w+)'/g)];
-      const roles = [...stmt[2]!.matchAll(/'(\w+)'/g)].map((m) => m[1]);
-      for (const [role, perms] of rows) {
-        if (!roles.includes(role)) continue;
-        for (const [, list, key] of appends) (perms[list as keyof PermissionSet] as string[]).push(key!);
-      }
-    }
-    expect(rows.map(([r, p, locked]) => [r, normalizePermissionSet(p), locked])).toEqual(
-      ROLES.map((r) => [r, DEFAULT_ROLE_PERMISSIONS[r], LOCKED_ROLES.includes(r)]),
-    );
+    expect(rows).toEqual(ROLES.map((r) => [r, DEFAULT_ROLE_PERMISSIONS[r], LOCKED_ROLES.includes(r)]));
   });
 });
 
 describe('settings seed stays in sync', () => {
-  it('0003_sampletrack_seed.sql seeds exactly DEFAULT_SETTINGS', () => {
-    const sql = readFileSync(new URL('../../db/migrations/0003_sampletrack_seed.sql', import.meta.url), 'utf8');
-    const rows = Object.fromEntries([...sql.matchAll(/^\s+\('([a-z_.]+)',\s+'(.*)'\)[,;]$/gm)].map((m) => [m[1], JSON.parse(m[2]!)]));
-    expect(rows).toEqual(DEFAULT_SETTINGS);
+  it('0002_reference_data.sql seeds exactly the production settings (no demo values)', () => {
+    const rows = Object.fromEntries([...referenceSql().matchAll(/^\s+\('([a-z_.]+)', '((?:[^']|'')*)', NULL, NULL\)[,;]$/gm)].map((m) => [m[1], JSON.parse(sqlString(m[2]!))]));
+    expect(rows).toEqual(Object.fromEntries(buildSeed({ devUsers: false }).settings.map((s) => [s.key, s.value])));
   });
 });

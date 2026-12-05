@@ -4,7 +4,7 @@ import type { ListQuery, ListResult } from './types';
 export const USER_STATUSES = ['Active', 'Inactive'] as const;
 export type UserStatus = (typeof USER_STATUSES)[number];
 
-/** Table `users` (db/migrations/0001_users.sql). */
+/** Table `users` (db/sqlite-archive/0001_users.sql). */
 export interface User {
   id: string;
   username: string;

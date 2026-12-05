@@ -1,4 +1,4 @@
-// GENERATED from db/migrations/0003_sampletrack_seed.sql. Do not edit by hand.
+// GENERATED from db/sqlite-archive/0003_sampletrack_seed.sql. Do not edit by hand.
 // Reference data that every environment has: the memory backend loads it, and D1 gets it from the migration.
 import type { City, Product, State } from '../contracts/sampletrack';
 
@@ -225,7 +225,7 @@ export const REF_STATES: State[] = [
 
 /**
  * Pincodes for the built-in cities, from the legacy Vendor Portal city master (dCit).
- * Same as the UPDATEs in db/migrations/0005_vendors.sql.
+ * Same as the UPDATEs in db/sqlite-archive/0005_vendors.sql.
  */
 export const REF_CITY_PINCODES: Record<string, string[]> = {
   'city-wankaner': ['363621', '363622'],

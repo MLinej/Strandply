@@ -1,5 +1,5 @@
 // Repo interfaces for the Complaints module (shared record-table shape). Photos and the timeline live inside the
-// complaint here; in D1 they are child tables (db/migrations/0015_complaints.sql).
+// complaint here; in D1 they are child tables (db/sqlite-archive/0015_complaints.sql).
 import type { Complaint, ComplaintFilters, CpRecipient } from '../contracts/complaints';
 import type { RecordTable } from './record-table';
 

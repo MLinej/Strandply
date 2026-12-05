@@ -1,6 +1,6 @@
 # CRM module: functional spec
 
-Rebuild of the legacy **Marketing & Sales CRM** (`legacy/crm/index.html`, 2,218 lines). Server code is in `api/src/modules/crm`, screens are in `web/src/modules/crm`, the schema is in `db/migrations/0011_crm.sql`, and the shared rules are in `api/src/contracts/crm.ts`.
+Rebuild of the legacy **Marketing & Sales CRM** (`legacy/crm/index.html`, 2,218 lines). Server code is in `api/src/modules/crm`, screens are in `web/src/modules/crm`, the schema is in `db/sqlite-archive/0011_crm.sql`, and the shared rules are in `api/src/contracts/crm.ts`.
 
 ## 1. Records
 

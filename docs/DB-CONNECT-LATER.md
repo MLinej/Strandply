@@ -1,6 +1,10 @@
 # Connecting the database later: checklist
 
-Until the dedicated "connect DB" task, nothing touches D1, wrangler or the Cloudflare API. This file lists everything that has to happen at that point. Add to it whenever a `TODO(d1)` goes into the code.
+> **Superseded in part (2026-12-05).** The database is PostgreSQL on Supabase, not D1: see
+> `docs/SUPABASE-PLAN.md`. The migrations now live in `db/migrations/` (PostgreSQL); the D1 files are in
+> `db/sqlite-archive/`. Items below about D1 batches, wrangler and "a batch can't branch" no longer apply:
+> PostgreSQL has real transactions. The repo-level items (field mapping, search, numbering, soft deletes,
+> reports, notifications) still apply and are worked through in phases 2–3 of the plan.
 
 ## Migrations (written, never run)
 - [ ] Review `db/migrations/0001_users.sql`. It is a provisional users table. Reconcile it with the ERP auth design (PLAN.md §4: code, PIN hash and salt, must_change_pin, firm access) **before the first apply**, while editing it in place is still safe.

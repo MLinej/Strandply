@@ -1,4 +1,4 @@
-/** Default st_settings values. Same as the INSERT in db/migrations/0003_sampletrack_seed.sql (a test keeps them in sync). */
+/** Default st_settings values. Same as the INSERT in db/sqlite-archive/0003_sampletrack_seed.sql (a test keeps them in sync). */
 export const DEFAULT_SETTINGS: Record<string, unknown> = {
   'company.name': 'Strandply LLP',
   'company.llpin': 'AAP-7300',

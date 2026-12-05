@@ -1,5 +1,5 @@
 import { serve } from '@hono/node-server';
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './app';
@@ -10,6 +10,9 @@ import { buildSeed } from './seed';
 import { upgradeSnapshot } from './seed/upgrades';
 import { FsBlobStore } from './lib/blob-store.fs';
 
+// Local settings (DATABASE_URL, DATA_BACKEND…) from api/.env when it exists; see api/.env.example.
+const envFile = resolve(dirname(fileURLToPath(import.meta.url)), '../.env');
+if (existsSync(envFile)) process.loadEnvFile(envFile);
 const env = process.env;
 const isProd = env.NODE_ENV === 'production';
 

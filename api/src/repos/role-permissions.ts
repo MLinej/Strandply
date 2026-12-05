@@ -1,6 +1,6 @@
 import type { PermissionSet, Role } from '../domain/access';
 
-/** Table `st_role_permissions` (db/migrations/0004_access_control.sql), one row per role. */
+/** Table `st_role_permissions` (db/sqlite-archive/0004_access_control.sql), one row per role. */
 export interface RolePermissionsRow {
   role: Role;
   permissions: PermissionSet;

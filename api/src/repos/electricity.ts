@@ -1,5 +1,5 @@
 // Repo interfaces for the Electricity module (shared record-table shape). The meter details are a setting
-// (`electricity.meter`); bill charges are columns in D1 (db/migrations/0014_electricity.sql).
+// (`electricity.meter`); bill charges are columns in D1 (db/sqlite-archive/0014_electricity.sql).
 import type { ElBill, ElRate, ElReading } from '../contracts/electricity';
 import type { RecordTable } from './record-table';
 

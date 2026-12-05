@@ -1,5 +1,5 @@
 // Purchase module reference data: the type masters (legacy NILGIRI_TYPES / FACE_VENEER_TYPES defaults).
-// Same as the INSERTs in db/migrations/0006_purchase.sql.
+// Same as the INSERTs in db/sqlite-archive/0006_purchase.sql.
 import type { PurchaseType, TypeKind } from '../contracts/purchase';
 
 type Ref<T> = Omit<T, 'createdBy' | 'createdAt' | 'updatedAt' | 'deletedAt'>;

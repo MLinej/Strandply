@@ -1,5 +1,5 @@
 // Repo interfaces for the Stores module (MRN and GRN). Every read ignores soft-deleted rows. Rows are returned as copies.
-// Line items live inside the row here; in D1 they are sto_mrn_items / sto_grn_items (db/migrations/0007_stores.sql).
+// Line items live inside the row here; in D1 they are sto_mrn_items / sto_grn_items (db/sqlite-archive/0007_stores.sql).
 import type { Grn, GrnFilters, Mrn, MrnFilters } from '../contracts/stores';
 import type { NewRow, Patch } from './masters';
 import type { ListQuery, ListResult } from './types';

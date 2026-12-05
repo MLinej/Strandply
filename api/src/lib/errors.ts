@@ -1,4 +1,4 @@
-export type HttpErrorStatus = 400 | 401 | 403 | 404 | 409 | 422;
+export type HttpErrorStatus = 400 | 401 | 403 | 404 | 409 | 422 | 503;
 
 /** Thrown by services and guards. The app's onError turns it into `{ error: { code, message, details } }`. */
 export class HttpError extends Error {

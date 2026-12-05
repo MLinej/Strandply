@@ -1,5 +1,5 @@
 // Repo interfaces for the Sales module. Every read ignores soft-deleted rows. Rows are returned as copies.
-// Document lines live inside the row here; in D1 they are child tables (db/migrations/0010_sales.sql).
+// Document lines live inside the row here; in D1 they are child tables (db/sqlite-archive/0010_sales.sql).
 import type {
   Customer,
   CustomerFilters,

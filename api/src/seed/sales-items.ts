@@ -1,5 +1,5 @@
 // Item Master reference data: the legacy Sales ERP catalogue (SPL_SEED_ITEMS), converted by a one-off script.
-// Same rows as the seed in db/migrations/0010_sales.sql. Weight per board starts unset (0).
+// Same rows as the seed in db/sqlite-archive/0010_sales.sql. Weight per board starts unset (0).
 import type { SalesItem } from '../contracts/sales';
 
 export const REF_SALES_ITEMS: Omit<SalesItem, 'weightKg' | 'createdBy' | 'createdAt' | 'updatedAt' | 'deletedAt'>[] = [
