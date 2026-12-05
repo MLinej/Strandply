@@ -1,179 +1,149 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { CSSProperties, ReactNode } from 'react';
-import { amountFor, MATERIAL_BY_ID, rateUnitOf, type NoteCalc, type TaxSplit } from '@contracts/purchase';
-import type { CompanyBlock } from '@contracts/sampletrack';
-import { formatDate, formatDateTime } from '@/lib/format';
+import { amountFor, MATERIAL_BY_ID, rateUnitOf, taxOn, type MaterialDef, type NoteCalc, type TaxSplit } from '@contracts/purchase';
+import { formatAmount, formatDate, formatDateTime } from '@/lib/format';
 import { InvoiceDocument } from '@/lib/invoice-print';
 import { PAGES, printHtml } from '@/lib/print';
-import { KIT_CSS } from '@/lib/print-kit';
+import { amountInWords, Box, DocHeader, DocTable, dmy, dmyTime, Grid, KIT_CSS, KV, Pill, Sheet, Signatures, type Col } from '@/lib/print-kit';
 import { fetchEntryPrint, fetchPoPrint, type EntryPrintPayload, type PoPrintPayload } from './api';
-import { inr, qtyFmt } from './ui';
+import { qtyFmt } from './ui';
 
 // Inline styles only: these render in a bare iframe without the app's CSS.
-const INK = '#172033';
 const MUTED = '#667085';
-const FAINT = '#98A2B3';
-const RED = '#D71920';
-const LINE = '#E6E8EC';
 const d = (iso: string | null) => (iso ? formatDate(iso) : '—');
+/** Printable height of the A5 landscape inward summary (paper − margins − a little slack). */
+const SLIP_MARGIN = 8;
+const SLIP_PAGE_H = 148 - SLIP_MARGIN * 2 - 2;
 
-function Header({ c, title, right }: { c: CompanyBlock; title: string; right?: ReactNode }) {
-  return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: `2.5px solid ${RED}`, paddingBottom: '2.5mm', marginBottom: '3mm' }}>
-      <div>
-        <div style={{ fontSize: 17, fontWeight: 800, color: RED }}>{c.name}</div>
-        <div style={{ fontSize: 9.5, color: MUTED }}>{[c.city, c.gst && `GSTIN ${c.gst}`, c.llpin && `LLPIN ${c.llpin}`].filter(Boolean).join(' · ')}</div>
-      </div>
-      <div style={{ textAlign: 'right' }}>
-        <div style={{ fontSize: 10.5, fontWeight: 700, color: RED, textTransform: 'uppercase', letterSpacing: 0.6 }}>{title}</div>
-        {right}
-      </div>
-    </div>
-  );
-}
+const TAX_LABEL = { 'SG+CG': 'CGST + SGST', IGST: 'IGST', URD: 'URD (unregistered)' } as const;
+/** Short name of the material on the inward summary: Nilgiri is "Wood". */
+const inwardName = (m: MaterialDef) => (m.id === 'nilgiri' ? 'Wood' : m.label);
 
-const cell: CSSProperties = { padding: '1.2mm 1.6mm', borderBottom: `1px solid ${LINE}`, textAlign: 'right', whiteSpace: 'nowrap' };
-const th: CSSProperties = { ...cell, background: RED, color: '#fff', fontWeight: 700, fontSize: 8, textTransform: 'uppercase', borderBottom: 'none' };
-
-/** A5 landscape truck receiving slip (legacy renderSlip / downloadSlipPDF). */
+/**
+ * Inward summary on A5 landscape (legacy renderSlip): inward details, vendor and material, the invoice / Strandply
+ * (SPL) quantity table with the difference, amount to be paid in figures and words, and the sign-off row.
+ */
 export function SlipDocument({ data }: { data: EntryPrintPayload }) {
   const e = data.entry;
   const m = MATERIAL_BY_ID[e.material];
   const c = e.calc;
   const igst = e.taxType === 'IGST';
-  const amounts = (t: TaxSplit, sign = '') => [
-    `${sign}${inr(t.basic)}`,
-    igst ? '—' : `${sign}${inr(t.cgst)}`,
-    igst ? '—' : `${sign}${inr(t.sgst)}`,
-    igst ? `${sign}${inr(t.igst)}` : '—',
-    `${sign}${inr(t.total)}`,
+  const half = e.taxType === 'SG+CG' && e.gstPct ? `${e.gstPct / 2}%` : '';
+  const itemized = !!m.itemized || e.lines.length > 0;
+  const money = (paise: number) => formatAmount(paise / 100);
+  const rateUnit = rateUnitOf(m).toLowerCase();
+  const tax = (t: TaxSplit, sign = ''): ReactNode[] => [`${sign}${money(t.basic)}`, igst ? '—' : `${sign}${money(t.cgst)}`, igst ? '—' : `${sign}${money(t.sgst)}`, igst ? `${sign}${money(t.igst)}` : '—', `${sign}${money(t.total)}`];
+  const label = (text: string) => <strong key="d">{text}</strong>;
+  const faint = (text: string) => <span key="d" style={{ color: MUTED }}>{text}</span>;
+  const itemNames = e.lines.map((l) => l.itemName);
+  const itemCell = (text: string | null) => (itemized ? [<span key="i" style={{ color: MUTED }}>{text ?? '—'}</span>] : []);
+  const rows: ReactNode[][] = [];
+  // Invoice-wise entries with several items list each; one item rides on the A / B rows.
+  if (e.lines.length > 1 || (e.lines.length && !e.raiseNotes))
+    e.lines.forEach((l, i) => rows.push([i + 1, label('Invoice item'), ...itemCell(l.itemName), qtyFmt(l.invQty), money(l.ratePaise), ...tax(taxOn(amountFor(e.material, l.invQty, l.ratePaise), e.taxType, e.gstPct))]));
+  const abItem = itemNames.length === 1 ? itemNames[0]! : itemNames.length ? `${itemNames.length} items` : null;
+  if (e.raiseNotes) {
+    rows.push(['A', label(`Invoice ${m.unit === 'Kg' ? 'weight' : 'quantity'}`), ...itemCell(abItem), qtyFmt(e.invQty), money(e.ratePaise), ...tax(c.invoice)]);
+    rows.push(['B', label(`Strandply (SPL) ${m.unit === 'Kg' ? 'weight' : 'quantity'}`), ...itemCell(abItem), qtyFmt(e.splQty), money(e.ratePaise), ...tax(c.spl)]);
+    const diff = (k: keyof TaxSplit) => money(c.spl[k] - c.invoice[k]);
+    rows.push(['', faint('Difference (B − A)'), ...(itemized ? [''] : []), qtyFmt(c.diffQty), '', diff('basic'), igst || !half ? '' : diff('cgst'), igst || !half ? '' : diff('sgst'), igst ? diff('igst') : '', diff('total')]);
+    if (c.rateNote) {
+      const n: NoteCalc = c.rateNote;
+      rows.push(['D', faint(`Rate ${n.type === 'dn' ? 'debit' : 'credit'} note · ${money(Math.abs(e.rateDiffPaise))} / ${rateUnit}`), ...(itemized ? [''] : []), qtyFmt(n.qty), money(Math.abs(e.rateDiffPaise)), ...tax(n, n.type === 'dn' ? '−' : '+')]);
+    }
+  } else if (!e.lines.length) {
+    rows.push(['A', label('Invoice'), ...itemCell(e.itemName), qtyFmt(e.invQty), money(e.ratePaise), ...tax(c.invoice)]);
+  }
+  if (e.otherChargesPaise > 0) rows.push(['', faint('Other charges (freight etc.)'), ...(itemized ? [''] : []), '', '', '', '', '', '', `+${money(e.otherChargesPaise)}`]);
+  const cols: Col[] = [
+    { header: '#', width: '5mm' },
+    { header: 'Description' },
+    ...(itemized ? [{ header: 'Item' }] : []),
+    { header: `Qty (${m.unit})`, align: 'right' },
+    { header: `Rate (Rs./${rateUnit})`, align: 'right' },
+    { header: 'Basic (Rs.)', align: 'right' },
+    { header: `CGST ${half}`.trim(), align: 'right' },
+    { header: `SGST ${half}`.trim(), align: 'right' },
+    { header: igst && e.gstPct ? `IGST ${e.gstPct}%` : 'IGST', align: 'right' },
+    { header: 'Total (Rs.)', align: 'right' },
   ];
-  const noteRow = (code: string, n: NoteCalc | null, label: string, rate: number) =>
-    n ? [code, `${n.type === 'dn' ? 'Debit' : 'Credit'} note: ${label}`, qtyFmt(n.qty), inr(rate), ...amounts(n, n.type === 'dn' ? '−' : '+')] : null;
-  // Only weighed materials (Kg) talk about weight; Kraft and veneers are counted.
-  const measure = m.unit === 'Kg' ? 'weight' : 'quantity';
-  const rows = [
-    // Invoice-wise entries list their lines; the A/B reconciliation follows only when notes are raised.
-    ...e.lines.map((l, i) => [String(i + 1), `${l.itemName}${l.hsn ? ` (HSN ${l.hsn})` : ''}`, qtyFmt(l.invQty), inr(l.ratePaise), inr(amountFor(e.material, l.invQty, l.ratePaise)), '', '', '', '']),
-    ...(e.lines.length && !e.raiseNotes
-      ? [['', 'Invoice total', qtyFmt(e.invQty), '', ...amounts(c.invoice)]]
-      : [
-          ['A', `Invoice ${measure}`, qtyFmt(e.invQty), inr(e.ratePaise), ...amounts(c.invoice)],
-          ['B', `Strandply (SPL) ${measure}`, qtyFmt(e.splQty), inr(e.ratePaise), ...amounts(c.spl)],
-        ]),
-    noteRow('C', c.qtyNote, c.qtyNote?.type === 'dn' ? 'invoice > SPL' : 'SPL > invoice', e.ratePaise),
-    noteRow('D', c.rateNote, `rate difference ${inr(Math.abs(e.rateDiffPaise))}/${rateUnitOf(m)}`, Math.abs(e.rateDiffPaise)),
-  ].filter((r): r is string[] => !!r);
-  const kv = (k: string, v: ReactNode) => (
-    <tr>
-      <td style={{ color: MUTED, padding: '0.6mm 0', width: '36%' }}>{k}</td>
-      <td style={{ fontWeight: 600 }}>{v ?? '—'}</td>
-    </tr>
-  );
-  const sig = (name: string, role: string, extra?: ReactNode) => (
-    <div style={{ flex: 1, borderTop: `1px solid ${INK}`, paddingTop: '1mm', textAlign: 'center', fontSize: 8.5 }}>
-      <div style={{ fontWeight: 700 }}>{name}</div>
-      <div style={{ color: MUTED }}>{role}</div>
-      {extra}
-    </div>
-  );
+  const foot: ReactNode[] = ['', 'Amount to be paid', ...cols.slice(2, -1).map(() => ''), <span key="p" style={{ fontSize: 12.5 }}>{money(c.payable)}</span>];
+  const approved = e.status === 'approved';
+  const status = approved ? <Pill tone="green">Approved</Pill> : e.status === 'draft' ? <Pill>Draft</Pill> : <Pill tone="amber">Pending approval</Pill>;
+  const name = inwardName(m);
+  const footer = `${data.company.name} — ${name} inward · ${approved ? `Approved by ${e.approvedByName ?? '—'} on ${dmyTime(e.approvedAt)}` : 'Not approved yet'} · Generated ${dmyTime(data.generatedAt)} · Page 1 of 1`;
   return (
-    <div style={{ fontFamily: 'Inter, Arial, sans-serif', fontSize: 9.5, color: INK }}>
-      <Header
-        c={data.company}
-        title={`${m.label} inward summary`}
+    <Sheet
+      minHeightMm={SLIP_PAGE_H}
+      fontSize={9.5}
+      bottom={
+        <Signatures
+          short
+          marginTopMm={6}
+          signers={[
+            { role: 'Unloading supervisor' },
+            { role: 'Checked by' },
+            approved ? { role: 'Approved by', name: e.approvedByName, at: e.approvedAt } : { role: 'Approved by', note: <div style={{ color: '#C2410C', fontWeight: 700, fontSize: 8.5 }}>{e.status === 'draft' ? 'Draft' : 'Pending approval'}</div> },
+          ]}
+        />
+      }
+      footer={footer}
+    >
+      <DocHeader
+        company={data.company}
+        letterhead
+        tagline="Weighbridge"
+        title={`${name} inward summary`}
         right={
           <>
-            <div style={{ fontSize: 8.5, color: FAINT }}>MRN {e.mrnNo ?? '—'} · GRN {e.grnNo ?? '—'}</div>
-            <div style={{ fontSize: 8.5, color: MUTED }}>Generated {formatDateTime(data.generatedAt)}</div>
+            <div style={{ fontSize: 9, color: MUTED, marginTop: 2 }}>
+              MRN {e.mrnNo ?? '—'} · GRN {e.grnNo ?? '—'}
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '2.5mm', marginTop: 3 }}>
+              <strong style={{ fontSize: 12 }}>Lot {e.lotNo}</strong>
+              {status}
+            </div>
           </>
         }
       />
-      <div style={{ display: 'flex', background: INK, color: '#fff', borderRadius: 3, padding: '1.8mm 3mm', gap: '6mm', alignItems: 'center', marginBottom: '2.5mm' }}>
-        <div>
-          <div style={{ fontSize: 7, letterSpacing: 2, opacity: 0.6 }}>LOT NUMBER</div>
-          <div style={{ fontSize: 20, fontWeight: 900, letterSpacing: 3 }}>{e.lotNo}</div>
-        </div>
-        {[
-          ['Inward date', d(e.date)],
-          ['Invoice', `${e.invoiceNo} · ${d(e.invoiceDate)}`],
-          ['RST', e.rstNo ?? '—'],
-          ['PO', e.poNo ?? '—'],
-          ['Tax', e.taxType],
-        ].map(([k, v]) => (
-          <div key={k}>
-            <div style={{ fontSize: 7, letterSpacing: 1.5, opacity: 0.6, textTransform: 'uppercase' }}>{k}</div>
-            <div style={{ fontSize: 10, fontWeight: 700 }}>{v}</div>
-          </div>
-        ))}
+      <Grid cols="1fr 1.75fr" gap="3mm" style={{ marginBottom: '3mm' }}>
+        <Box title="Inward details" style={{ padding: '2.5mm 3.5mm' }}>
+          <KV
+            dense
+            labelWidth="22mm"
+            rows={[
+              ['Lot no.', e.lotNo, true],
+              ['Inward date', dmy(e.date)],
+              ['MRN / GRN', `${e.mrnNo ?? '—'} / ${e.grnNo ?? '—'}`, true],
+              ['RST no.', e.rstNo],
+              ['PO', e.poNo],
+              ['Invoice', [e.invoiceNo, e.invoiceDate ? dmy(e.invoiceDate) : null].filter(Boolean).join(' · ')],
+            ]}
+          />
+        </Box>
+        <Box title={itemized ? 'Vendor & item' : 'Vendor & material'} style={{ padding: '2.5mm 3.5mm' }}>
+          <Grid cols="1.25fr 1fr" gap="5mm" style={{ marginBottom: 0, alignItems: 'start' }}>
+            <KV dense labelWidth="22mm" rows={[['Vendor', e.vendorName, true], ['Code / GSTIN', [e.vendorCode, e.gstin].filter(Boolean).join(' · ') || null], ['Mobile', e.mobile], ['Tax', TAX_LABEL[e.taxType]]]} />
+            <KV
+              dense
+              labelWidth="16mm"
+              rows={[
+                ...(itemized ? ([['Item', itemNames.join(', ') || e.itemName]] as [string, ReactNode][]) : []),
+                ...(itemized ? ([] as [string, ReactNode, boolean?][]) : ([['Vehicle', e.vehicleNo, true]] as [string, ReactNode, boolean?][])),
+                ['Material', [m.label, itemized ? null : e.itemName, e.species ?? e.veneerType].filter(Boolean).join(' — ')],
+                ...(itemized ? ([['Vehicle', e.vehicleNo, true]] as [string, ReactNode, boolean?][]) : []),
+                ['Rate', `Rs. ${money(e.ratePaise)} / ${rateUnit}`, true],
+              ]}
+            />
+          </Grid>
+        </Box>
+      </Grid>
+      <DocTable compact cols={cols} rows={rows} foot={foot} />
+      <div style={{ marginTop: '-1.5mm' }}>
+        <span style={{ fontSize: 8, fontWeight: 700, letterSpacing: 0.8, color: MUTED, marginRight: '3mm' }}>AMOUNT IN WORDS</span>
+        <strong>{amountInWords(c.payable)}</strong>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '3mm', marginBottom: '2.5mm' }}>
-        <table style={{ border: `1px solid ${LINE}`, borderRadius: 3, padding: '1.5mm 2.5mm', width: '100%' }}>
-          <tbody>
-            {kv('Vendor', e.vendorName)}
-            {kv('Code / GSTIN', [e.vendorCode, e.gstin].filter(Boolean).join(' · ') || null)}
-            {kv('Mobile', e.mobile)}
-          </tbody>
-        </table>
-        <table style={{ border: `1px solid ${LINE}`, borderRadius: 3, padding: '1.5mm 2.5mm', width: '100%' }}>
-          <tbody>
-            {kv('Vehicle', [e.vehicleNo, e.driver].filter(Boolean).join(' · ') || null)}
-            {kv('Material', [m.label, e.lines.length ? null : e.itemName, e.species ?? e.veneerType].filter(Boolean).join(' — '))}
-            {kv(`Rate / ${rateUnitOf(m)}`, inr(e.ratePaise))}
-          </tbody>
-        </table>
-      </div>
-      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 8.5 }}>
-        <thead>
-          <tr>
-            {['', 'Description', `Qty (${m.unit})`, 'Rate', 'Basic', 'CGST', 'SGST', 'IGST', 'Total'].map((h, i) => (
-              <th key={i} style={{ ...th, textAlign: i < 2 ? 'left' : 'right' }}>
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r, j) => (
-            <tr key={j}>
-              {r.map((v, i) => (
-                <td key={i} style={{ ...cell, textAlign: i < 2 ? 'left' : 'right', fontWeight: i === 8 ? 700 : 400 }}>
-                  {v}
-                </td>
-              ))}
-            </tr>
-          ))}
-          {e.otherChargesPaise > 0 && (
-            <tr>
-              <td style={{ ...cell, textAlign: 'left' }} />
-              <td style={{ ...cell, textAlign: 'left' }} colSpan={7}>
-                Other charges (freight etc.)
-              </td>
-              <td style={{ ...cell, fontWeight: 700 }}>+{inr(e.otherChargesPaise)}</td>
-            </tr>
-          )}
-          <tr style={{ background: '#FFF1F2' }}>
-            <td style={{ ...cell, textAlign: 'left', fontWeight: 800 }} colSpan={8}>
-              Amount to be paid
-            </td>
-            <td style={{ ...cell, fontWeight: 800, fontSize: 11, color: RED }}>{inr(c.payable)}</td>
-          </tr>
-        </tbody>
-      </table>
-      <div style={{ display: 'flex', gap: '6mm', marginTop: '9mm' }}>
-        {sig('', 'Unloading supervisor')}
-        {sig('', 'Checked by')}
-        {sig(
-          e.status === 'approved' ? (e.approvedByName ?? 'Approved') : '',
-          'Approved by',
-          <div style={{ color: e.status === 'approved' ? '#15803D' : '#B45309', fontWeight: 700 }}>{e.status === 'approved' ? `Approved${e.approvedAt ? ` ${formatDateTime(e.approvedAt)}` : ''}` : 'Pending approval'}</div>,
-        )}
-      </div>
-      <div style={{ marginTop: '2mm', fontSize: 7.5, color: FAINT, display: 'flex', justifyContent: 'space-between' }}>
-        <span>{e.status === 'approved' ? `Approved by ${e.approvedByName ?? '—'} on ${e.approvedAt ? formatDateTime(e.approvedAt) : '—'}` : 'Not approved yet'}</span>
-        <span>PDF generated {formatDateTime(data.generatedAt)}</span>
-      </div>
-    </div>
+    </Sheet>
   );
 }
 
@@ -325,7 +295,7 @@ export async function printEntry(id: string, kind: 'slip' | 'label') {
     // The title is the saved PDF's file name: Lot no – Party name – Inward date.
     const [y, mo, dd] = data.entry.date.split('-');
     const fileName = `${data.entry.lotNo} – ${data.entry.vendorName.replace(/[\\/:*?"<>|]/g, ' ').trim()} – ${dd}-${mo}-${y}`;
-    await printHtml({ title: fileName, page: PAGES.courierLabel, marginMm: 7, css: 'html, body { width: auto; min-height: 0; }', bodyHtml: renderToStaticMarkup(<SlipDocument data={data} />) });
+    await printHtml({ title: fileName, page: PAGES.courierLabel, marginMm: SLIP_MARGIN, css: KIT_CSS, bodyHtml: renderToStaticMarkup(<SlipDocument data={data} />) });
   } else {
     await printHtml({ title: `Label ${data.entry.lotNo}`, page: A4_LANDSCAPE, marginMm: 6, css: 'html, body { width: auto; min-height: 0; }', bodyHtml: renderToStaticMarkup(<LabelDocument data={data} />) });
   }

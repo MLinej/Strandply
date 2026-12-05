@@ -81,9 +81,6 @@ export function InvoiceDocument(p: {
   ]);
   if (p.freightPaise) rows.push([p.lines.length + 1, <strong key="f">Freight charges</strong>, '996511', '', '', '', amt(p.freightPaise), rate, amt(withTax(p.freightPaise))]);
   const qtyTotal = p.lines.every((l) => l.uom === p.lines[0]?.uom) ? p.lines.reduce((s, l) => s + (l.qty ?? 0), 0) : null;
-  const summary: [string, number][] = [['Taxable value', p.totals.taxablePaise]];
-  if (p.totals.igst) summary.push([`IGST @ ${p.gstPct}%`, p.totals.igst]);
-  if (p.totals.cgst) summary.push([`CGST @ ${p.gstPct / 2}%`, p.totals.cgst], [`SGST @ ${p.gstPct / 2}%`, p.totals.sgst]);
   const c = p.company;
   const bank = [c.bankName, c.bankAccountNo && `A/c ${c.bankAccountNo}`, c.bankIfsc && `IFSC ${c.bankIfsc}`].filter(Boolean).join(' · ');
   return (
@@ -155,26 +152,36 @@ export function InvoiceDocument(p: {
         rows={rows}
         foot={['', 'Total', '', qtyTotal === null ? '' : qtyF.format(qtyTotal), '', '', amt(p.totals.taxablePaise), '', amt(p.totals.total)]}
       />
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10mm', alignItems: 'flex-start', marginBottom: '4mm', breakInside: 'avoid' }}>
-        <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 8.5, fontWeight: 700, letterSpacing: 0.8, color: MUTED, marginBottom: '1mm' }}>AMOUNT IN WORDS</div>
-          <div style={{ fontWeight: 700 }}>{amountInWords(p.totals.total)}</div>
-        </div>
-        <div style={{ width: '78mm' }}>
-          {summary.map(([k, v]) => (
-            <div key={k} style={{ display: 'flex', justifyContent: 'space-between', padding: '0.8mm 0', color: MUTED }}>
-              <span>{k}</span>
-              <span style={{ color: '#172033' }}>Rs. {amt(v)}</span>
-            </div>
-          ))}
-          <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1.5px solid #172033', marginTop: '1mm', paddingTop: '1.5mm', fontSize: 12.5, fontWeight: 800 }}>
-            <span>Grand total</span>
-            <span>Rs. {amt(p.totals.total)}</span>
-          </div>
-        </div>
-      </div>
+      <TaxSummary totals={p.totals} gstPct={p.gstPct} />
       {p.extra}
     </Sheet>
+  );
+}
+
+/** Amount in words on the left; taxable value, GST and the grand total on the right. */
+export function TaxSummary({ totals, gstPct }: { totals: InvoiceTotals; gstPct: number }) {
+  const summary: [string, number][] = [['Taxable value', totals.taxablePaise]];
+  if (totals.igst) summary.push([`IGST @ ${gstPct}%`, totals.igst]);
+  if (totals.cgst) summary.push([`CGST @ ${gstPct / 2}%`, totals.cgst], [`SGST @ ${gstPct / 2}%`, totals.sgst]);
+  return (
+    <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10mm', alignItems: 'flex-start', marginBottom: '4mm', breakInside: 'avoid' }}>
+      <div style={{ flex: 1 }}>
+        <div style={{ fontSize: 8.5, fontWeight: 700, letterSpacing: 0.8, color: MUTED, marginBottom: '1mm' }}>AMOUNT IN WORDS</div>
+        <div style={{ fontWeight: 700 }}>{amountInWords(totals.total)}</div>
+      </div>
+      <div style={{ width: '78mm' }}>
+        {summary.map(([k, v]) => (
+          <div key={k} style={{ display: 'flex', justifyContent: 'space-between', padding: '0.8mm 0', color: MUTED }}>
+            <span>{k}</span>
+            <span style={{ color: '#172033' }}>Rs. {amt(v)}</span>
+          </div>
+        ))}
+        <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1.5px solid #172033', marginTop: '1mm', paddingTop: '1.5mm', fontSize: 12.5, fontWeight: 800 }}>
+          <span>Grand total</span>
+          <span>Rs. {amt(totals.total)}</span>
+        </div>
+      </div>
+    </div>
   );
 }
 

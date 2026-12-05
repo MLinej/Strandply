@@ -313,6 +313,19 @@ describe('dashboard, reports, exports, email, settings', () => {
     expect(p.doc.soNo).toBe('SO/1/26-27');
     expect(p.company.name).toBeTruthy();
     expect((await json('GET', '/audit')).rows[0]).toMatchObject({ action: 'Print', details: 'Printed SO/1/26-27' });
+    expect(p.stateCodes).toEqual({ bill: '24', ship: '24' });
+  });
+
+  it('order prints name who took the order out of draft; state codes fall back to the state master', async () => {
+    const { json } = await admin();
+    const o = await json('POST', '/orders', { firm: 'llp', date: '2026-10-01', billToId: 'slc-x', lines: [line(1, 2.9768)] });
+    const draft = await json('GET', `/orders/${o.id}/print`);
+    expect(draft.stateCodes.bill).toBe('24'); // no GSTIN: Gujarat from the state master
+    expect(draft.approvedBy).toBeNull();
+    await json('POST', `/orders/${o.id}/status`, { status: 'confirmed' });
+    const confirmed = await json('GET', `/orders/${o.id}/print`);
+    expect(confirmed.approvedBy).toMatchObject({ name: expect.any(String), at: expect.any(String) });
+    expect((await json('GET', '/proformas/pi-1/print')).approvedBy).toBeNull();
   });
 
   it('settings: lists can’t be emptied, state codes are two digits, and changing them changes tax types', async () => {

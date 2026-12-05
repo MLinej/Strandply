@@ -159,6 +159,10 @@ export interface PrintPayload<T> {
   shipParty: Customer | null;
   /** The sales order's dispatch details (invoices and orders). */
   dispatch: DispatchInfo | null;
+  /** GST state codes of the bill-to and ship-to parties (GSTIN, else the state master). */
+  stateCodes: { bill: string | null; ship: string | null };
+  /** Orders: who took it out of draft, from the activity log. */
+  approvedBy: { name: string | null; at: string } | null;
   generatedAt: string;
 }
 export const fetchPrint = <P extends DocPath>(path: P, id: string) => api<PrintPayload<DocViews[P]>>(`${SL}/${path}/${id}/print`);

@@ -738,8 +738,30 @@ export class SalesReportService {
     // An invoice prints its order's dispatch details (vehicle, transporter, LR).
     const soId = kind === 'invoice' ? (doc as SalesInvoiceView).soId : kind === 'order' ? (doc as SalesOrderView).id : null;
     const dispatch = soId ? ((await this.data.repos.salesOrders.getById(soId))?.dispatch ?? null) : null;
+    const [stateCodes, approvedBy] = await Promise.all([
+      Promise.all([this.stateCode(billParty?.gstin, billParty?.state ?? doc.state), this.stateCode(shipParty?.gstin, shipParty?.state ?? doc.state)]),
+      kind === 'order' ? this.orderApproval(doc as SalesOrderView) : null,
+    ]);
     await this.data.uow.run((tx) => this.activity.record(tx, actor, { action: 'Print', entityType: `sales_${kind}`, entityId: id, details: `Printed ${no}` }));
-    return { company, doc, billParty, shipParty, dispatch, generatedAt: isoNow(this.clock) };
+    return { company, doc, billParty, shipParty, dispatch, stateCodes: { bill: stateCodes[0], ship: stateCodes[1] }, approvedBy, generatedAt: isoNow(this.clock) };
+  }
+
+  /** GST state code: the GSTIN's first two digits, else the state master's code. */
+  private async stateCode(gstin: string | null | undefined, state: string | null | undefined): Promise<string | null> {
+    if (gstin && /^\d\d/.test(gstin)) return gstin.slice(0, 2);
+    return state ? ((await this.data.repos.states.getByName(state))?.gstCode ?? null) : null;
+  }
+
+  /**
+   * Who took the order out of draft, from the activity log: the first status change away from Draft, or the
+   * person who created it when it never was a draft (confirmed from a proforma). Null while it is a draft.
+   */
+  private async orderApproval(o: SalesOrderView): Promise<{ name: string | null; at: string } | null> {
+    if (o.status === 'draft') return null;
+    const { rows } = await this.data.repos.activity.list({ q: o.soNo, page: 1, pageSize: 200, sort: 'createdAt', filters: { entityType: 'sales_order' } });
+    const mine = rows.filter((r) => r.entityId === o.id);
+    const hit = mine.find((r) => (r.action === 'StatusChange' || r.action === 'Edit') && r.details.includes(`${SO_STATUS_LABEL.draft} → `)) ?? mine.find((r) => r.action === 'Create' && !mine.some((x) => x.details.includes(`${SO_STATUS_LABEL.draft} → `)));
+    return hit ? { name: hit.userName, at: hit.createdAt } : null;
   }
 
   /** Subject and body from the Sales settings template, and the default recipients (legacy openSendEmailModal). */

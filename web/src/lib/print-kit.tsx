@@ -31,6 +31,12 @@ const TONES: Record<Tone, [string, string]> = {
 export const dash = (v: ReactNode) => (v === null || v === undefined || v === '' ? '—' : v);
 export const day = (iso: string | null | undefined) => (iso ? formatDate(iso.slice(0, 10)) : '—');
 export const when = (iso: string | null | undefined) => (iso ? formatDateTime(iso) : '—');
+const DMY = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: '2-digit' });
+const DMY_TIME = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit', hour12: true });
+/** "2026-05-28" or an ISO timestamp → "28/05/26" (India time). */
+export const dmy = (iso: string | null | undefined) => (iso ? DMY.format(new Date(iso.length === 10 ? `${iso}T12:00:00+05:30` : iso)) : '—');
+/** ISO timestamp → "28/10/26, 08:49 pm" (India time). */
+export const dmyTime = (iso: string | null | undefined) => (iso ? DMY_TIME.format(new Date(iso)).replace(/\b(AM|PM)\b/i, (m) => m.toLowerCase()) : '—');
 
 export function Pill({ tone = 'neutral', children, outline }: { tone?: Tone; children: ReactNode; outline?: boolean }) {
   const [bg, fg] = TONES[tone];
@@ -58,7 +64,7 @@ export function Pill({ tone = 'neutral', children, outline }: { tone?: Tone; chi
  * Page header: logo (with the company address block when `letterhead`), the document title on the right with
  * extra lines under it, and a rule underneath (red on job cards, ink elsewhere).
  */
-export function DocHeader({ company, title, right, letterhead = false, rule = INK }: { company: CompanyBlock; title: string; right?: ReactNode; letterhead?: boolean; rule?: string }) {
+export function DocHeader({ company, title, right, letterhead = false, tagline, rule = INK }: { company: CompanyBlock; title: string; right?: ReactNode; letterhead?: boolean; tagline?: string; rule?: string }) {
   return (
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '6mm', borderBottom: `2px solid ${rule}`, paddingBottom: '3.5mm', marginBottom: '4mm' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '5mm' }}>
@@ -71,6 +77,7 @@ export function DocHeader({ company, title, right, letterhead = false, rule = IN
             {(company.gst || company.pan) && (
               <div style={{ fontSize: 9.5, color: MUTED }}>{[company.gst && `GSTIN ${company.gst}`, company.pan && `PAN ${company.pan}`, company.stateCode && `State code ${company.stateCode}`].filter(Boolean).join(' · ')}</div>
             )}
+            {(company.llpin || tagline) && <div style={{ fontSize: 9.5, color: MUTED }}>{[company.llpin && `LLPIN ${company.llpin}`, tagline].filter(Boolean).join(' · ')}</div>}
           </div>
         )}
       </div>
@@ -217,17 +224,20 @@ export interface Signer {
   role: string;
   name?: string | null;
   at?: string | null;
+  /** Shown above the line instead of a name (e.g. "Pending approval"). */
+  note?: ReactNode;
 }
 
-/** Signature row: the person and time above the line when known, the role under it. */
-export function Signatures({ signers, marginTopMm = 10 }: { signers: Signer[]; marginTopMm?: number }) {
+/** Signature row: the person and time above the line when known, the role under it. `short`: times as 28/10/26, 08:49 pm. */
+export function Signatures({ signers, marginTopMm = 10, short }: { signers: Signer[]; marginTopMm?: number; short?: boolean }) {
   return (
     <div style={{ display: 'flex', gap: '6mm', marginTop: `${marginTopMm}mm`, breakInside: 'avoid' }}>
       {signers.map((s) => (
         <div key={s.role} style={{ flex: 1, textAlign: 'center' }}>
-          <div style={{ minHeight: signers.some((x) => x.name || x.at) ? '9mm' : '7mm', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
+          <div style={{ minHeight: signers.some((x) => x.name || x.at || x.note) ? '9mm' : '7mm', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
+            {s.note}
             {s.name && <div style={{ fontWeight: 700 }}>{s.name}</div>}
-            {s.at && <div style={{ fontSize: 9, color: MUTED }}>{when(s.at)}</div>}
+            {s.at && <div style={{ fontSize: 9, color: MUTED }}>{short ? dmyTime(s.at) : when(s.at)}</div>}
           </div>
           <div style={{ borderTop: `1px solid ${LINE}`, marginTop: '1.5mm', paddingTop: '1.5mm', color: MUTED }}>{s.role}</div>
         </div>

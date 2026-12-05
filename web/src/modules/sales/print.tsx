@@ -1,11 +1,11 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { ReactNode } from 'react';
-import { PI_STATUS_LABEL, SO_STATUS_LABEL, type Customer, type ProformaView, type ReportResult, type SalesInvoiceView, type SalesOrderView } from '@contracts/sales';
+import { PI_STATUS_LABEL, SO_STATUS_LABEL, type Customer, type PiStatus, type ProformaView, type ReportResult, type SalesInvoiceView, type SalesOrderView, type SoStatus } from '@contracts/sales';
 import type { CompanyBlock } from '@contracts/sampletrack';
-import { formatDate } from '@/lib/format';
-import { dueDate, InvoiceDocument, stateWithCode, type InvoiceLineRow, type InvoiceParty } from '@/lib/invoice-print';
+import { formatAmount, formatDate } from '@/lib/format';
+import { dueDate, InvoiceDocument, stateWithCode, TaxSummary, type InvoiceLineRow, type InvoiceParty } from '@/lib/invoice-print';
 import { PAGES, printHtml } from '@/lib/print';
-import { KIT_CSS } from '@/lib/print-kit';
+import { Box, DocHeader, DocTable, dmy, dmyTime, Grid, KIT_CSS, KV, Pill, Sheet, WriteLines, type Tone } from '@/lib/print-kit';
 import { fetchPrint, type DocPath } from './api';
 import { inr, qtyFmt, sqmFmt, stamp } from './ui';
 
@@ -115,7 +115,11 @@ export async function printSalesDoc(path: DocPath, id: string) {
 
 /** The printed document for a proforma, order or invoice payload. */
 export function salesDocument(path: DocPath, data: Awaited<ReturnType<typeof fetchPrint>>): { no: string; body: ReactNode } {
-  const { company, billParty, shipParty, generatedAt, dispatch } = data;
+  if (path !== 'invoices') {
+    const no = path === 'orders' ? (data.doc as SalesOrderView).soNo : (data.doc as ProformaView).piNo;
+    return { no, body: <OrderDocument kind={path === 'orders' ? 'order' : 'proforma'} data={data} /> };
+  }
+  const { company, billParty, shipParty, dispatch } = data;
   const doc = data.doc;
   const lines: InvoiceLineRow[] = doc.lines.map((l) => ({
     name: l.itemName,
@@ -145,12 +149,10 @@ export function salesDocument(path: DocPath, data: Awaited<ReturnType<typeof fet
       </div>
     ) : undefined,
   };
-  let body: ReactNode;
-  let no: string;
-  if (path === 'invoices') {
-    const i = doc as SalesInvoiceView;
-    no = i.invNo;
-    body = (
+  const i = doc as SalesInvoiceView;
+  return {
+    no: i.invNo,
+    body: (
       <InvoiceDocument
         {...common}
         title="Tax invoice"
@@ -178,66 +180,140 @@ export function salesDocument(path: DocPath, data: Awaited<ReturnType<typeof fet
         ]}
         footer="Computer-generated invoice · Page 1 of 1"
       />
-    );
-  } else if (path === 'orders') {
-    const o = doc as SalesOrderView;
-    no = o.soNo;
-    body = (
-      <InvoiceDocument
-        {...common}
-        title="Sales order"
-        copyLabel={SO_STATUS_LABEL[o.status]}
-        docNo={o.soNo}
-        dateText={d(o.date)}
-        detailsTitle="Order details"
-        left={[
-          ['SO no.', o.soNo, true],
-          ['Date', d(o.date)],
-          ['Customer PO', o.poNo ? `${o.poNo}${o.poDate ? ` · ${d(o.poDate)}` : ''}` : null],
-          ['Place of supply', place],
-          ['Supply', supply],
-          ['Expected dispatch', d(o.edd)],
-        ]}
-        right={[
-          ['Sales person', o.salesPerson],
-          ['Payment terms', o.paymentTerms],
-          ['Delivery terms', o.deliveryTerms],
-          ['Vehicle', dispatch?.vehicleNo],
-          ['Transporter', dispatch?.transporter],
-          ['Total weight', o.totalWeightKg ? `${qtyFmt(o.totalWeightKg)} kg` : null],
-        ]}
-        footer={`Computer-generated sales order · Generated ${stamp(generatedAt)} · Page 1 of 1`}
+    ),
+  };
+}
+
+const PI_TONE: Record<PiStatus, Tone> = { draft: 'neutral', sent: 'purple', confirmed: 'green', cancelled: 'red' };
+const SO_TONE: Record<SoStatus, Tone> = { draft: 'neutral', confirmed: 'purple', planned: 'amber', ready: 'amber', partial: 'amber', completed: 'green', cancelled: 'red' };
+const money = (paise: number) => formatAmount(paise / 100);
+const sqm = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 4 }).format;
+
+/** One digital signature: "Digitally signed", the name and time above the line, the role under it. */
+function DigitalSign({ role, name, at, dateOnly }: { role: string; name: string | null | undefined; at: string | null | undefined; dateOnly?: boolean }) {
+  return (
+    <div style={{ flex: 1, textAlign: 'center' }}>
+      <div style={{ minHeight: '13mm', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', alignItems: 'center', gap: '0.8mm' }}>
+        {name && <Pill tone="green">Digitally signed</Pill>}
+        {name && <div style={{ fontWeight: 700, fontSize: 11 }}>{name}</div>}
+        {name && at && <div style={{ fontSize: 9, color: MUTED }}>{dateOnly ? dmy(at) : dmyTime(at)}</div>}
+      </div>
+      <div style={{ borderTop: `1px solid ${LINE}`, marginTop: '1.5mm', paddingTop: '1.5mm', color: MUTED }}>{role}</div>
+    </div>
+  );
+}
+
+/**
+ * Proforma invoice or sales order on A4: details, bill-to / ship-to, items with pcs, weight, sq m, rate and
+ * taxable value, the tax summary and remarks. The proforma closes with bank details and the authorised
+ * signatory; the order with the salesman / generated by / approved by digital signatures.
+ */
+export function OrderDocument({ kind, data }: { kind: 'proforma' | 'order'; data: Awaited<ReturnType<typeof fetchPrint>> }) {
+  const { company: c, billParty, shipParty, stateCodes, generatedAt } = data;
+  const doc = data.doc as ProformaView | SalesOrderView;
+  const o = kind === 'order' ? (doc as SalesOrderView) : null;
+  const p = kind === 'proforma' ? (doc as ProformaView) : null;
+  const billState = billParty?.state ?? doc.state;
+  const place = billState ? `${stateCodes.bill ? `${stateCodes.bill} – ` : ''}${billState}` : null;
+  const supply = doc.taxType === 'IGST' ? 'Inter-state (IGST)' : 'Intra-state (CGST + SGST)';
+  const party = (title: string, name: string, x: Customer | null, code: string | null) => ({
+    title,
+    name,
+    lines: [x?.address, [x?.city, x?.pincode].filter(Boolean).join(' ') || null, [x?.state ? `${x.state}${code ? ` (${code})` : ''}` : null, x?.gstin ? `GSTIN ${x.gstin}` : null].filter(Boolean).join(' · ') || null],
+  });
+  const parties = [party('Bill to', doc.billTo, billParty, stateCodes.bill), party('Ship to', doc.shipTo, shipParty, stateCodes.ship)];
+  const weight = (l: { pcs: number; weightKg: number }) => l.pcs * l.weightKg;
+  const rows: ReactNode[][] = doc.lines.map((l, i) => [i + 1, <strong key="n">{l.itemName}</strong>, l.hsn ?? '', qtyFmt(l.pcs), weight(l) ? qtyFmt(Math.round(weight(l) * 100) / 100) : '—', sqm(l.qtySqm), money(l.ratePaise), money(l.amountPaise)]);
+  if (doc.freightPaise) rows.push([doc.lines.length + 1, <strong key="f">Freight charges</strong>, '996511', '', '', '', '', money(doc.freightPaise)]);
+  const totalWeight = doc.lines.reduce((s, l) => s + weight(l), 0);
+  const t = doc.totals;
+  const bank = [c.bankName, c.bankAccountNo && `A/c ${c.bankAccountNo}`, c.bankIfsc && `IFSC ${c.bankIfsc}`].filter(Boolean).join(' · ') || '—';
+  const status = o ? <Pill tone={SO_TONE[o.status]}>{SO_STATUS_LABEL[o.status]}</Pill> : <Pill tone={PI_TONE[p!.status]}>{PI_STATUS_LABEL[p!.status]}</Pill>;
+  const docNo = o ? o.soNo : p!.piNo;
+  const left: [string, ReactNode, boolean?][] = o
+    ? [['SO no.', o.soNo, true], ['Date', dmy(o.date)], ['Customer PO', o.poNo ? `${o.poNo}${o.poDate ? ` · ${dmy(o.poDate)}` : ''}` : null], ['Place of supply', place], ['Supply', supply]]
+    : [['PI no.', p!.piNo, true], ['Date', dmy(p!.date)], ['Valid until', p!.validUntil ? dmy(p!.validUntil) : null], ['Party’s PO ref.', p!.poRef], ['Place of supply', place], ['Supply', supply]];
+  const right: [string, ReactNode, boolean?][] = [
+    ['Sales person', doc.salesPerson],
+    ['Payment terms', doc.paymentTerms],
+    ['Delivery terms', doc.deliveryTerms, true],
+    ...(o ? ([['Expected dispatch', o.edd ? dmy(o.edd) : null], ['Transporter', data.dispatch?.transporter ?? o.dispatch?.transporter]] as [string, ReactNode][]) : []),
+  ];
+  const bankLine = (
+    <div>
+      <span style={{ fontSize: 8.5, fontWeight: 700, letterSpacing: 0.8, color: MUTED, marginRight: o ? '3mm' : 0, display: o ? 'inline' : 'block' }}>BANK DETAILS</span>
+      <span style={{ color: MUTED }}>{bank}</span>
+    </div>
+  );
+  const bottom = o ? (
+    <div style={{ breakInside: 'avoid' }}>
+      {bankLine}
+      <div style={{ display: 'flex', gap: '8mm', borderTop: `1px solid ${LINE}`, marginTop: '3mm', paddingTop: '1mm' }}>
+        <DigitalSign role="Salesman" name={o.salesPerson} at={o.date} dateOnly />
+        <DigitalSign role="Generated by" name={o.createdByName} at={o.createdAt} />
+        <DigitalSign role="Approved by" name={data.approvedBy?.name} at={data.approvedBy?.at} />
+      </div>
+    </div>
+  ) : (
+    <div style={{ borderTop: `1px solid ${LINE}`, paddingTop: '4mm', marginTop: '8mm', breakInside: 'avoid' }}>
+      <div style={{ textAlign: 'right', fontWeight: 700, marginBottom: '11mm' }}>For {c.name}</div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+        {bankLine}
+        <div style={{ borderTop: `1px solid ${LINE}`, paddingTop: '1.5mm', color: MUTED, minWidth: '45mm', textAlign: 'right' }}>Authorised signatory</div>
+      </div>
+    </div>
+  );
+  const what = o ? 'sales order' : 'proforma invoice';
+  return (
+    <Sheet minHeightMm={A4_PAGE_H} bottom={bottom} footer={`Computer-generated ${what}${o ? ' · Digitally signed, no physical signature required' : ''} · Generated ${dmyTime(generatedAt)} · Page 1 of 1`}>
+      <DocHeader
+        company={c}
+        letterhead
+        title={o ? 'Sales order' : 'Proforma invoice'}
+        right={
+          <>
+            <div style={{ fontSize: 13, fontWeight: 800, marginTop: 4 }}>{docNo}</div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '2.5mm', marginTop: 2 }}>
+              <span style={{ fontSize: 9.5, color: MUTED }}>{dmy(doc.date)}</span>
+              {status}
+            </div>
+          </>
+        }
       />
-    );
-  } else {
-    const p = doc as ProformaView;
-    no = p.piNo;
-    body = (
-      <InvoiceDocument
-        {...common}
-        title="Proforma invoice"
-        copyLabel={PI_STATUS_LABEL[p.status]}
-        docNo={p.piNo}
-        dateText={d(p.date)}
-        detailsTitle="Proforma details"
-        left={[
-          ['PI no.', p.piNo, true],
-          ['Date', d(p.date)],
-          ['Valid until', d(p.validUntil)],
-          ['Party’s PO ref.', p.poRef],
-          ['Place of supply', place],
-          ['Supply', supply],
+      <Box title={o ? 'Order details' : 'Proforma details'} style={{ marginBottom: '4mm' }}>
+        <Grid cols="1fr 1fr" gap="10mm" style={{ marginBottom: 0, alignItems: 'start' }}>
+          <KV rows={left} />
+          <KV rows={right} labelWidth="32mm" />
+        </Grid>
+      </Box>
+      <Grid cols="1fr 1fr">
+        {parties.map((x) => (
+          <Box key={x.title} title={x.title}>
+            <div style={{ fontWeight: 700, fontSize: 11.5 }}>{x.name}</div>
+            {x.lines.filter(Boolean).map((l, i) => (
+              <div key={i}>{l}</div>
+            ))}
+          </Box>
+        ))}
+      </Grid>
+      <DocTable
+        cols={[
+          { header: '#', width: '7mm' },
+          { header: 'Item' },
+          { header: 'HSN/SAC', width: '17mm' },
+          { header: 'Pcs', align: 'right', width: '12mm' },
+          { header: 'Weight (kg)', align: 'right', width: '21mm' },
+          { header: 'Qty (sqm)', align: 'right', width: '20mm' },
+          { header: 'Rate (Rs./sqm)', align: 'right', width: '24mm' },
+          { header: 'Taxable (Rs.)', align: 'right', width: '26mm' },
         ]}
-        right={[
-          ['Sales person', p.salesPerson],
-          ['Payment terms', p.paymentTerms],
-          ['Delivery terms', p.deliveryTerms],
-        ]}
-        footer={`Computer-generated proforma invoice · Generated ${stamp(generatedAt)} · Page 1 of 1`}
+        rows={rows}
+        foot={['', 'Total', '', qtyFmt(doc.lines.reduce((s, l) => s + l.pcs, 0)), totalWeight ? qtyFmt(Math.round(totalWeight * 100) / 100) : '—', sqm(doc.lines.reduce((s, l) => s + l.qtySqm, 0)), '', money(t.taxablePaise)]}
       />
-    );
-  }
-  return { no, body };
+      <TaxSummary totals={{ taxablePaise: t.taxablePaise, cgst: t.cgst, sgst: t.sgst, igst: t.igst, total: t.total }} gstPct={doc.gstPct} />
+      <Box title="Remarks">{doc.remarks ? <div style={{ minHeight: '10mm' }}>{doc.remarks}</div> : <WriteLines count={2} />}</Box>
+    </Sheet>
+  );
 }
 
 /** Any report as an A4 table (legacy printPendingOrderPdf, generalised). */
