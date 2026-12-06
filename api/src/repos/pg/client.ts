@@ -9,6 +9,8 @@ export interface SqlOptions {
   max?: number;
   /** Prepared statements. Off for Supabase's transaction pooler (port 6543); on for the session pooler. */
   prepare?: boolean;
+  /** Seconds before an idle connection is closed (default: kept open). */
+  idleTimeout?: number;
 }
 
 const isLocal = (url: string) => /@(localhost|127\.0\.0\.1|\[::1\])(:\d+)?\//.test(url);
@@ -21,6 +23,7 @@ export function createSql(url: string, opts: SqlOptions = {}): Sql {
   return postgres(url, {
     max: opts.max ?? 5,
     prepare: opts.prepare ?? true,
+    ...(opts.idleTimeout ? { idle_timeout: opts.idleTimeout } : {}),
     ssl: isLocal(url) ? false : 'require',
     // Every session in UTC, so timestamptz text always ends in +00.
     connection: { TimeZone: 'UTC' },

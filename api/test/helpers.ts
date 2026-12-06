@@ -1,4 +1,5 @@
 import { createApp } from '../src/app';
+import { postgresDataLayer, usePostgres } from './pg-backend';
 import { hashPassword, TEST_ARGON2 } from '../src/auth/password';
 import { SESSION_COOKIE } from '../src/auth/session-middleware';
 import type { AppConfig } from '../src/config';
@@ -80,7 +81,7 @@ export async function makeTestApp(opts: TestAppOptions = {}) {
   const clock = opts.clock ?? testClock();
   const data =
     opts.data ??
-    memoryDataLayerFrom(testData(structuredClone(await cachedUsers)));
+    (usePostgres ? await postgresDataLayer(testData(structuredClone(await cachedUsers))) : memoryDataLayerFrom(testData(structuredClone(await cachedUsers))));
   const { app, routePolicies, services } = createApp({ data, config: testConfig(opts.config), clock });
 
   async function request(
@@ -990,8 +991,6 @@ export function fixtures() {
         linkedRequestId: 'r1',
         remarks: null,
         status: 'Pending' as const,
-        approvedBy: null,
-        approvedAt: null,
         ...audit,
       },
     ],
