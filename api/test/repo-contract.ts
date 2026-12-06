@@ -871,6 +871,9 @@ export function runPurchaseRepoContract(name: string, make: DataLayerFactory) {
       expect(await ids({ fy: '2026-27' })).toEqual(['c', 'b']);
       expect(await ids({ month: '2026-03' })).toEqual(['a']);
       expect((await repos.purchaseEntries.listBetween('2026-03-01', '2026-04-30')).map((r) => r.id)).toEqual(['a', 'b']);
+      // Services ask for everything as 0000-01-01 … 9999-12-31.
+      expect((await repos.purchaseEntries.listBetween('0000-01-01', '9999-12-31')).map((r) => r.id)).toEqual(['a', 'b', 'c']);
+      expect(await repos.purchaseReturns.listBetween('0000-01-01', '9999-12-31')).toEqual([]);
       expect((await repos.purchaseEntries.findByInvoice('TM  nilgiri supplier', 'gt/1/ 26-27')).map((r) => r.id)).toEqual(['b']);
       expect(await repos.purchaseEntries.lotNos('nilgiri', '2026-04-01', '2027-03-31')).toEqual(['N01']);
       await repos.purchaseEntries.softDelete('b', at(1));

@@ -21,6 +21,12 @@ export function atomic<T>(db: Db, fn: (sql: Sql) => Promise<T>): Promise<T> {
   return sql.begin((tx) => currentTx.run(tx as unknown as Sql, () => fn(tx as unknown as Sql))) as Promise<T>;
 }
 
+/**
+ * A date bound for SQL. Services ask for "everything" as 0000-01-01 … 9999-12-31, which compares fine as text
+ * (memory) but PostgreSQL has no year 0: anything before 0001-01-01 means "from the start".
+ */
+export const dateBound = (d: string) => (d < '0001-01-01' ? '0001-01-01' : d);
+
 /** Maps a unique-index violation to UniqueViolationError(entity, field) by constraint name; other errors pass through. */
 export function mapUnique(err: unknown, constraints: Record<string, [entity: string, field: string]>): unknown {
   const e = err as { code?: string; constraint_name?: string; table_name?: string };

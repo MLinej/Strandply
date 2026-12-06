@@ -4,7 +4,7 @@ import { fyEnd, fyStart, type DocumentFilters, type EntryFilters, type EntryLine
 import type { ConsumptionRepo, OpeningStockRepo, PurchaseDocumentRepo, PurchaseEntryRepo, PurchaseOrderRepo, PurchaseReturnRepo, PurchaseTypeRepo } from '../purchase';
 import type { ListQuery } from '../types';
 import type { Sql } from './client';
-import { atomic, listPage, PgSoftTable, type Db } from './db';
+import { atomic, dateBound, listPage, PgSoftTable, type Db } from './db';
 
 const AUDIT = ['created_by', 'created_at', 'updated_at', 'deleted_at'];
 const fyFilter = (col: string) => (sql: Sql, v: unknown) => sql`${sql(col)} BETWEEN ${fyStart(String(v))}::date AND ${fyEnd(String(v))}::date`;
@@ -70,7 +70,7 @@ export class PgPurchaseEntryRepo extends PgSoftTable<PurchaseEntry> implements P
 
   async listBetween(from: string, to: string) {
     const sql = this.db();
-    return [...(await sql<PurchaseEntry[]>`SELECT ${this.selectList(sql)} FROM pu_entries WHERE deleted_at IS NULL AND date BETWEEN ${from}::date AND ${to}::date ORDER BY date, created_at, id`)];
+    return [...(await sql<PurchaseEntry[]>`SELECT ${this.selectList(sql)} FROM pu_entries WHERE deleted_at IS NULL AND date BETWEEN ${dateBound(from)}::date AND ${dateBound(to)}::date ORDER BY date, created_at, id`)];
   }
 
   async listByPo(poId: string) {
@@ -90,7 +90,7 @@ export class PgPurchaseEntryRepo extends PgSoftTable<PurchaseEntry> implements P
 
   async lotNos(material: string, from: string, to: string) {
     const sql = this.db();
-    return (await sql<{ lotNo: string }[]>`SELECT lot_no FROM pu_entries WHERE deleted_at IS NULL AND material = ${material} AND date BETWEEN ${from}::date AND ${to}::date ORDER BY created_at, id`).map((r) => r.lotNo);
+    return (await sql<{ lotNo: string }[]>`SELECT lot_no FROM pu_entries WHERE deleted_at IS NULL AND material = ${material} AND date BETWEEN ${dateBound(from)}::date AND ${dateBound(to)}::date ORDER BY created_at, id`).map((r) => r.lotNo);
   }
 }
 
@@ -151,7 +151,7 @@ export class PgPurchaseReturnRepo extends PgSoftTable<PurchaseReturn> implements
 
   async listBetween(from: string, to: string) {
     const sql = this.db();
-    return [...(await sql<PurchaseReturn[]>`SELECT ${sql(this.cols)} FROM pu_returns WHERE deleted_at IS NULL AND date BETWEEN ${from}::date AND ${to}::date ORDER BY date, created_at, id`)];
+    return [...(await sql<PurchaseReturn[]>`SELECT ${sql(this.cols)} FROM pu_returns WHERE deleted_at IS NULL AND date BETWEEN ${dateBound(from)}::date AND ${dateBound(to)}::date ORDER BY date, created_at, id`)];
   }
 }
 
