@@ -80,17 +80,17 @@ describe('sign-in', () => {
     expect((screen.getByLabelText('Password') as HTMLInputElement).value).toBe('');
   });
 
-  it('signs in, stores the chosen firm, and continues to the page asked for', async () => {
+  it('signs in as Strandply LLP (no firm choice) and continues to the page asked for', async () => {
     const fetchFn = fakeApi();
     const router = renderAt('/sign-in?next=%2Fsamples%2Frequests');
-    fireEvent.click(await screen.findByRole('radio', { name: 'OSB Unit' }));
-    fireEvent.change(screen.getByLabelText('User code'), { target: { value: ' marketing ' } });
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+    fireEvent.change(await screen.findByLabelText('User code'), { target: { value: ' marketing ' } });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'right-password' } });
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/samples/requests'));
     const login = fetchFn.mock.calls.find((c) => String(c[0]) === '/api/auth/login')!;
     expect(JSON.parse(String(login[1]!.body))).toEqual({ username: 'marketing', password: 'right-password' });
-    expect(localStorage.getItem('strandply.firm.u1')).toBe('osb');
+    expect(localStorage.getItem('strandply.firm.u1')).toBe('llp');
   });
 
   it('asks for both fields before calling the API', async () => {

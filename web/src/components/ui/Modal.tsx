@@ -56,8 +56,11 @@ export function Modal({ open, onClose, title, description, footer, size = 'md', 
       onMouseDown={(e) => {
         if (closeOnBackdrop && e.target === e.currentTarget) onClose();
       }}
+      // overflow-clip, not -hidden: a hidden box can still be scrolled by the browser. A file input (sr-only, so
+      // absolutely positioned) gets focus back when the file picker closes, and Chrome scrolled the whole dialog to
+      // it, pushing the header, form and footer out of view (a blank white box). Only the body below scrolls.
       className={clsx(
-        'mx-auto mt-modal-top max-h-[calc(100vh-184px)] max-w-[calc(100vw-32px)] overflow-hidden rounded-lg border border-border bg-card p-0 text-ink shadow-overlay',
+        'mx-auto mt-modal-top max-h-[calc(100vh-184px)] max-w-[calc(100vw-32px)] overflow-clip rounded-lg border border-border bg-card p-0 text-ink shadow-overlay',
         WIDTH[size],
       )}
     >

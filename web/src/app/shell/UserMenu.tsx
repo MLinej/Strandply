@@ -30,20 +30,24 @@ export function UserMenu({ onLogout }: { onLogout: () => void | Promise<void> })
               {user.code} · {user.role}
             </div>
           </div>
-          <MenuSeparator />
-          <MenuLabel>Firm</MenuLabel>
-          {firmOptions.map((f) => (
-            <MenuItem
-              key={f}
-              checked={f === firm}
-              onClick={() => {
-                setFirm(f);
-                close();
-              }}
-            >
-              {firmScopeLabel(f)}
-            </MenuItem>
-          ))}
+          {firmOptions.length > 1 && (
+            <>
+              <MenuSeparator />
+              <MenuLabel>Firm</MenuLabel>
+              {firmOptions.map((f) => (
+                <MenuItem
+                  key={f}
+                  checked={f === firm}
+                  onClick={() => {
+                    setFirm(f);
+                    close();
+                  }}
+                >
+                  {firmScopeLabel(f)}
+                </MenuItem>
+              ))}
+            </>
+          )}
           <MenuSeparator />
           <MenuItem
             icon={LogOut}

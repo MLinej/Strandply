@@ -118,7 +118,7 @@ describe('/me ERP permissions for the web shell', () => {
   it('admins get *, others get module/page strings from their role', async () => {
     const t = await makeTestApp();
     const me = async (role: string) => (await (await t.request('GET', '/api/me', { cookie: await t.login(role) })).json()).erp;
-    expect(await me('admin')).toEqual({ permissions: ['*'], firms: ['llp', 'osb'] });
+    expect(await me('admin')).toEqual({ permissions: ['*'], firms: ['llp'] });
     expect((await me('dispatch')).permissions).toEqual([
       'notifications.view',
       'samples.couriers',

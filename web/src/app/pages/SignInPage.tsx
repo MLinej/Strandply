@@ -1,71 +1,14 @@
-import { clsx } from 'clsx';
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router';
 import { isApiError } from '@/api/client';
 import { Button, Input } from '@/components/ui';
-import { FIRMS, useAuth, type FirmCode } from '../session';
+import { useAuth } from '../session';
 import { Logo } from '../shell/Logo';
 
 const MODULE_CHIPS = ['Purchase', 'Stores', 'Production', 'Sales', 'Samples', 'Transport', 'Accounts'];
-const LAST_FIRM_KEY = 'strandply.lastFirm';
-
-function lastFirm(): FirmCode {
-  try {
-    const v = localStorage.getItem(LAST_FIRM_KEY);
-    return v === 'osb' ? 'osb' : 'llp';
-  } catch {
-    return 'llp';
-  }
-}
-
 /** Only same-origin app paths, so ?next= can't send the user to another site after sign-in. */
 export function safeNext(next: string | null): string {
   return next && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/sign-in') ? next : '/';
-}
-
-/** The two large firm boxes from the Sign-in mockup (a radio group). */
-function FirmChoice({ value, onChange }: { value: FirmCode; onChange: (f: FirmCode) => void }) {
-  const options = Object.values(FIRMS);
-  const refs = useRef<(HTMLButtonElement | null)[]>([]);
-  function onKeyDown(e: KeyboardEvent) {
-    const delta = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
-    if (!delta) return;
-    e.preventDefault();
-    const next = (options.findIndex((o) => o.code === value) + delta + options.length) % options.length;
-    onChange(options[next]!.code);
-    refs.current[next]?.focus();
-  }
-  return (
-    <div className="flex flex-col gap-1.5">
-      <span id="firm-label" className="text-sm font-semibold text-ink">
-        Firm
-      </span>
-      <div role="radiogroup" aria-labelledby="firm-label" onKeyDown={onKeyDown} className="grid grid-cols-2 gap-2">
-        {options.map((f, i) => {
-          const active = f.code === value;
-          return (
-            <button
-              key={f.code}
-              ref={(el) => {
-                refs.current[i] = el;
-              }}
-              type="button"
-              role="radio"
-              aria-checked={active}
-              tabIndex={active ? 0 : -1}
-              onClick={() => onChange(f.code)}
-              className={clsx(
-                'h-ctl-lg rounded border text-md transition-colors',
-                active ? 'border-primary bg-primary-light font-semibold text-primary' : 'border-border bg-card font-medium text-muted hover:text-ink',
-              )}
-            >
-              {f.name}
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
 }
 
 /** 01 · Sign in (design-reference PDF p.1): flat grey page, white split card, one red action. */
@@ -75,7 +18,6 @@ export function SignInPage() {
   const [params] = useSearchParams();
   const next = safeNext(params.get('next'));
 
-  const [firm, setFirm] = useState<FirmCode>(lastFirm);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -98,12 +40,7 @@ export function SignInPage() {
     setBusy(true);
     setError(null);
     try {
-      await login(username.trim(), password, firm);
-      try {
-        localStorage.setItem(LAST_FIRM_KEY, firm);
-      } catch {
-        /* ignore */
-      }
+      await login(username.trim(), password, 'llp'); // one unit: Strandply LLP
       navigate(next, { replace: true });
     } catch (err) {
       setPassword('');
@@ -127,7 +64,7 @@ export function SignInPage() {
             <Logo height={40} />
             <div className="flex flex-1 flex-col justify-center gap-3">
               <span className="text-label font-semibold uppercase tracking-label text-faint">Factory ERP</span>
-              <h1 className="text-[26px] font-bold leading-tight tracking-tight text-ink">One system for Strandply LLP and the OSB Unit</h1>
+              <h1 className="text-[26px] font-bold leading-tight tracking-tight text-ink">One system for Strandply LLP</h1>
               <p className="max-w-sm text-lg text-muted">
                 Purchase, stores, production, sales, transport and accounts. Each person sees the work their role owns.
               </p>
@@ -147,7 +84,6 @@ export function SignInPage() {
             <p className="mt-1 text-lg text-muted">Use the user code and password issued to you.</p>
 
             <form className="mt-6 flex flex-col gap-4" onSubmit={onSubmit} noValidate>
-              <FirmChoice value={firm} onChange={setFirm} />
               <Input
                 ref={userRef}
                 label="User code"

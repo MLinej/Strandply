@@ -1,7 +1,10 @@
 import type { PermissionSet, Role } from '../domain/access';
 
-/** Firms in the ERP. Per-user firm access isn't modelled yet, so everyone gets both. TODO: a user_firms table (PLAN.md §4). */
-export const FIRMS = ['llp', 'osb'] as const;
+/**
+ * Firms a signed-in user works in. There is one unit, Strandply LLP (decided 2026-12-07): the OSB Unit choice is gone
+ * from sign-in, the firm switcher and Sales forms. Sales data still carries a firm column, always 'llp' now.
+ */
+export const FIRMS = ['llp'] as const;
 
 /** Vendors page key → web permission suffix (`vendors.<suffix>`). */
 const VENDOR_PAGES = {

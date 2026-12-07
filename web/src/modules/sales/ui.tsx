@@ -42,7 +42,9 @@ export function useDefaultFirm(): Firm {
   return scope === 'both' ? 'llp' : scope;
 }
 
+/** Hidden unless the shell shows both firms; a single-firm user's documents get that firm (useDefaultFirm). */
 export function FirmSelect({ value, onChange, disabled }: { value: Firm; onChange: (f: Firm) => void; disabled?: boolean }) {
+  if (!useShowFirm()) return null;
   return <Select label="Firm" options={(['llp', 'osb'] as const).map((f) => ({ value: f, label: FIRM_LABEL[f] }))} value={value} onChange={(e) => onChange(e.target.value as Firm)} disabled={disabled} />;
 }
 
