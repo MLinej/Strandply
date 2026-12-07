@@ -15,7 +15,8 @@
     "test:api": "npm run test -w api",
     "db:migrate": "npm run db:migrate -w api",
     "db:check": "npm run db:check -w api",
-    "db:create-admin": "npm run db:create-admin -w api"
+    "db:create-admin": "npm run db:create-admin -w api",
+    "db:import-legacy": "npm run db:import-legacy -w api --"
   },
   "engines": {
     "node": ">=20.19"

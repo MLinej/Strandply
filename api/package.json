@@ -9,7 +9,8 @@
     "test": "vitest run",
     "db:migrate": "tsx scripts/db-migrate.ts",
     "db:check": "tsx scripts/db-check.ts",
-    "db:create-admin": "tsx scripts/db-create-admin.ts"
+    "db:create-admin": "tsx scripts/db-create-admin.ts",
+    "db:import-legacy": "tsx scripts/db-import-legacy.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.3",

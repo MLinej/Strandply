@@ -41,3 +41,20 @@ TEST_DATABASE_URL=postgres://postgres:localdev@127.0.0.1:54329/strandply_test np
 ```
 
 Never point `TEST_DATABASE_URL` at a Supabase project.
+
+## Importing the old Cloudflare site's data
+
+The old site's D1 database (`strand-portal-db`) is exported once with wrangler into `legacy-export/`, which git
+ignores (it is client data: never commit it or paste it anywhere). The importer is `api/src/legacy-import/`.
+
+```bash
+npx wrangler d1 export strand-portal-db --remote --output=legacy-export/strand-portal-db.sql
+npm run db:import-legacy -- ../legacy-export/strand-portal-db.sql --dry-run
+```
+
+- `--dry-run` imports into an in-memory copy and writes only the report (`legacy-export/*.import-report.dry-run.json`).
+- Without it, the import goes to `DATABASE_URL`, after you type the host name to confirm. It is one transaction.
+- `--clear-business-data` first empties every transaction table (keeps users, settings and reference lists): use it
+  for the go-live import into prod, which then holds only the old site's data.
+- Old passwords are kept, hashed. Generic shared accounts are skipped; old roles with no new equivalent come in as
+  Management, inactive. Every row left out, and every value changed on the way, is listed in the report.

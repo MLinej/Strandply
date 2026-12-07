@@ -4,3 +4,6 @@ dist
 .wrangler
 *.log
 api/.data
+
+# Old Cloudflare D1 exports: client data, never commit
+legacy-export/
