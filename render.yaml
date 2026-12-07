@@ -1,0 +1,32 @@
+# Render blueprint: the whole ERP (website + API) as one Node web service.
+# Secrets marked `sync: false` are entered in the Render dashboard, never committed.
+services:
+  - type: web
+    name: strandply-erp
+    runtime: node
+    region: singapore          # closest Render region to the Supabase project (Mumbai)
+    # Free: sleeps after 15 minutes idle (about a minute to wake). For always-on, switch to `starter` and move
+    # `npm run db:migrate` out of buildCommand into `preDeployCommand: npm run db:migrate` (a paid feature).
+    plan: free
+    branch: main
+    # devDependencies are needed for the build (Vite, TypeScript) and to run the TypeScript server (tsx).
+    # New database migrations are applied at the end of the build; a failed migration fails the build, so the
+    # running version stays live.
+    buildCommand: npm ci --include=dev && npm run build && npm run db:migrate
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "24"
+      - key: DATA_BACKEND
+        value: postgres
+      - key: DATABASE_URL       # Supabase session pooler URI (password percent-encoded)
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: STORAGE_BUCKET
+        value: strandply-files

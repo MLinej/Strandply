@@ -30,7 +30,7 @@ the PDFs and the business rules stay exactly as they are.
 | # | Question | My suggestion |
 |---|---|---|
 | 1 | **Old data.** | **Decided: no old data.** Production starts with the reference data only (states, cities, sales item master, purchase types, T&C clauses…); vendors, parties and transactions are entered fresh from the go-live date. |
-| 2 | **Where the API and website run.** Supabase only hosts the database and files. | **Decided: Cloudflare.** The API runs on Cloudflare Workers (Hono runs there as it is), the website on Cloudflare static hosting, and Workers reach Supabase through **Hyperdrive** (Cloudflare's database connection pool). Development still runs on your PC. See 4.7. |
+| 2 | **Where the API and website run.** | **Decided (2026-12-06): Render**, one Node web service (website + API) in Singapore at `strandply.in`, from `render.yaml`. Chosen over Cloudflare Workers: the API already runs on Node, so no runtime adaptation, no Hyperdrive and no CPU limit at sign-in. Uploaded files go to a private Supabase Storage bucket. The old Cloudflare Pages site (`strand-portal`) stops deploying from `main` before `main` gets this code. |
 | 3 | **Region.** | Mumbai if Supabase offers it when you create the project, else Singapore. Both projects in the same region. |
 | 4 | **Two projects.** The free plan allows 2 projects. | One **"strandply-dev"** (testing, can be wiped) and one **"strandply-prod"** (real data, only touched at go-live). |
 
@@ -126,7 +126,7 @@ The free plan has no automatic backups, so:
 - Once a month, restore the latest copy into the dev project to prove backups actually work.
 - When you move to Pro, Supabase's daily backups take over and the script becomes an extra safety copy.
 
-### 4.7 Hosting on Cloudflare
+### 4.7 Hosting on Cloudflare (not chosen; kept for reference)
 
 - **API → Cloudflare Workers.** The code is written so it runs both on Node (your PC) and on Workers: the
   PostgreSQL driver (postgres.js) is the one Cloudflare recommends with Hyperdrive, and no repo code uses
