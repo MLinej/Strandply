@@ -5,9 +5,10 @@ import { REPORT_KEYS, type ReportCell, type ReportColumn, type ReportFilters, ty
 import { useSession } from '@/app/session';
 import { Button, Card, EmptyState, Input, KpiTile, Select, Skeleton, useToast } from '@/components/ui';
 import { formatAmount, formatDate } from '@/lib/format';
-import { exportReport, useCouriers, useParties, useReport } from '../api';
+import { exportReport, useCouriers, useReport } from '../api';
 import { printReport } from '../print/documents';
 import { errorMessage } from '../ui/errors';
+import { PartyFilter } from '../ui/PartyFilter';
 import { useUrlState } from '../ui/list-state';
 import { PageHeader } from '../ui/PageHeader';
 
@@ -93,7 +94,6 @@ export function ReportsPage() {
   };
   const report = useReport(key, filters);
   // The party and courier filters need those lists; roles without the pages just don't get the filter.
-  const parties = useParties({ pageSize: 100, sort: 'name' }, { enabled: can('samples.parties') });
   const couriers = useCouriers({ pageSize: 100, sort: 'name' }, { enabled: can('samples.couriers') });
   const [csvTable, setCsvTable] = useState('');
   const r = report.data;
@@ -157,7 +157,7 @@ export function ReportsPage() {
         <Input label="From" type="date" value={url.values.dateFrom} max={url.values.dateTo || undefined} onChange={(e) => url.set({ dateFrom: e.target.value })} containerClassName="w-[170px]" />
         <Input label="To" type="date" value={url.values.dateTo} min={url.values.dateFrom || undefined} onChange={(e) => url.set({ dateTo: e.target.value })} containerClassName="w-[170px]" />
         {can('samples.parties') && (
-          <Select label="Party" placeholder="All parties" options={(parties.data?.rows ?? []).map((p) => ({ value: p.id, label: p.name }))} value={url.values.partyId} onChange={(e) => url.set({ partyId: e.target.value })} containerClassName="w-[220px]" />
+          <PartyFilter label="Party" partyId={url.values.partyId} onChange={(partyId) => url.set({ partyId })} className="w-[220px]" />
         )}
         {can('samples.couriers') && !NO_COURIER.includes(key) && (
           <Select label="Courier" placeholder="All couriers" options={(couriers.data?.rows ?? []).map((c) => ({ value: c.id, label: c.name }))} value={url.values.courierId} onChange={(e) => url.set({ courierId: e.target.value })} containerClassName="w-[200px]" />

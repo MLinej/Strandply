@@ -13,17 +13,17 @@ import {
   Modal,
   Pagination,
   Popover,
-  Select,
   StatusPill,
   Tabs,
   useToast,
   type Column,
 } from '@/components/ui';
 import { formatDate } from '@/lib/format';
-import { exportRequests, useApproveRequest, useDeleteRequest, useParties, useRequest, useRequests } from '../api';
+import { exportRequests, useApproveRequest, useDeleteRequest, useRequest, useRequests } from '../api';
 import { RequestForm } from '../components/RequestForm';
 import { printRequestSlip } from '../print/documents';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { PartyFilter } from '../ui/PartyFilter';
 import { errorMessage } from '../ui/errors';
 import { useSearchParam, useUrlState } from '../ui/list-state';
 import { sortMapping } from '../ui/table-sort';
@@ -64,7 +64,6 @@ export function RequestsPage() {
     filters: { status: tab === 'All' ? undefined : tab, partyId: url.values.partyId || undefined },
   };
   const list = useRequests(query);
-  const parties = useParties({ pageSize: 100, sort: 'name' }, { enabled: can('samples.parties') });
 
   const [formFor, setFormFor] = useState<RequestView | 'new' | null>(null);
   const [toDelete, setToDelete] = useState<RequestView | null>(null);
@@ -226,14 +225,7 @@ export function RequestsPage() {
           containerClassName="w-[320px]"
         />
         {can('samples.parties') && (
-        <Select
-          aria-label="Party"
-          placeholder="All parties"
-          options={(parties.data?.rows ?? []).map((p) => ({ value: p.id, label: p.name }))}
-          value={url.values.partyId}
-          onChange={(e) => url.set({ partyId: e.target.value })}
-          containerClassName="w-[240px]"
-        />
+          <PartyFilter partyId={url.values.partyId} onChange={(partyId) => url.set({ partyId })} className="w-[240px]" />
         )}
       </div>
 

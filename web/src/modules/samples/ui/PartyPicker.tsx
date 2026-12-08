@@ -12,9 +12,9 @@ export interface PickedParty {
 }
 
 /**
- * Searchable party picker (combobox) for the dispatch form. Searches the server as you type
+ * Searchable party picker (combobox) for the dispatch and request forms. Searches the server as you type
  * (GET /dispatches/party-options), so it works for any number of parties and for the
- * dispatch role, which can't open the Parties page.
+ * dispatch and marketing roles, which can't open both the Parties and Dispatch pages.
  */
 export function PartyPicker({
   label = 'Party',
@@ -22,12 +22,17 @@ export function PartyPicker({
   onChange,
   error,
   disabled,
+  placeholder = 'Search party name',
+  className,
 }: {
-  label?: string;
+  /** null: no visible label (the input is still named "Party" for screen readers). */
+  label?: string | null;
   value: PickedParty | null;
   onChange: (p: PickedParty | null) => void;
   error?: string;
   disabled?: boolean;
+  placeholder?: string;
+  className?: string;
 }) {
   const id = useId();
   const listId = `${id}-list`;
@@ -63,7 +68,7 @@ export function PartyPicker({
 
   if (value) {
     return (
-      <Field id={id} label={label} error={error}>
+      <Field id={id} label={label} error={error} className={className}>
         <div className={controlBoxClass({ invalid: !!error, disabled })}>
           <span id={id} className="min-w-0 flex-1 truncate">
             <span className="font-medium text-ink">{value.name}</span>
@@ -88,7 +93,7 @@ export function PartyPicker({
   }
 
   return (
-    <Field id={id} label={label} error={error}>
+    <Field id={id} label={label} error={error} className={className}>
       <div className="relative">
         <div className={controlBoxClass({ invalid: !!error, disabled })}>
           <Search size={15} strokeWidth={1.8} className="shrink-0 text-faint" aria-hidden />
@@ -102,7 +107,8 @@ export function PartyPicker({
             aria-activedescendant={open && options[active] ? `${listId}-${active}` : undefined}
             aria-invalid={error ? true : undefined}
             disabled={disabled}
-            placeholder="Search party name"
+            aria-label={label ? undefined : 'Party'}
+            placeholder={placeholder}
             value={text}
             onChange={(e) => {
               setText(e.target.value);

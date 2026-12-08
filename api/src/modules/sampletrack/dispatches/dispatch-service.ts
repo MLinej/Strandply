@@ -104,9 +104,9 @@ export class DispatchService {
     return { dispatch, ...buildTimeline(dispatch.status, history), history };
   }
 
-  /** Party picker for the dispatch form (the dispatch role has no Parties page). */
+  /** Party search for the dispatch and request forms (the dispatch role has no Parties page). */
   async partyOptions(q?: string): Promise<PartyPick[]> {
-    const { rows } = await this.data.repos.parties.list({ q, pageSize: 20 });
+    const { rows } = await this.data.repos.parties.list({ q, sort: 'name', pageSize: 20 });
     return rows.map(({ id, name, city }) => ({ id, name, city }));
   }
 

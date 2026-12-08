@@ -25,7 +25,8 @@ export function dispatchRoutes(r: SecureRouter) {
   });
 
   // Pickers for the dispatch form. The dispatch role has neither the Parties nor the Requests page.
-  r.get('/dispatches/party-options', policy.page('dispatch', 'edit'), async (c) => {
+  // The party search also serves the request form (marketing has the Requests page, not Dispatch).
+  r.get('/dispatches/party-options', policy.anyPage(['dispatch', 'requests'], 'edit'), async (c) => {
     const { q } = parseQuery(c, z.object({ q: paging.q }));
     return c.json(await c.var.services.dispatches.partyOptions(q));
   });

@@ -2,8 +2,9 @@ import { Plus, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { REQUEST_PRIORITIES, type RequestInput, type RequestLineInput, type RequestPriority, type RequestView } from '@contracts/sampletrack';
 import { Button, Input, Modal, Select, useToast } from '@/components/ui';
-import { lineFromProduct, useCreateRequest, useParties, usePartyAssignees, useProducts, useUpdateRequest } from '../api';
+import { lineFromProduct, useCreateRequest, usePartyAssignees, useProducts, useUpdateRequest } from '../api';
 import { errorMessage, fieldErrors } from '../ui/errors';
+import { PartyPicker, type PickedParty } from '../ui/PartyPicker';
 
 type Line = RequestLineInput & { key: string };
 
@@ -22,12 +23,11 @@ export function RequestForm({ open, request, onClose, onSaved }: { open: boolean
   const toast = useToast();
   const create = useCreateRequest();
   const update = useUpdateRequest();
-  const parties = useParties(PICKER);
   const products = useProducts(PICKER);
   const assignees = usePartyAssignees();
 
   const [date, setDate] = useState(todayIso());
-  const [partyId, setPartyId] = useState('');
+  const [party, setParty] = useState<PickedParty | null>(null);
   const [purpose, setPurpose] = useState('');
   const [priority, setPriority] = useState<RequestPriority>('Normal');
   const [requiredBy, setRequiredBy] = useState('');
@@ -42,7 +42,7 @@ export function RequestForm({ open, request, onClose, onSaved }: { open: boolean
     setErrors({});
     if (request) {
       setDate(request.date);
-      setPartyId(request.partyId);
+      setParty({ id: request.partyId, name: request.partyName, city: null });
       setPurpose(request.purpose ?? '');
       setPriority(request.priority);
       setRequiredBy(request.requiredDispatchDate ?? '');
@@ -63,7 +63,7 @@ export function RequestForm({ open, request, onClose, onSaved }: { open: boolean
       );
     } else {
       setDate(todayIso());
-      setPartyId('');
+      setParty(null);
       setPurpose('');
       setPriority('Normal');
       setRequiredBy('');
@@ -95,7 +95,7 @@ export function RequestForm({ open, request, onClose, onSaved }: { open: boolean
     e.preventDefault();
     const input: RequestInput = {
       date,
-      partyId,
+      partyId: party?.id ?? '',
       purpose: purpose || null,
       priority,
       requiredDispatchDate: requiredBy || null,
@@ -111,7 +111,7 @@ export function RequestForm({ open, request, onClose, onSaved }: { open: boolean
       })),
     };
     const local: Record<string, string> = {};
-    if (!partyId) local.partyId = 'Select a party';
+    if (!party) local.partyId = 'Select a party';
     if (!input.items.some((i) => i.productId || i.productName)) local.items = 'Add at least one product';
     if (Object.keys(local).length) {
       setErrors(local);
@@ -128,7 +128,6 @@ export function RequestForm({ open, request, onClose, onSaved }: { open: boolean
   }
 
   const busy = create.isPending || update.isPending;
-  const partyOptions = (parties.data?.rows ?? []).map((p) => ({ value: p.id, label: p.city ? `${p.name} (${p.city})` : p.name }));
   const productOptions = (products.data?.rows ?? []).map((p) => ({ value: p.id, label: p.name }));
 
   return (
@@ -151,15 +150,9 @@ export function RequestForm({ open, request, onClose, onSaved }: { open: boolean
       <form id="request-form" onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
         <div className="grid gap-3 sm:grid-cols-3">
           <Input label="Date" type="date" value={date} onChange={(e) => setDate(e.target.value)} error={errors.date} />
-          <Select
-            label="Party"
-            placeholder={parties.isLoading ? 'Loading…' : 'Select a party'}
-            options={partyOptions}
-            value={partyId}
-            onChange={(e) => setPartyId(e.target.value)}
-            error={errors.partyId}
-            containerClassName="sm:col-span-2"
-          />
+          <div className="sm:col-span-2">
+            <PartyPicker value={party} onChange={setParty} error={errors.partyId} />
+          </div>
           <Input label="Purpose" placeholder="Testing, exhibition, client visit…" value={purpose} onChange={(e) => setPurpose(e.target.value)} />
           <Select
             label="Priority"

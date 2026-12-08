@@ -161,7 +161,7 @@ const TRACKING_ROLES: Role[] = ['superadmin', 'admin', 'dispatch', 'marketing'];
 CASES.push(
   { method: 'GET', route: `${ST}/dispatches`, path: `${ST}/dispatches?status=Packed`, allowed: DISPATCH_ROLES, ok: 200 },
   { method: 'GET', route: `${ST}/dispatches/export`, path: `${ST}/dispatches/export`, allowed: ADMINS, ok: 200 },
-  { method: 'GET', route: `${ST}/dispatches/party-options`, path: `${ST}/dispatches/party-options?q=free`, allowed: DISPATCH_ROLES, ok: 200 },
+  { method: 'GET', route: `${ST}/dispatches/party-options`, path: `${ST}/dispatches/party-options?q=free`, allowed: [...DISPATCH_ROLES, 'marketing'], ok: 200 },
   { method: 'GET', route: `${ST}/dispatches/request-options`, path: `${ST}/dispatches/request-options`, allowed: DISPATCH_ROLES, ok: 200 },
   { method: 'GET', route: `${ST}/dispatches/:id`, path: `${ST}/dispatches/d1`, allowed: DISPATCH_ROLES, ok: 200 },
   {
