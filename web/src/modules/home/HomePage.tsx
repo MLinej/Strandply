@@ -60,6 +60,7 @@ function PendingCard({ items, loading }: { items: (PendingItem & { moduleLabel: 
       ) : items.length === 0 ? (
         <EmptyState icon={ListChecks} title="Nothing waiting for you" description="Approvals and overdue items for your role show up here." />
       ) : (
+        <div className="overflow-x-auto">
         <table className="w-full text-base">
           <thead>
             <tr className="h-row-head border-y border-divider bg-page text-left text-label font-semibold uppercase tracking-label text-muted">
@@ -100,6 +101,7 @@ function PendingCard({ items, loading }: { items: (PendingItem & { moduleLabel: 
             </tfoot>
           )}
         </table>
+        </div>
       )}
     </Card>
   );

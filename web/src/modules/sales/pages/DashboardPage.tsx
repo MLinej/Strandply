@@ -43,6 +43,7 @@ export function DashboardPage() {
           </div>
           <Card title="Product group summary">
             {d.grades.length ? (
+              <div className="overflow-x-auto">
               <table className="w-full text-sm" aria-label="Product group summary">
                 <thead className="bg-page text-label font-semibold uppercase tracking-label text-muted">
                   <tr>
@@ -69,6 +70,7 @@ export function DashboardPage() {
                   </tr>
                 </tbody>
               </table>
+              </div>
             ) : (
               <p className="text-sm text-muted">No invoices in this period.</p>
             )}

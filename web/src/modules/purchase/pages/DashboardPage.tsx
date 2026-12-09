@@ -102,7 +102,7 @@ export function DashboardPage() {
             <Card flush title="Recent entries" actions={linkTo('/purchase/trucks', 'purchase.entries', 'All')}>
               <ul>
                 {d.recent.map((e) => (
-                  <li key={e.id} className="flex items-center gap-3 border-t border-divider px-5 py-2 text-sm first:border-0">
+                  <li key={e.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t sm:flex-nowrap border-divider px-5 py-2 text-sm first:border-0">
                     <span className="w-28 shrink-0">
                       <span className="block font-semibold">
                         {materialLabel(e.material)} {e.lotNo}

@@ -35,3 +35,17 @@
     @apply text-label font-semibold uppercase tracking-label text-muted;
   }
 }
+
+/* A page printed as it is on screen (Production reports): just the page, without the menu and top bar,
+   and every row rather than what fits in the scrolling area. Slips and documents print their own layout. */
+@media print {
+  #app-sidebar,
+  #app-topbar {
+    display: none !important;
+  }
+  .app-root,
+  .app-root main {
+    height: auto !important;
+    overflow: visible !important;
+  }
+}

@@ -43,8 +43,10 @@ export function KpiTile({ label, value, meta, icon: Icon, emphasis, variant = 'd
           <Skeleton className="h-6 w-20" />
         ) : (
           <div
+            title={typeof value === 'string' ? value : undefined}
             className={clsx(
-              'whitespace-nowrap text-kpi-sm font-bold tabular-nums',
+              // A long value (a customer name) is cut with … rather than pushing the page sideways on phones.
+              'truncate text-kpi-sm font-bold tabular-nums',
               emphasis === 'bad' ? 'text-primary' : emphasis === 'warn' ? 'text-amber' : 'text-ink',
             )}
           >
@@ -63,12 +65,14 @@ export function KpiTile({ label, value, meta, icon: Icon, emphasis, variant = 'd
           <Icon size={16} strokeWidth={1.8} aria-hidden />
         </div>
       )}
-      <div className="flex flex-col gap-1">
+      <div className="flex min-w-0 flex-col gap-1">
         <div className="truncate text-label font-medium uppercase tracking-label text-faint">{label}</div>
         {loading ? (
           <Skeleton className="h-7 w-28" />
         ) : (
-          <div className="whitespace-nowrap text-kpi font-bold tabular-nums text-ink">{value}</div>
+          <div title={typeof value === 'string' ? value : undefined} className="truncate text-kpi font-bold tabular-nums text-ink">
+            {value}
+          </div>
         )}
         {meta && <div className="truncate text-meta text-muted">{meta}</div>}
       </div>

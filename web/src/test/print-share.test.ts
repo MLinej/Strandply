@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PAGES, pageCss, printDocumentHtml } from '@/lib/print';
+import { iframePrintUnreliable, PAGES, pageCss, printDocumentHtml, printHtml, scopePrintCss } from '@/lib/print';
 import { qrSvg } from '@/lib/qr';
 import { whatsAppUrl } from '@/lib/share';
 
@@ -19,6 +19,45 @@ describe('print CSS', () => {
     expect(html).toContain('<title>Label &lt;DSP-0001&gt;</title>');
     expect(html).toContain('<body><main>x</main></body>');
     expect(html).toContain('.a{}');
+  });
+});
+
+describe('printing on phones', () => {
+  const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
+  const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
+  const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15';
+  const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
+
+  it('prints from the page on Android, iPhone and iPad (which reports as a touch Mac), from an iframe on desktops', () => {
+    expect(iframePrintUnreliable({ userAgent: ANDROID, maxTouchPoints: 5 })).toBe(true);
+    expect(iframePrintUnreliable({ userAgent: IPHONE, maxTouchPoints: 5 })).toBe(true);
+    expect(iframePrintUnreliable({ userAgent: MAC, maxTouchPoints: 5 })).toBe(true);
+    expect(iframePrintUnreliable({ userAgent: MAC, maxTouchPoints: 0 })).toBe(false);
+    expect(iframePrintUnreliable({ userAgent: WINDOWS, maxTouchPoints: 0 })).toBe(false);
+  });
+
+  it('points the layouts\' html/body rules at the document wrapper', () => {
+    expect(scopePrintCss('html, body { width: auto; } table { border-collapse: collapse; }')).toBe('.print-doc, .print-doc { width: auto; } table { border-collapse: collapse; }');
+    expect(scopePrintCss('.tbody{} body{x:1}')).toBe('.tbody{} .print-doc{x:1}');
+  });
+
+  it('on a phone, puts the document in the page (hidden on screen), prints the window and names the PDF', async () => {
+    vi.stubGlobal('navigator', { userAgent: ANDROID, maxTouchPoints: 5 });
+    const print = vi.fn();
+    vi.stubGlobal('print', print);
+    document.title = 'Sample requests · Strandply ERP';
+    const done = printHtml({ title: 'REQ-0007', bodyHtml: '<main id="slip">Slip</main>', page: PAGES.requestSlip, marginMm: 12, css: 'html, body { width: auto; }' });
+    await vi.waitFor(() => expect(print).toHaveBeenCalled());
+    const root = document.getElementById('print-root')!;
+    expect(root.shadowRoot!.querySelector('#slip')!.textContent).toBe('Slip');
+    expect(root.shadowRoot!.querySelector('style')!.textContent).toContain('.print-doc, .print-doc { width: auto; }');
+    const pageStyle = document.getElementById('print-root-style')!.textContent!;
+    expect(pageStyle).toContain('@page { size: 210mm 297mm; margin: 12mm; }');
+    expect(pageStyle).toContain('body > *:not(#print-root) { display: none !important; }');
+    expect(document.title).toBe('REQ-0007');
+    window.dispatchEvent(new Event('afterprint'));
+    await done;
+    expect(document.title).toBe('Sample requests · Strandply ERP');
   });
 });
 

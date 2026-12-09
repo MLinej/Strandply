@@ -1,5 +1,5 @@
 import { clsx } from 'clsx';
-import { ChevronDown, ChevronLeft, ChevronRight, LogOut } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, LogOut, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
 import { Avatar } from '@/components/ui';
@@ -34,6 +34,8 @@ interface SidebarProps {
   collapsed: boolean;
   onToggle: () => void;
   onLogout: () => void;
+  /** Phones: a full-height menu that slides over the page; the header button closes it. */
+  mobile?: boolean;
 }
 
 /**
@@ -41,7 +43,7 @@ interface SidebarProps {
  * active row red-light with a 3px red bar on the left edge, 28px sub-rows indented under the icon.
  * Collapsed: a 64px icon rail; each icon goes to the module's first page and names itself on hover.
  */
-export function Sidebar({ collapsed, onToggle, onLogout }: SidebarProps) {
+export function Sidebar({ collapsed, onToggle, onLogout, mobile = false }: SidebarProps) {
   const { visibleModules, user } = useSession();
   const badges = useBadges().data;
   // Sidebar counts from GET /badges (polled every 30 s). Keyed by module, and by "module/page".
@@ -83,9 +85,11 @@ export function Sidebar({ collapsed, onToggle, onLogout }: SidebarProps) {
 
   return (
     <aside
+      id="app-sidebar"
       className={clsx(
         'flex h-full shrink-0 flex-col border-r border-border bg-card transition-[width] duration-150',
         collapsed ? 'w-sidebar-rail' : 'w-sidebar',
+        mobile && 'fixed inset-y-0 left-0 z-50 max-w-[85vw] shadow-overlay',
       )}
     >
       <div className={clsx('flex h-topbar shrink-0 items-center border-b border-divider', collapsed ? 'justify-center' : 'justify-between pl-4.5 pr-3.5')}>
@@ -97,14 +101,14 @@ export function Sidebar({ collapsed, onToggle, onLogout }: SidebarProps) {
         <button
           type="button"
           onClick={onToggle}
-          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-label={mobile ? 'Close menu' : collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          title={mobile ? 'Close menu' : collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           className={clsx(
             'flex items-center justify-center rounded-pager border border-border bg-card text-muted hover:text-ink',
             collapsed ? 'h-9 w-9 border-transparent' : 'h-7 w-7',
           )}
         >
-          {collapsed ? <LogoMark size={24} /> : <ChevronLeft size={16} strokeWidth={1.8} aria-hidden />}
+          {collapsed ? <LogoMark size={24} /> : mobile ? <X size={16} strokeWidth={1.8} aria-hidden /> : <ChevronLeft size={16} strokeWidth={1.8} aria-hidden />}
         </button>
       </div>
 

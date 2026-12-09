@@ -272,6 +272,7 @@ export function AreasPage() {
 function SplitTable({ title, rows }: { title: string; rows: MaintenanceReportRow[] }) {
   return (
     <Card title={title} flush>
+      <div className="overflow-x-auto">
       <table className="w-full text-sm" aria-label={title}>
         <thead className="bg-page text-label font-semibold uppercase tracking-label text-muted">
           <tr>
@@ -303,6 +304,7 @@ function SplitTable({ title, rows }: { title: string; rows: MaintenanceReportRow
           )}
         </tbody>
       </table>
+      </div>
     </Card>
   );
 }
@@ -346,6 +348,7 @@ export function ReportsPage() {
             <KpiTile label="Overdue now" value={String(r.overdueNow)} meta="All work orders" />
           </div>
           <Card title="Raised and completed by month" flush>
+            <div className="overflow-x-auto">
             <table className="w-full text-sm" aria-label="Raised and completed by month">
               <thead className="bg-page text-label font-semibold uppercase tracking-label text-muted">
                 <tr>
@@ -364,6 +367,7 @@ export function ReportsPage() {
                 ))}
               </tbody>
             </table>
+            </div>
           </Card>
           <div className="grid gap-3.5 xl:grid-cols-2">
             <SplitTable title="By area" rows={r.byArea} />

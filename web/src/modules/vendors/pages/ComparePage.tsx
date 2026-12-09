@@ -30,9 +30,9 @@ function AddVendor({ exclude, onAdd }: { exclude: string[]; onAdd: (id: string) 
   const options = (useVendorOptions(useDebounced(q.trim())).data ?? []).filter((o) => !exclude.includes(o.id));
   return (
     <div className="flex flex-col gap-2">
-      <Input aria-label="Find a vendor to add" icon={Search} placeholder="Find a vendor to add…" value={q} onChange={(e) => setQ(e.target.value)} containerClassName="w-[320px]" />
+      <Input aria-label="Find a vendor to add" icon={Search} placeholder="Find a vendor to add…" value={q} onChange={(e) => setQ(e.target.value)} containerClassName="w-[320px] max-w-full" />
       {q.trim() && (
-        <ul className="max-h-56 w-[320px] overflow-y-auto rounded border border-border bg-card" aria-label="Matching vendors">
+        <ul className="max-h-56 w-[320px] max-w-full overflow-y-auto rounded border border-border bg-card" aria-label="Matching vendors">
           {options.length === 0 && <li className="px-3 py-2 text-sm text-muted">No vendors match.</li>}
           {options.map((o) => (
             <li key={o.id}>

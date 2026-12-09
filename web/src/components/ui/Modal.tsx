@@ -60,13 +60,13 @@ export function Modal({ open, onClose, title, description, footer, size = 'md', 
       // absolutely positioned) gets focus back when the file picker closes, and Chrome scrolled the whole dialog to
       // it, pushing the header, form and footer out of view (a blank white box). Only the body below scrolls.
       className={clsx(
-        'mx-auto mt-modal-top max-h-[calc(100vh-184px)] max-w-[calc(100vw-32px)] overflow-clip rounded-lg border border-border bg-card p-0 text-ink shadow-overlay',
+        'mx-auto mt-modal-top max-h-[calc(100vh-184px)] max-w-[calc(100vw-32px)] max-sm:mt-3 max-sm:max-h-[calc(100dvh-24px)] max-sm:max-w-[calc(100vw-16px)] overflow-clip rounded-lg border border-border bg-card p-0 text-ink shadow-overlay',
         WIDTH[size],
       )}
     >
       <PrimaryScope name="modal">
-        <div className="flex max-h-[calc(100vh-184px)] flex-col">
-          <header className="flex items-start justify-between gap-4 border-b border-divider px-5 py-4">
+        <div className="flex max-h-[calc(100vh-184px)] flex-col max-sm:max-h-[calc(100dvh-24px)]">
+          <header className="flex items-start justify-between gap-4 border-b border-divider px-4 py-3 sm:px-5 sm:py-4">
             <div className="flex flex-col gap-0.5">
               <h2 id={titleId} className="text-title font-semibold">
                 {title}
@@ -86,8 +86,9 @@ export function Modal({ open, onClose, title, description, footer, size = 'md', 
               <X size={16} strokeWidth={1.8} aria-hidden />
             </button>
           </header>
-          <div className="overflow-y-auto px-5 py-4">{children}</div>
-          {footer && <footer className="flex justify-end gap-2 border-t border-border bg-page px-5 py-3">{footer}</footer>}
+          <div className="overflow-y-auto px-4 py-3 sm:px-5 sm:py-4">{children}</div>
+          {/* Wraps on phones so no button is pushed off screen. */}
+          {footer && <footer className="flex flex-wrap justify-end gap-2 border-t border-border bg-page px-4 py-3 sm:px-5">{footer}</footer>}
         </div>
       </PrimaryScope>
     </dialog>

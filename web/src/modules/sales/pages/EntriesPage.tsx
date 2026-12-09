@@ -153,7 +153,7 @@ export function PriceListPage() {
           </>
         }
       />
-      <Select aria-label="Item" placeholder="All items" options={items.map((i) => ({ value: i.id, label: i.name }))} value={url.values.item} onChange={(e) => url.set({ item: e.target.value })} containerClassName="w-[380px]" />
+      <Select aria-label="Item" placeholder="All items" options={items.map((i) => ({ value: i.id, label: i.name }))} value={url.values.item} onChange={(e) => url.set({ item: e.target.value })} containerClassName="w-[380px] max-w-full" />
       <DataTable label="Price list" columns={columns} rows={rows} getRowId={(r) => r.id} minWidth={760} empty={<EmptyState icon={Tags} title="No prices yet. Until there are, forms use the item’s default rate." />} />
       <PriceForm open={form !== null} row={form === 'new' ? null : form} onClose={() => setForm(null)} />
       <ConfirmDialog

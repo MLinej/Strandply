@@ -30,11 +30,11 @@ export function Pagination({ page, pageSize, total, onPageChange }: PaginationPr
   const to = Math.min(page * pageSize, total);
 
   return (
-    <nav aria-label="Pagination" className="flex h-13 items-center justify-between gap-3 px-3.5 text-sm text-muted">
+    <nav aria-label="Pagination" className="flex min-h-13 flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3.5 py-2.5 text-sm text-muted">
       <span>
         Showing {from}–{to} of {total}
       </span>
-      <div className="flex gap-1.5">
+      <div className="flex flex-wrap gap-1.5">
         <button
           type="button"
           aria-label="Previous page"

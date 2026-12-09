@@ -110,14 +110,14 @@ export function MonthChart({ title, description, months: given, series: rawSerie
         </table>
       ) : (
         <div className="flex h-44 gap-2" role="img" aria-label={`${title}: ${months.map((m, i) => `${shortMonth(m)} ${series.map((s) => `${s.label} ${format(s.values[i] ?? 0)}`).join(', ')}`).join('; ')}`}>
-          <div className="flex w-16 flex-col justify-between pb-6 text-right text-caption tabular-nums text-faint" aria-hidden>
+          <div className="flex w-12 shrink-0 flex-col justify-between pb-6 text-right sm:w-16 text-caption tabular-nums text-faint" aria-hidden>
             {ticks.map((t) => (
               <span key={t} className="-translate-y-1.5 truncate">
                 {format(t)}
               </span>
             ))}
           </div>
-          <div className="relative flex flex-1 flex-col">
+          <div className="relative flex min-w-0 flex-1 flex-col">
             <div className="pointer-events-none absolute inset-x-0 bottom-6 top-0 flex flex-col justify-between" aria-hidden>
               {ticks.map((t) => (
                 <span key={t} className={clsx('h-px', t === 0 ? 'bg-border' : 'bg-divider')} />
@@ -125,7 +125,7 @@ export function MonthChart({ title, description, months: given, series: rawSerie
             </div>
             <div className="relative flex flex-1 items-end">
               {months.map((m, i) => (
-                <div key={m} className="relative flex h-full flex-1 flex-col items-center justify-end" onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
+                <div key={m} className="relative flex h-full min-w-0 flex-1 flex-col items-center justify-end" onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
                   {hover === i && (
                     <div className="absolute bottom-full z-20 mb-1 whitespace-nowrap rounded border border-border bg-card px-2.5 py-1.5 text-sm shadow-overlay" role="tooltip">
                       <div className="font-semibold">{shortMonth(m)}</div>
@@ -139,7 +139,7 @@ export function MonthChart({ title, description, months: given, series: rawSerie
                   )}
                   <div className={clsx('flex h-full w-full items-end justify-center gap-0.5 rounded-sm', hover === i && 'bg-page')}>
                     {series.map((s) => (
-                      <span key={s.label} className={clsx('w-3.5 rounded-t-[4px]', s.className, hover !== null && hover !== i && 'opacity-50')} style={{ height: `${((s.values[i] ?? 0) / max) * 100}%`, minHeight: s.values[i] ? 2 : 0 }} />
+                      <span key={s.label} className={clsx('w-3.5 min-w-0 rounded-t-[4px]', s.className, hover !== null && hover !== i && 'opacity-50')} style={{ height: `${((s.values[i] ?? 0) / max) * 100}%`, minHeight: s.values[i] ? 2 : 0 }} />
                     ))}
                   </div>
                 </div>
