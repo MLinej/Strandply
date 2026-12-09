@@ -763,7 +763,22 @@ export interface ReportFilters {
   partyId?: string;
   /** Dispatch-based reports only. On the pending report it limits the list to dispatches. */
   courierId?: string;
+  /** Pending report only: just requests or just dispatches. */
+  type?: ReportRowType;
+  /** A dispatch status on dispatch-based reports, a request status on request-based ones; either on the pending report. */
+  status?: DispatchStatus | RequestStatus;
+  /** Dispatch-based reports only (on the pending report it limits the list to dispatches). */
+  mode?: DispatchMode;
+  /** Only overdue dispatches. Dispatch-based reports only (on the pending report it limits the list to dispatches). */
+  overdue?: boolean;
 }
+
+export const REPORT_ROW_TYPES = ['Request', 'Dispatch'] as const;
+export type ReportRowType = (typeof REPORT_ROW_TYPES)[number];
+/** Dispatch statuses the pending report lists (requests: only Pending). */
+export const PENDING_DISPATCH_STATUSES: DispatchStatus[] = ['Pending', 'In Transit', 'Dispatched', 'Delayed'];
+/** Reports built from requests only, where courier, mode and overdue mean nothing. */
+export const REQUEST_REPORTS: ReportKey[] = ['product-analysis', 'marketing-performance'];
 
 /** money = integer paise, percent = 0–100 (one decimal), date = YYYY-MM-DD. */
 export type ReportColumnType = 'text' | 'number' | 'money' | 'percent' | 'date';

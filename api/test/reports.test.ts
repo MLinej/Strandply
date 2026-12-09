@@ -59,6 +59,39 @@ describe('reports API', () => {
     expect(courierOnly.summary.map((s: { value: number }) => s.value)).toEqual([1, 0, 1]);
   });
 
+  it('pending: type, status, mode and overdue filters', async () => {
+    const { t, mgmt } = await withData();
+    const values = async (q: string) => (await get(t, mgmt, `${REP}/pending?${q}`)).summary.map((s: { value: number }) => s.value);
+    expect(await values('type=Request')).toEqual([0, 2, 2]);
+    expect(await values('type=Dispatch')).toEqual([3, 0, 3]);
+    const pendingOnly = await get(t, mgmt, `${REP}/pending?status=Pending`);
+    expect(pendingOnly.tables[0].rows.every((r: { status: string }) => r.status === 'Pending')).toBe(true);
+    expect(await values('mode=Hand%20Delivery')).toEqual([1, 0, 1]); // a dispatch-only filter leaves requests out
+    const overdue = await get(t, mgmt, `${REP}/pending?overdue=true`);
+    expect(overdue.summary[1].value).toBe(0);
+    expect(overdue.tables[0].rows.every((r: { overdue: string | null }) => r.overdue === 'Yes')).toBe(true);
+    // A request is only ever Pending here; Delivered is not a pending status.
+    expect((await t.request('GET', `${REP}/pending?type=Request&status=Delayed`, { cookie: mgmt })).status).toBe(422);
+    expect((await t.request('GET', `${REP}/pending?status=Delivered`, { cookie: mgmt })).status).toBe(422);
+  });
+
+  it('status and mode filters on dispatch reports; status on request reports; filters echoed in the export', async () => {
+    const { t, mgmt } = await withData();
+    const delivered = await get(t, mgmt, `${REP}/dispatch-register?status=Delivered`);
+    expect(delivered.tables[0].rows.map((r: { status: string }) => r.status)).toEqual(['Delivered']);
+    const hand = await get(t, mgmt, `${REP}/cost-tracking?mode=Hand%20Delivery`);
+    expect(hand.summary[1].value).toBe(1);
+    const pendingReqs = await get(t, mgmt, `${REP}/marketing-performance?status=Pending`);
+    expect(pendingReqs.filters.status).toBe('Pending');
+    expect((await t.request('GET', `${REP}/marketing-performance?mode=Bus`, { cookie: mgmt })).status).toBe(422);
+    expect((await t.request('GET', `${REP}/marketing-performance?status=Packed`, { cookie: mgmt })).status).toBe(422);
+    expect((await t.request('GET', `${REP}/dispatch-register?type=Request`, { cookie: mgmt })).status).toBe(422);
+    const res = await t.request('GET', `${REP}/dispatch-register/export?status=Delivered&mode=Courier`, { cookie: mgmt });
+    const wb = XLSX.read(new Uint8Array(await res.arrayBuffer()));
+    const summary = XLSX.utils.sheet_to_json<{ Report: string; Value: string }>(wb.Sheets.Summary!);
+    expect(summary).toEqual(expect.arrayContaining([expect.objectContaining({ Report: 'Status', Value: 'Delivered' }), expect.objectContaining({ Report: 'Mode', Value: 'Courier' })]));
+  });
+
   it('validates keys and filters', async () => {
     const { t, mgmt } = await withData();
     expect((await t.request('GET', `${REP}/nope`, { cookie: mgmt })).status).toBe(404);

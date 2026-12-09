@@ -1,6 +1,6 @@
 import type { Context } from 'hono';
 import { z } from 'zod';
-import { REPORT_KEYS } from '../../../contracts/sampletrack';
+import { DISPATCH_MODES, DISPATCH_STATUSES, REPORT_KEYS, REPORT_ROW_TYPES } from '../../../contracts/sampletrack';
 import { policy, requireAuthContext } from '../../../auth/guards';
 import { SecureRouter } from '../../../auth/secure-router';
 import { notFound } from '../../../lib/errors';
@@ -13,6 +13,14 @@ const filterQuery = z.object({
   dateTo: isoDate.optional(),
   partyId: z.string().max(64).optional(),
   courierId: z.string().max(64).optional(),
+  type: z.enum(REPORT_ROW_TYPES).optional(),
+  // Request statuses are a subset of the dispatch ones; the service checks which fit the report.
+  status: z.enum(DISPATCH_STATUSES).optional(),
+  mode: z.enum(DISPATCH_MODES).optional(),
+  overdue: z
+    .enum(['true', 'false', '1', '0'])
+    .optional()
+    .transform((v) => (v === 'true' || v === '1' ? true : undefined)),
 });
 
 const exportQuery = filterQuery.extend({

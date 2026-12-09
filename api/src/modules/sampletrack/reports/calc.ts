@@ -11,6 +11,7 @@ import type {
   StatusSlice,
   TrendPoint,
 } from '../../../contracts/sampletrack';
+import { PENDING_DISPATCH_STATUSES } from '../../../contracts/sampletrack';
 import { normName } from '../../../lib/text';
 
 export type ReportDispatch = Pick<
@@ -169,7 +170,7 @@ export function dispatchRegister(dispatches: ReportDispatch[]): ReportBody {
   };
 }
 
-export const PENDING_DISPATCH_STATUSES: DispatchStatus[] = ['Pending', 'In Transit', 'Dispatched', 'Delayed'];
+export { PENDING_DISPATCH_STATUSES };
 
 /** 2. Open work: dispatches in Pending/In Transit/Dispatched/Delayed, plus Pending requests. Oldest first. */
 export function pendingReport(dispatches: ReportDispatch[], requests: ReportRequest[], { includeRequests = true } = {}): ReportBody {

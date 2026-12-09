@@ -1,11 +1,17 @@
-import type {
-  Report,
-  ReportCell,
-  ReportColumn,
-  ReportFilters,
-  ReportKey,
-  ReportPrint,
-  ReportTable,
+import {
+  DISPATCH_STATUSES,
+  PENDING_DISPATCH_STATUSES,
+  REQUEST_REPORTS,
+  REQUEST_STATUSES,
+  type DispatchStatus,
+  type RequestStatus,
+  type Report,
+  type ReportCell,
+  type ReportColumn,
+  type ReportFilters,
+  type ReportKey,
+  type ReportPrint,
+  type ReportTable,
 } from '../../../contracts/sampletrack';
 import { isoNow, type Clock } from '../../../lib/clock';
 import { validationFailed } from '../../../lib/errors';
@@ -27,9 +33,6 @@ import {
   type ReportBody,
 } from './calc';
 
-/** Reports built from requests only, where a courier filter means nothing. */
-const REQUEST_REPORTS: ReportKey[] = ['product-analysis', 'marketing-performance'];
-
 export const A4_LANDSCAPE = { size: 'A4', orientation: 'landscape', widthMm: 297, heightMm: 210 } as const;
 
 export class ReportService {
@@ -48,15 +51,30 @@ export class ReportService {
     if (filters.courierId && REQUEST_REPORTS.includes(key)) {
       throw validationFailed('Invalid input', [{ path: 'courierId', message: 'This report is built from requests and has no courier' }]);
     }
+    if (REQUEST_REPORTS.includes(key) && (filters.mode || filters.overdue)) {
+      throw validationFailed('Invalid input', [{ path: filters.mode ? 'mode' : 'overdue', message: 'This report is built from requests, not dispatches' }]);
+    }
+    if (filters.type && key !== 'pending') {
+      throw validationFailed('Invalid input', [{ path: 'type', message: 'Only the pending report mixes requests and dispatches' }]);
+    }
+    if (filters.status && !statusesFor(key, filters.type).includes(filters.status)) {
+      throw validationFailed('Invalid input', [{ path: 'status', message: `Use one of: ${statusesFor(key, filters.type).join(', ')}` }]);
+    }
     const { repos } = this.data;
     const party = filters.partyId ? await repos.parties.getById(filters.partyId) : null;
     if (filters.partyId && !party) throw validationFailed('Invalid input', [{ path: 'partyId', message: 'Unknown party' }]);
     const courier = filters.courierId ? await repos.couriers.getById(filters.courierId) : null;
     if (filters.courierId && !courier) throw validationFailed('Invalid input', [{ path: 'courierId', message: 'Unknown courier' }]);
 
-    const { dateFrom, dateTo, partyId, courierId } = filters;
-    const dispatches = () => collectAll((q) => this.dispatches.list(q), { filters: { dateFrom, dateTo, partyId, courierId } });
-    const requests = () => collectAll((q) => repos.requests.list(q), { filters: { dateFrom, dateTo, partyId } });
+    const { dateFrom, dateTo, partyId, courierId, type, status, mode, overdue } = filters;
+    const dispatches = async () =>
+      (await collectAll((q) => this.dispatches.list(q), { filters: { dateFrom, dateTo, partyId, courierId } })).filter(
+        (d) => (!status || d.status === status) && (!mode || d.mode === mode) && (!overdue || d.overdue),
+      );
+    const requests = async () =>
+      (await collectAll((q) => repos.requests.list(q), { filters: { dateFrom, dateTo, partyId } })).filter((r) => !status || r.status === status);
+    // On the pending report, a dispatch-only filter (or "Dispatches") leaves the requests out, and "Requests" the dispatches.
+    const pendingRequests = type !== 'Dispatch' && !courierId && !mode && !overdue;
 
     let body: ReportBody;
     switch (key) {
@@ -64,7 +82,7 @@ export class ReportService {
         body = dispatchRegister(await dispatches());
         break;
       case 'pending':
-        body = pendingReport(await dispatches(), courierId ? [] : await requests(), { includeRequests: !courierId });
+        body = pendingReport(type === 'Request' ? [] : await dispatches(), pendingRequests ? await requests() : [], { includeRequests: pendingRequests });
         break;
       case 'party-wise':
         body = partyWise(await dispatches());
@@ -144,6 +162,14 @@ export class ReportService {
   }
 }
 
+/** Statuses a report can be filtered by. */
+export function statusesFor(key: ReportKey, type?: 'Request' | 'Dispatch'): (DispatchStatus | RequestStatus)[] {
+  if (REQUEST_REPORTS.includes(key)) return [...REQUEST_STATUSES];
+  if (key !== 'pending') return [...DISPATCH_STATUSES];
+  if (type === 'Request') return ['Pending'];
+  return [...PENDING_DISPATCH_STATUSES];
+}
+
 const headerOf = (c: ReportColumn) => (c.type === 'money' ? `${c.label} (₹)` : c.type === 'percent' ? `${c.label} (%)` : c.label);
 
 /** Money leaves the API in paise; spreadsheets get rupees. */
@@ -158,6 +184,10 @@ function filterLines(r: Report): [string, string][] {
     ['To', f.dateTo ?? 'Today'],
     ...(f.partyName ? ([['Party', f.partyName]] as [string, string][]) : []),
     ...(f.courierName ? ([['Courier', f.courierName]] as [string, string][]) : []),
+    ...(f.type ? ([['Type', f.type === 'Request' ? 'Requests only' : 'Dispatches only']] as [string, string][]) : []),
+    ...(f.status ? ([['Status', f.status]] as [string, string][]) : []),
+    ...(f.mode ? ([['Mode', f.mode]] as [string, string][]) : []),
+    ...(f.overdue ? ([['Overdue', 'Only overdue']] as [string, string][]) : []),
     ['Generated (UTC)', r.generatedAt],
   ];
 }
