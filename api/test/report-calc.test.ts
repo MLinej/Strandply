@@ -55,6 +55,7 @@ const dsp = (
   vehicleNo: null,
   driverDetails: null,
   expectedDeliveryDate: null,
+  deliveredDate: status === 'Delivered' ? date : null,
   weightKg,
   freightPaise,
   dimensions: null,
@@ -209,17 +210,17 @@ describe('1. dispatch register', () => {
       { label: 'Total Freight', value: 290000, type: 'money' },
     ]);
     const t = r.tables[0]!;
-    expect(table(t, 'dspNo', 'date', 'party', 'courier', 'freight', 'status', 'overdue')).toEqual([
-      ['DSP-0005', '2026-07-15', 'Gamma Interiors', 'DTDC', 27000, 'Returned', null],
-      ['DSP-0003', '2026-08-20', 'Alpha Ply', 'Blue Dart', 68000, 'Delayed', 'Yes'],
-      ['DSP-0001', '2026-09-05', 'Alpha Ply', 'Blue Dart', 45000, 'Delivered', null],
-      ['DSP-0002', '2026-09-10', 'Beta Boards', 'Gujarat Transport', 120000, 'In Transit', null],
-      ['DSP-0004', '2026-10-01', 'Beta Boards', null, 0, 'Pending', null],
-      ['DSP-0010', '2026-10-01', 'Alpha Ply', 'blue dart', 30000, 'Delivered', null],
+    expect(table(t, 'dspNo', 'date', 'party', 'courier', 'freight', 'status', 'deliveredOn', 'overdue')).toEqual([
+      ['DSP-0005', '2026-07-15', 'Gamma Interiors', 'DTDC', 27000, 'Returned', null, null],
+      ['DSP-0003', '2026-08-20', 'Alpha Ply', 'Blue Dart', 68000, 'Delayed', null, 'Yes'],
+      ['DSP-0001', '2026-09-05', 'Alpha Ply', 'Blue Dart', 45000, 'Delivered', '2026-09-05', null],
+      ['DSP-0002', '2026-09-10', 'Beta Boards', 'Gujarat Transport', 120000, 'In Transit', null, null],
+      ['DSP-0004', '2026-10-01', 'Beta Boards', null, 0, 'Pending', null, null],
+      ['DSP-0010', '2026-10-01', 'Alpha Ply', 'blue dart', 30000, 'Delivered', '2026-10-01', null],
     ]);
     expect(t.columns.map((c) => c.key)).toEqual([
       'dspNo', 'date', 'party', 'city', 'courier', 'trackingNo', 'mode', 'vehicleNo', 'driver', 'expectedDelivery',
-      'weightKg', 'freight', 'dimensions', 'product', 'linkedRequest', 'status', 'overdue', 'remarks',
+      'deliveredOn', 'weightKg', 'freight', 'dimensions', 'product', 'linkedRequest', 'status', 'overdue', 'remarks',
     ]);
     expect(t.totals).toEqual({ dspNo: 'Total', freight: 290000, weightKg: 172 });
   });

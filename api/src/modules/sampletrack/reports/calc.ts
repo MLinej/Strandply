@@ -28,6 +28,7 @@ export type ReportDispatch = Pick<
   | 'vehicleNo'
   | 'driverDetails'
   | 'expectedDeliveryDate'
+  | 'deliveredDate'
   | 'weightKg'
   | 'freightPaise'
   | 'dimensions'
@@ -123,6 +124,7 @@ export function dispatchRegister(dispatches: ReportDispatch[]): ReportBody {
     vehicleNo: d.vehicleNo,
     driver: d.driverDetails,
     expectedDelivery: d.expectedDeliveryDate,
+    deliveredOn: d.deliveredDate,
     weightKg: d.weightKg,
     freight: d.freightPaise,
     dimensions: d.dimensions,
@@ -154,6 +156,7 @@ export function dispatchRegister(dispatches: ReportDispatch[]): ReportBody {
           col('vehicleNo', 'Vehicle'),
           col('driver', 'Driver'),
           col('expectedDelivery', 'Expected Delivery', 'date'),
+          col('deliveredOn', 'Delivered On', 'date'),
           col('weightKg', 'Weight (KG)', 'number'),
           col('freight', 'Freight', 'money'),
           col('dimensions', 'Dimensions'),

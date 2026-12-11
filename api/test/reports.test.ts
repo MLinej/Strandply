@@ -99,6 +99,10 @@ describe('reports API', () => {
     const { t, mgmt } = await withData();
     const delivered = await get(t, mgmt, `${REP}/dispatch-register?status=Delivered`);
     expect(delivered.tables[0].rows.map((r: { status: string }) => r.status)).toEqual(['Delivered']);
+    expect(delivered.tables[0].rows[0].deliveredOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    const regXlsx = XLSX.read(new Uint8Array(await (await t.request('GET', `${REP}/dispatch-register/export?status=Delivered`, { cookie: mgmt })).arrayBuffer()));
+    const regRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(regXlsx.Sheets[regXlsx.SheetNames.find((n) => n !== 'Summary')!]!);
+    expect(regRows[0]?.['Delivered On']).toBe(delivered.tables[0].rows[0].deliveredOn);
     const hand = await get(t, mgmt, `${REP}/cost-tracking?mode=Hand%20Delivery`);
     expect(hand.summary[1].value).toBe(1);
     const pendingReqs = await get(t, mgmt, `${REP}/marketing-performance?status=Pending`);
