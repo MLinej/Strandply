@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {
-  BOARD_TYPES,
+  boardTypeOf,
   COURIER_STATUSES,
   COURIER_TYPES,
   PARTY_TYPES,
@@ -117,7 +117,7 @@ export const courierUpdateBody = z.object(courierFields).partial();
 const productFields = {
   code: z.string().trim().min(1, 'Product code is required').max(40),
   name: z.string().trim().min(1, 'Product name is required').max(200),
-  boardType: z.enum(BOARD_TYPES),
+  boardType: z.string().trim().min(1, 'Board type is required').max(40).transform(boardTypeOf),
   thicknessMm: z.number().positive('Thickness must be positive').max(1000).nullish(),
   size: optionalText(40).transform((v) => (v ? sampleSizeOf(v) : v)),
   category: optionalText(60),

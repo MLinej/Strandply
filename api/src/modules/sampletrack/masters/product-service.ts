@@ -56,7 +56,9 @@ export class ProductService {
     const osb = counts.get('OSB') ?? 0;
     const sosb = counts.get('S-OSB') ?? 0;
     const mdo = counts.get('MDO') ?? 0;
-    return { total, osb, sosb, mdo, others: total - osb - sosb - mdo };
+    const standard = new Set<string>(BOARD_TYPES);
+    const customBoardTypes = [...counts.keys()].filter((b) => !standard.has(b)).sort((a, b) => a.localeCompare(b));
+    return { total, osb, sosb, mdo, others: total - osb - sosb - mdo, customBoardTypes };
   }
 
   async create(actor: Actor, input: ProductCreate): Promise<Product> {

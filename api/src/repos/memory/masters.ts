@@ -10,7 +10,6 @@ import type {
   ProductFilters,
   State,
 } from '../../contracts/sampletrack';
-import { BOARD_TYPES } from '../../contracts/sampletrack';
 import type { CityPatch, CityRepo, CourierRepo, PartyRepo, ProductRepo, StateRepo, UsageCount, UsageRepo } from '../masters';
 import { UniqueViolationError, type ListQuery } from '../types';
 import { normName } from '../../lib/text';
@@ -99,10 +98,9 @@ export class MemoryProductRepo extends SoftTable<Product> implements ProductRepo
   }
 
   async countByBoardType() {
-    const live = this.live();
-    return BOARD_TYPES.map((boardType) => ({ boardType, count: live.filter((p) => p.boardType === boardType).length })).filter(
-      (c) => c.count > 0,
-    );
+    const counts = new Map<string, number>();
+    for (const p of this.live()) counts.set(p.boardType, (counts.get(p.boardType) ?? 0) + 1);
+    return [...counts].map(([boardType, count]) => ({ boardType, count }));
   }
 }
 

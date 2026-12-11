@@ -1,7 +1,7 @@
 import {
-  BOARD_TYPES,
+  boardTypeOf,
+  sampleSizeOf,
   STOCK_STATUSES,
-  type BoardType,
   type ImportField,
   type ImportRowResult,
   type ProductInput,
@@ -55,7 +55,6 @@ export function mapColumns(headers: string[]): Record<ImportField, string | null
 }
 
 const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
-const BOARD_BY_KEY = new Map<string, BoardType>(BOARD_TYPES.map((b) => [squash(b), b]));
 const STOCK_BY_KEY = new Map<string, StockStatus>(STOCK_STATUSES.map((s) => [squash(s), s]));
 
 const text = (v: unknown) => (v === null || v === undefined ? '' : String(v).trim());
@@ -70,8 +69,9 @@ function parseRow(get: (f: ImportField) => string): Parsed {
   if (name.length > 200) return { ok: false, reason: 'Product name is longer than 200 characters' };
 
   const boardRaw = get('boardType');
-  const boardType = boardRaw ? BOARD_BY_KEY.get(squash(boardRaw)) : 'OSB';
-  if (!boardType) return { ok: false, reason: `Unknown board type "${boardRaw}" (use ${BOARD_TYPES.join(', ')})` };
+  // A board type outside the standard list is kept as a custom one.
+  if (boardRaw.length > 40) return { ok: false, reason: 'Board type is longer than 40 characters' };
+  const boardType = boardRaw ? boardTypeOf(boardRaw) : 'OSB';
 
   const thickRaw = get('thicknessMm');
   let thicknessMm: number | null = null;
@@ -101,7 +101,7 @@ function parseRow(get: (f: ImportField) => string): Parsed {
       name,
       boardType,
       thicknessMm,
-      size: get('size') || null,
+      size: get('size') ? sampleSizeOf(get('size')) : null,
       category: get('category') || 'Standard',
       unitPricePaise,
       stockStatus,

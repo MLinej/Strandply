@@ -1,6 +1,6 @@
 import { Download, FileSpreadsheet, Package, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { BOARD_TYPES, STOCK_STATUSES, type BoardType, type ImportReport, type Product, type ProductInput, type StockStatus } from '@contracts/sampletrack';
+import { BOARD_TYPES, STOCK_STATUSES, type ImportReport, type Product, type ProductInput, type StockStatus } from '@contracts/sampletrack';
 import { useSession } from '@/app/session';
 import { Button, DataTable, EmptyState, Input, KpiTile, MenuItem, MenuSeparator, Modal, MultiSelect, Pagination, Pill, Select, StatusPill, type Column, useToast } from '@/components/ui';
 import { formatAmount } from '@/lib/format';
@@ -21,14 +21,14 @@ import { errorMessage, fieldErrors } from '../ui/errors';
 import { multiParam, useSearchParam, useUrlState } from '../ui/list-state';
 import { PageHeader } from '../ui/PageHeader';
 import { RowMenu, runAndClose } from '../ui/RowMenu';
-import { SizeField, sizeValue } from '../ui/sizes';
+import { BoardField, SizeField, sizeValue } from '../ui/ChoiceField';
 import { sortMapping } from '../ui/table-sort';
 
 const PAGE_SIZE = 10;
 const SORT = sortMapping({ code: 'code', name: 'name', board: 'boardType', thickness: 'thicknessMm', price: 'unitPricePaise', stock: 'stockStatus' });
 const rupees = (paise: number) => formatAmount(paise / 100, { symbol: true });
 
-type Form = { code: string; name: string; boardType: BoardType; thicknessMm: string; size: string; category: string; price: string; stockStatus: StockStatus; description: string };
+type Form = { code: string; name: string; boardType: string; thicknessMm: string; size: string; category: string; price: string; stockStatus: StockStatus; description: string };
 const EMPTY: Form = { code: '', name: '', boardType: 'OSB', thicknessMm: '', size: '8 ft x 4 ft', category: 'Standard', price: '', stockStatus: 'Available', description: '' };
 
 function ProductForm({ open, product, onClose }: { open: boolean; product: Product | null; onClose: () => void }) {
@@ -63,6 +63,7 @@ function ProductForm({ open, product, onClose }: { open: boolean; product: Produ
     const local: Record<string, string> = {};
     if (!f.code.trim()) local.code = 'Product code is required';
     if (!f.name.trim()) local.name = 'Product name is required';
+    if (!f.boardType.trim()) local.boardType = 'Choose or type the board type';
     const price = f.price.trim() ? Number(f.price) : 0;
     if (!Number.isFinite(price) || price < 0) local.unitPricePaise = 'Enter a price in rupees';
     const thick = f.thicknessMm.trim() ? Number(f.thicknessMm) : null;
@@ -74,7 +75,7 @@ function ProductForm({ open, product, onClose }: { open: boolean; product: Produ
     const input: ProductInput = {
       code: f.code.trim(),
       name: f.name.trim(),
-      boardType: f.boardType,
+      boardType: f.boardType.trim(),
       thicknessMm: thick,
       size: f.size.trim() || null,
       category: f.category.trim() || null,
@@ -111,7 +112,7 @@ function ProductForm({ open, product, onClose }: { open: boolean; product: Produ
       <form id="product-form" noValidate onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2">
         <Input required label="Product code" placeholder="OSB-18-8X4" value={f.code} onChange={(e) => set('code')(e.target.value.toUpperCase())} error={errors.code} />
         <Input required label="Product name" placeholder="OSB 18mm Premium" value={f.name} onChange={(e) => set('name')(e.target.value)} error={errors.name} />
-        <Select label="Board type" options={BOARD_TYPES.map((b) => ({ value: b, label: b }))} value={f.boardType} onChange={(e) => set('boardType')(e.target.value as BoardType)} />
+        <BoardField required label="Board type" value={f.boardType} onChange={set('boardType')} error={errors.boardType} />
         <Input label="Thickness" type="number" inputMode="decimal" suffix="mm" value={f.thicknessMm} onChange={(e) => set('thicknessMm')(e.target.value)} error={errors.thicknessMm} />
         <SizeField label="Size" value={f.size} onChange={set('size')} />
         <Input label="Category" placeholder="Standard / Premium" value={f.category} onChange={(e) => set('category')(e.target.value)} />
@@ -250,7 +251,7 @@ export function ProductsPage() {
     sort: url.sort || undefined,
     page: url.page,
     pageSize: PAGE_SIZE,
-    filters: { boardType: (url.values.boardType || undefined) as BoardType | undefined, stockStatus: (url.values.stockStatus || undefined) as StockStatus | undefined },
+    filters: { boardType: url.values.boardType || undefined, stockStatus: (url.values.stockStatus || undefined) as StockStatus | undefined },
   };
   const list = useProducts(query);
   const summary = useProductSummary().data;
@@ -362,7 +363,7 @@ export function ProductsPage() {
       )}
       <div className="flex flex-wrap items-center gap-2.5">
         <Input aria-label="Search products" icon={Search} placeholder="Code, name, size or category" value={search} onChange={(e) => setSearch(e.target.value)} containerClassName="w-[300px]" />
-        <MultiSelect aria-label="Board type" placeholder="All boards" options={BOARD_TYPES.map((b) => ({ value: b, label: b }))} {...multiParam(url, 'boardType')} containerClassName="w-[170px]" />
+        <MultiSelect aria-label="Board type" placeholder="All boards" options={[...BOARD_TYPES, ...(summary?.customBoardTypes ?? [])].map((b) => ({ value: b, label: b }))} {...multiParam(url, 'boardType')} containerClassName="w-[170px]" />
         <MultiSelect aria-label="Stock" placeholder="Any stock" options={STOCK_STATUSES.map((s) => ({ value: s, label: s }))} {...multiParam(url, 'stockStatus')} containerClassName="w-[170px]" />
       </div>
       <DataTable

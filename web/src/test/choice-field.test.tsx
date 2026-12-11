@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { SizeField } from '@/modules/samples/ui/sizes';
+import { BoardField, SizeField } from '@/modules/samples/ui/ChoiceField';
 
 let latest = '';
 function Harness({ start }: { start: string }) {
@@ -43,5 +43,15 @@ describe('Sample size field', () => {
     expect((screen.getByLabelText('Size') as HTMLInputElement).value).toBe('1220x2440 mm');
     fireEvent.click(screen.getByRole('button', { name: 'pick product' }));
     expect((screen.getByLabelText('Size') as HTMLSelectElement).value).toBe('A5');
+  });
+
+  it('board type works the same way: standard types plus a custom one', () => {
+    let board = '';
+    render(<BoardField label="Board type" value="" onChange={(v) => (board = v)} />);
+    const select = screen.getByLabelText('Board type') as HTMLSelectElement;
+    expect([...select.options].map((o) => o.text)).toEqual(['Select board type', 'OSB', 'S-OSB', 'Hybrid', 'MDO', 'Core Veneer', 'Face Veneer', 'Custom board type…']);
+    fireEvent.change(select, { target: { value: '__custom__' } });
+    fireEvent.change(screen.getByLabelText('Board type'), { target: { value: 'Plywood' } });
+    expect(board).toBe('Plywood');
   });
 });

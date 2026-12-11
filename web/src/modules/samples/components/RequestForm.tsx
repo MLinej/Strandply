@@ -4,7 +4,7 @@ import { REQUEST_PRIORITIES, type RequestInput, type RequestLineInput, type Requ
 import { Button, Input, Modal, Select, useToast } from '@/components/ui';
 import { lineFromProduct, useCreateRequest, usePartyAssignees, useProducts, useUpdateRequest } from '../api';
 import { errorMessage, fieldErrors } from '../ui/errors';
-import { SizeField, sizeValue } from '../ui/sizes';
+import { BoardField, SizeField, sizeValue } from '../ui/ChoiceField';
 import { PartyPicker, type PickedParty } from '../ui/PartyPicker';
 
 type Line = RequestLineInput & { key: string };
@@ -219,7 +219,7 @@ export function RequestForm({ open, request, onClose, onSaved }: { open: boolean
                 </button>
               </div>
               <div className="grid grid-cols-2 gap-2 pl-7 pr-10 sm:grid-cols-4">
-                <Input aria-label={`Board ${i + 1}`} placeholder="Board type" value={l.board ?? ''} onChange={(e) => setLine(l.key, { board: e.target.value })} containerClassName="min-w-0" />
+                <BoardField ariaLabel={`Board ${i + 1}`} value={l.board ?? ''} onChange={(board) => setLine(l.key, { board })} containerClassName="min-w-0" />
                 <Input aria-label={`Thickness ${i + 1}`} placeholder="Thickness (18mm)" value={l.thickness ?? ''} onChange={(e) => setLine(l.key, { thickness: e.target.value })} containerClassName="min-w-0" />
                 <SizeField ariaLabel={`Size ${i + 1}`} value={l.size ?? ''} onChange={(size) => setLine(l.key, { size })} containerClassName="min-w-0" />
                 <Input aria-label={`Quantity ${i + 1}`} placeholder="Qty (5 sheets)" value={l.qty ?? ''} onChange={(e) => setLine(l.key, { qty: e.target.value })} containerClassName="min-w-0" />

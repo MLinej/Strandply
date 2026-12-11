@@ -42,7 +42,20 @@ describe('products', () => {
     const cookie = await t.login('marketing');
     const osb = await (await t.request('GET', `${PR}?boardType=OSB&sort=code`, { cookie })).json();
     expect(osb.rows.map((p: { code: string }) => p.code)).toEqual(['OSB-12-8X4', 'OSB-18-8X4', 'USED-1']);
-    expect(await (await t.request('GET', `${PR}/summary`, { cookie })).json()).toEqual({ total: 7, osb: 3, sosb: 1, mdo: 1, others: 2 });
+    expect(await (await t.request('GET', `${PR}/summary`, { cookie })).json()).toEqual({ total: 7, osb: 3, sosb: 1, mdo: 1, others: 2, customBoardTypes: [] });
+  });
+
+  it('a product can have a custom board type: standard ones keep their spelling, custom ones count as Others and can be filtered', async () => {
+    const t = await makeTestApp();
+    const cookie = await t.login('admin');
+    const add = (code: string, boardType: string) => t.request('POST', PR, { cookie, body: { code, name: code, boardType } });
+    expect(await (await add('PLY-1', '  Plywood ')).json()).toMatchObject({ boardType: 'Plywood' });
+    expect(await (await add('SOSB-X', 's osb')).json()).toMatchObject({ boardType: 'S-OSB' });
+    expect((await add('BLANK', '  ')).status).toBe(422);
+    expect((await add('LONG', 'x'.repeat(41))).status).toBe(422);
+    expect(await (await t.request('GET', `${PR}/summary`, { cookie })).json()).toMatchObject({ total: 9, sosb: 2, others: 3, customBoardTypes: ['Plywood'] });
+    const ply = await (await t.request('GET', `${PR}?boardType=Plywood,MDO&sort=code`, { cookie })).json();
+    expect(ply.rows.map((p: { code: string }) => p.code)).toEqual(['MDO-12-8X4', 'PLY-1']);
   });
 
   it('delete is blocked while a request line uses the product', async () => {
@@ -88,7 +101,7 @@ describe('product import', () => {
     ['X-2', 'osb 12MM standard', 'OSB', '12', '', '', '', ''],
     ['X-3', 'Hybrid 12MM', 'Hybrid', '12', '', '', '', ''],
     ['', 'No Code Board', 'OSB', '', '', '', '', ''],
-    ['BAD-1', 'Bad Board', 'Plywood', '', '', '', '', ''],
+    ['PLY-1', 'Ply Board', ' Plywood ', '', '', '', '', ''],
     ['BAD-2', 'Bad Price', 'OSB', '', '', '', 'twelve', ''],
     ['osb-18-8x4', 'Code Clash', 'OSB', '', '', '', '', ''],
     ['SOSB-9', 'S OSB 9', 's osb', '9', '', '', '700', 'OUT OF STOCK'],
@@ -118,7 +131,7 @@ describe('product import', () => {
       [5, 'skipped', 'Duplicate name (same as existing product OSB-12-8X4)'],
       [6, 'skipped', 'Duplicate name (same as row 2)'],
       [7, 'error', 'Product code is required'],
-      [8, 'error', 'Unknown board type "Plywood" (use OSB, S-OSB, Hybrid, MDO, Core Veneer, Face Veneer)'],
+      [8, 'would_add', ''],
       [9, 'error', 'Price "twelve" is not a valid amount'],
       [10, 'error', 'Code osb-18-8x4 is already used by existing product "OSB 18mm Premium"'],
       [11, 'would_add', ''],
@@ -128,13 +141,14 @@ describe('product import', () => {
       name: 'Hybrid 12mm',
       boardType: 'Hybrid',
       thicknessMm: 12,
-      size: '8x4 ft',
+      size: '8 ft x 4 ft',
       category: 'Premium',
       unitPricePaise: 125050,
       stockStatus: 'Limited',
     });
+    expect(body.rows[6].product).toMatchObject({ boardType: 'Plywood' }); // a custom board type
     expect(body.rows[9].product).toMatchObject({ boardType: 'S-OSB', stockStatus: 'Out of Stock', unitPricePaise: 70000, category: 'Standard' });
-    expect(body.totals).toEqual({ rows: 10, added: 2, skipped: 4, errors: 4 });
+    expect(body.totals).toEqual({ rows: 10, added: 3, skipped: 4, errors: 3 });
     expect((await t.data.repos.products.listKeys()).length).toBe(before);
   });
 
@@ -143,11 +157,11 @@ describe('product import', () => {
     const cookie = await t.login('marketing');
     const { body } = await importFile(t, cookie, xlsxOf(sheet), 'products.xlsx', true);
     expect(body.mode).toBe('commit');
-    expect(body.totals).toEqual({ rows: 10, added: 2, skipped: 4, errors: 4 });
-    expect(body.rows.filter((r: { status: string }) => r.status === 'added').map((r: { row: number }) => r.row)).toEqual([2, 11]);
+    expect(body.totals).toEqual({ rows: 10, added: 3, skipped: 4, errors: 3 });
+    expect(body.rows.filter((r: { status: string }) => r.status === 'added').map((r: { row: number }) => r.row)).toEqual([2, 8, 11]);
     expect(await t.data.repos.products.getByCode('hyb-12')).toMatchObject({ unitPricePaise: 125050, createdBy: 'u-marketing' });
     const log = await t.data.repos.activity.list({ filters: { action: 'Import' } });
-    expect(log.rows[0]!.details).toBe('Imported 2 products from products.xlsx (4 skipped, 4 errors)');
+    expect(log.rows[0]!.details).toBe('Imported 3 products from products.xlsx (4 skipped, 3 errors)');
 
     // Importing the same file again adds nothing: every name is now a duplicate.
     const again = await importFile(t, cookie, xlsxOf(sheet), 'products.xlsx', true);

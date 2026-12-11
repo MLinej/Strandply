@@ -1,7 +1,6 @@
 import type { Context } from 'hono';
 import { z } from 'zod';
 import {
-  BOARD_TYPES,
   COURIER_STATUSES,
   COURIER_TYPES,
   DISPATCH_MODES,
@@ -45,7 +44,7 @@ const courierQuery = z.object({ ...paging, sort, type: z.enum(COURIER_TYPES).opt
 const productQuery = z.object({
   ...paging,
   sort,
-  boardType: z.enum(BOARD_TYPES).optional(),
+  boardType: z.string().max(40).optional(),
   stockStatus: z.enum(STOCK_STATUSES).optional(),
 });
 const cityQuery = z.object({

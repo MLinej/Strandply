@@ -45,7 +45,15 @@ export function sampleSizeOf(size: string): string {
   const key = s.toLowerCase().replace(/feet|foot|ft|'/g, '').replace(/[×*]/g, 'x').replace(/\s+/g, '');
   return SAMPLE_SIZES.find((x) => x.toLowerCase().replace(/ft/g, '').replace(/\s+/g, '') === key) ?? s;
 }
+/** One of the standard board types. A product can also have a custom one (any text), so Product.boardType is a string. */
 export type BoardType = (typeof BOARD_TYPES)[number];
+
+/** A board type in the standard list's spelling when it is one of them ("s osb", "core-veneer"); otherwise trimmed. */
+export function boardTypeOf(board: string): string {
+  const s = board.trim();
+  const key = s.toLowerCase().replace(/[^a-z0-9]/g, '');
+  return BOARD_TYPES.find((b) => b.toLowerCase().replace(/[^a-z0-9]/g, '') === key) ?? s;
+}
 
 export const STOCK_STATUSES = ['Available', 'Limited', 'Out of Stock'] as const;
 export type StockStatus = (typeof STOCK_STATUSES)[number];
@@ -186,7 +194,8 @@ export interface Product extends Audit {
   id: string;
   code: string;
   name: string;
-  boardType: BoardType;
+  /** A standard board type (BOARD_TYPES) or a custom one. */
+  boardType: string;
   thicknessMm: number | null;
   size: string | null;
   category: string | null;
@@ -198,7 +207,7 @@ export interface Product extends Audit {
 export interface ProductInput {
   code: string;
   name: string;
-  boardType?: BoardType;
+  boardType?: string;
   thicknessMm?: number | null;
   size?: string | null;
   category?: string | null;
@@ -208,7 +217,7 @@ export interface ProductInput {
 }
 
 export interface ProductFilters {
-  boardType: BoardType;
+  boardType: string;
   stockStatus: StockStatus;
 }
 
@@ -217,8 +226,10 @@ export interface ProductSummary {
   osb: number;
   sosb: number;
   mdo: number;
-  /** Hybrid, Core Veneer and Face Veneer. */
+  /** Every other board type: Hybrid, Core Veneer, Face Veneer and custom ones. */
   others: number;
+  /** Custom board types (not in BOARD_TYPES) that products use, A–Z: offered in the board filter. */
+  customBoardTypes: string[];
 }
 
 export type ImportField = 'code' | 'name' | 'boardType' | 'thicknessMm' | 'size' | 'category' | 'unitPricePaise' | 'stockStatus';
