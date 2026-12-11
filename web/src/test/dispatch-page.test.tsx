@@ -43,6 +43,7 @@ const row = (over: Partial<DispatchView> = {}): DispatchView => ({
   linkedRequestNo: null,
   remarks: null,
   status: 'In Transit',
+  deliveredDate: null,
   overdue: true,
   tracking: { kind: 'url', url: 'https://www.bluedart.com/tracking?trackfor=BD123' },
   createdBy: null,
@@ -123,6 +124,27 @@ describe('Sample dispatch page', () => {
     expect(await within(dialog).findByText('Weight must be more than 0 kg')).toBeTruthy();
     expect(within(dialog).getByText(/Select a courier or choose “Other”/)).toBeTruthy();
     expect(fetchFn.mock.calls.some((c) => ((c as unknown[])[1] as RequestInit | undefined)?.method === 'POST')).toBe(false);
+  });
+
+  it('marking Delivered asks for the delivered date (today by default) and sends it', async () => {
+    const fetchFn = fakeApi();
+    renderAt('/samples/dispatch');
+    await screen.findByText('DSP-0001');
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for DSP-0001' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Update status' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Update DSP-0001' });
+    expect(within(dialog).queryByLabelText('Delivered on')).toBeNull();
+    fireEvent.change(within(dialog).getByLabelText('New status'), { target: { value: 'Delivered' } });
+    const day = within(dialog).getByLabelText('Delivered on') as HTMLInputElement;
+    expect(day.getAttribute('aria-required')).toBe('true');
+    expect(day.value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(day.min).toBe('2026-09-30');
+    fireEvent.change(day, { target: { value: '2026-10-01' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Update status' }));
+    await waitFor(() => {
+      const post = fetchFn.mock.calls.find((c) => String(c[0]) === '/api/sampletrack/dispatches/d1/status');
+      expect(JSON.parse(String(((post as unknown[])[1] as RequestInit).body))).toEqual({ status: 'Delivered', note: null, deliveredDate: '2026-10-01' });
+    });
   });
 
   it('a role without edit sees no New dispatch button and no edit actions', async () => {

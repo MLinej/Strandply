@@ -114,7 +114,7 @@ describe('status transitions and history', () => {
     const sequence: DispatchStatus[] = ['Approved', 'Packed', 'Dispatched', 'In Transit', 'Delayed', 'In Transit', 'Returned', 'Delivered'];
     for (const status of sequence) {
       clock.advance(60_000);
-      const res = await t.request('POST', `${D}/d1/status`, { cookie, body: { status, note: `to ${status}` } });
+      const res = await t.request('POST', `${D}/d1/status`, { cookie, body: { status, note: `to ${status}`, ...(status === 'Delivered' ? { deliveredDate: '2026-10-01' } : {}) } });
       expect(res.status, status).toBe(200);
       expect((await res.json()).status).toBe(status);
     }
@@ -173,7 +173,7 @@ describe('status transitions and history', () => {
     const t = await makeTestApp();
     const cookie = await t.login('dispatch');
     await t.request('POST', `${D}/d1/status`, { cookie, body: { status: 'Delayed' } });
-    await t.request('POST', `${D}/d1/status`, { cookie, body: { status: 'Delivered' } });
+    await t.request('POST', `${D}/d1/status`, { cookie, body: { status: 'Delivered', deliveredDate: '2026-10-01' } });
     const notes = await t.data.repos.notifications.list({ filters: { entityId: 'd1' }, sort: 'createdAt' });
     expect(notes.rows.map((n) => [n.type, n.title, n.message])).toEqual([
       ['warning', 'Delay Alert', 'DSP-0001 to Used Party is delayed'],
@@ -185,7 +185,7 @@ describe('status transitions and history', () => {
     const t = await makeTestApp();
     const cookie = await t.login('admin');
     const req = await newRequest(t, cookie);
-    const { body } = await create(t, cookie, { ...base, status: 'Delivered', linkedRequestId: req });
+    const { body } = await create(t, cookie, { ...base, status: 'Delivered', deliveredDate: '2026-10-01', linkedRequestId: req });
     expect((await t.data.repos.notifications.list({ filters: { entityId: body.id } })).rows.map((n) => n.title).sort()).toEqual([
       'Delivered',
       'Dispatch Created',
@@ -206,7 +206,7 @@ describe('request sync', () => {
     ['Delivered', 'Delivered'],
   ])('dispatch → %s sets a Pending request to %s', async (to, expected) => {
     const t = await makeTestApp();
-    await t.request('POST', `${D}/d1/status`, { cookie: await t.login('dispatch'), body: { status: to } });
+    await t.request('POST', `${D}/d1/status`, { cookie: await t.login('dispatch'), body: { status: to, ...(to === 'Delivered' ? { deliveredDate: '2026-10-01' } : {}) } });
     expect(await requestStatus(t, 'r1')).toBe(expected);
   });
 
@@ -222,7 +222,7 @@ describe('request sync', () => {
   it('never moves a request backwards', async () => {
     const t = await makeTestApp();
     const cookie = await t.login('dispatch');
-    await t.request('POST', `${D}/d1/status`, { cookie, body: { status: 'Delivered' } });
+    await t.request('POST', `${D}/d1/status`, { cookie, body: { status: 'Delivered', deliveredDate: '2026-10-01' } });
     for (const status of ['In Transit', 'Dispatched', 'Returned', 'Pending'] as const) {
       await t.request('POST', `${D}/d1/status`, { cookie, body: { status } });
       expect(await requestStatus(t, 'r1')).toBe('Delivered');
@@ -243,7 +243,7 @@ describe('request sync', () => {
     const t = await makeTestApp();
     const cookie = await t.login('admin');
     const { body } = await create(t, cookie, base);
-    await t.request('POST', `${D}/${body.id}/status`, { cookie, body: { status: 'Delivered' } });
+    await t.request('POST', `${D}/${body.id}/status`, { cookie, body: { status: 'Delivered', deliveredDate: '2026-10-01' } });
     expect((await t.data.repos.requests.countByStatus({})).Delivered).toBe(0);
   });
 
@@ -255,7 +255,7 @@ describe('request sync', () => {
     t.data.repos.notifications.create = async () => {
       throw new Error('notification store down');
     };
-    await expect(t.services.dispatches.changeStatus(dispatcher, 'd1', 'Delivered', null)).rejects.toThrow('notification store down');
+    await expect(t.services.dispatches.changeStatus(dispatcher, 'd1', 'Delivered', null, '2026-10-01')).rejects.toThrow('notification store down');
     expect((await t.data.repos.dispatches.getById('d1'))!.status).toBe('Pending');
     expect(await historyOf(t, 'd1')).toHaveLength(1);
     expect(await requestStatus(t, 'r1')).toBe('Pending');
@@ -271,7 +271,7 @@ describe('overdue, list and export', () => {
     const mk = async (over: Record<string, unknown>) => (await create(t, cookie, { ...base, date: '2026-10-01', ...over })).body;
     const late = await mk({ expectedDeliveryDate: '2026-10-05', trackingNo: 'BD555' });
     const onTime = await mk({ expectedDeliveryDate: '2026-10-12' });
-    const lateDelivered = await mk({ expectedDeliveryDate: '2026-10-03', status: 'Delivered' });
+    const lateDelivered = await mk({ expectedDeliveryDate: '2026-10-03', status: 'Delivered', deliveredDate: '2026-10-04' });
     const dueToday = await mk({ expectedDeliveryDate: '2026-10-10', status: 'In Transit' });
     return { t, cookie, late, onTime, lateDelivered, dueToday };
   }
@@ -292,7 +292,7 @@ describe('overdue, list and export', () => {
     const t = await makeTestApp();
     const cookie = await t.login('admin');
     for (const status of DISPATCH_STATUSES) {
-      if (status !== 'Pending') await create(t, cookie, { ...base, status, trackingNo: `TRK-${status}` });
+      if (status !== 'Pending') await create(t, cookie, { ...base, status, trackingNo: `TRK-${status}`, ...(status === 'Delivered' ? { deliveredDate: '2026-10-01' } : {}) });
     }
     await create(t, cookie, { partyId: 'p-free', mode: 'Hand Delivery', weightKg: 1 });
     for (const status of DISPATCH_STATUSES) {
@@ -386,7 +386,7 @@ describe('live tracking', () => {
     expect(detail.dispatch.status).toBe('Delayed');
 
     // Back on the path: the Delayed event stays in the list but is no longer current.
-    await t.request('POST', `${D}/d1/status`, { cookie, body: { status: 'Delivered' } });
+    await t.request('POST', `${D}/d1/status`, { cookie, body: { status: 'Delivered', deliveredDate: '2026-10-01' } });
     const after = await (await t.request('GET', '/api/sampletrack/tracking/d1', { cookie })).json();
     expect(after.timeline.at(-1)).toMatchObject({ status: 'Delivered', state: 'done', by: 'Dispatch User' });
     expect(after.offPath[0].current).toBe(false);
@@ -430,5 +430,52 @@ describe('tracking URL resolver', () => {
     const t = await makeTestApp();
     const { body } = await create(t, await t.login('admin'), { ...base, courierId: null, courierNameManual: 'Blue Dart', trackingNo: 'BD9' });
     expect(body.tracking).toEqual({ kind: 'url', url: 'https://www.bluedart.com/tracking?trackfor=BD9' });
+  });
+});
+
+describe('delivered date', () => {
+  const path = async (res: Response) => ((await res.json()) as { error: { details: { path: string; message: string }[] } }).error.details.map((d) => `${d.path}: ${d.message}`);
+
+  it('marking Delivered needs the date: given, not before the dispatch date, not in the future', async () => {
+    const t = await makeTestApp(); // today is 1 Oct 2026; d1 was dispatched 30 Sep
+    const cookie = await t.login('dispatch');
+    const to = (body: Record<string, unknown>) => t.request('POST', `${D}/d1/status`, { cookie, body: { status: 'Delivered', ...body } });
+    const missing = await to({});
+    expect(missing.status).toBe(422);
+    expect(await path(missing)).toEqual(['deliveredDate: Enter the date it was delivered']);
+    expect(await path(await to({ deliveredDate: '2026-09-29' }))).toEqual(['deliveredDate: Delivered date cannot be before the dispatch date']);
+    expect(await path(await to({ deliveredDate: '2026-10-02' }))).toEqual(['deliveredDate: Delivered date cannot be in the future']);
+    expect((await t.data.repos.dispatches.getById('d1'))!.status).toBe('Pending'); // nothing half-done
+
+    const ok = await to({ deliveredDate: '2026-09-30' });
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toMatchObject({ status: 'Delivered', deliveredDate: '2026-09-30' });
+    const log = (await t.data.repos.activity.list({ pageSize: 5 })).rows.map((r) => r.details);
+    expect(log).toContain('Dispatch DSP-0001: Pending → Delivered on 2026-09-30');
+  });
+
+  it('the edit form: needs it when the status becomes Delivered, can change it later, and leaving Delivered clears it', async () => {
+    const t = await makeTestApp();
+    const cookie = await t.login('admin');
+    const patch = (body: Record<string, unknown>) => t.request('PATCH', `${D}/d1`, { cookie, body });
+    expect(await path(await patch({ status: 'Delivered' }))).toEqual(['deliveredDate: Enter the date it was delivered']);
+    expect(await (await patch({ status: 'Delivered', deliveredDate: '2026-10-01' })).json()).toMatchObject({ deliveredDate: '2026-10-01' });
+    expect(await (await patch({ deliveredDate: '2026-09-30' })).json()).toMatchObject({ status: 'Delivered', deliveredDate: '2026-09-30' });
+    expect(await path(await patch({ deliveredDate: '2026-10-05' }))).toEqual(['deliveredDate: Delivered date cannot be in the future']);
+    expect(await (await patch({ status: 'Returned' })).json()).toMatchObject({ status: 'Returned', deliveredDate: null });
+    // A date sent for a dispatch that isn't Delivered is ignored.
+    expect(await (await patch({ deliveredDate: '2026-10-01', remarks: 'x' })).json()).toMatchObject({ status: 'Returned', deliveredDate: null });
+  });
+
+  it('a new dispatch created as Delivered needs it too; the export lists it', async () => {
+    const t = await makeTestApp();
+    const cookie = await t.login('admin');
+    expect((await create(t, cookie, { ...base, status: 'Delivered' })).status).toBe(422);
+    const { body } = await create(t, cookie, { ...base, status: 'Delivered', deliveredDate: '2026-10-01' });
+    expect(body.deliveredDate).toBe('2026-10-01');
+    expect((await create(t, cookie, { ...base, status: 'Dispatched', deliveredDate: '2026-10-01' })).body.deliveredDate).toBeNull();
+    const xlsx = XLSX.read(new Uint8Array(await (await t.request('GET', `${D}/export`, { cookie })).arrayBuffer()));
+    const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(xlsx.Sheets[xlsx.SheetNames[0]!]!);
+    expect(rows.find((r) => r['Dispatch ID'] === body.dspNo)?.['Delivered On']).toBe('2026-10-01');
   });
 });

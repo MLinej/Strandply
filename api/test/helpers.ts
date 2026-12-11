@@ -993,6 +993,7 @@ export function fixtures() {
         linkedRequestId: 'r1',
         remarks: null,
         status: 'Pending' as const,
+        deliveredDate: null,
         ...audit,
       },
     ],

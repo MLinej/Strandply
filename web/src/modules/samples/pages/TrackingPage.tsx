@@ -129,6 +129,7 @@ export function TrackingPage() {
                     { label: 'Vehicle', value: d.vehicleNo ?? '—' },
                     { label: 'Dispatched', value: formatDate(d.date) },
                     { label: 'Expected', value: d.expectedDeliveryDate ? <span className={d.overdue ? 'font-semibold text-primary' : undefined}>{formatDate(d.expectedDeliveryDate)}</span> : '—' },
+                    ...(d.deliveredDate ? [{ label: 'Delivered on', value: formatDate(d.deliveredDate) }] : []),
                     { label: 'Freight', value: d.freightPaise ? formatAmount(d.freightPaise / 100, { symbol: true }) : '—' },
                     { label: 'City', value: [d.partyCity, d.partyState].filter(Boolean).join(', ') || '—' },
                     {

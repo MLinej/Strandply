@@ -9,12 +9,12 @@ import {
   type DispatchView,
 } from '@contracts/sampletrack';
 import { Button, Input, Modal, Select, useToast } from '@/components/ui';
+import { indiaToday } from '@/lib/format';
 import { useCourierOptions, useCreateDispatch, useLinkableRequests, useUpdateDispatch } from '../api';
 import { errorMessage, fieldErrors } from '../ui/errors';
 import { PartyPicker, type PickedParty } from '../ui/PartyPicker';
 
 const MANUAL = '__manual';
-const todayIso = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
 const rupees = (paise: number) => (paise ? String(paise / 100) : '');
 
 /**
@@ -40,7 +40,7 @@ export function DispatchForm({
   const create = useCreateDispatch();
   const update = useUpdateDispatch();
 
-  const [date, setDate] = useState(todayIso());
+  const [date, setDate] = useState(indiaToday());
   const [party, setParty] = useState<PickedParty | null>(null);
   const [mode, setMode] = useState<DispatchMode>('Courier');
   const [courierChoice, setCourierChoice] = useState('');
@@ -56,6 +56,7 @@ export function DispatchForm({
   const [linkedRequestId, setLinkedRequestId] = useState('');
   const [status, setStatus] = useState<DispatchStatus>('Pending');
   const [statusNote, setStatusNote] = useState('');
+  const [deliveredDate, setDeliveredDate] = useState('');
   const [remarks, setRemarks] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -67,7 +68,7 @@ export function DispatchForm({
     setErrors({});
     setStatusNote('');
     const d = dispatch;
-    setDate(d?.date ?? todayIso());
+    setDate(d?.date ?? indiaToday());
     setParty(d ? { id: d.partyId, name: d.partyName, city: d.partyCity } : draft ? { id: draft.partyId, name: draft.partyName, city: null } : null);
     setMode(d?.mode ?? 'Courier');
     setCourierChoice(d?.courierId ?? (d?.courierNameManual ? MANUAL : ''));
@@ -82,6 +83,7 @@ export function DispatchForm({
     setContents(d?.productDescription ?? draft?.productDescription ?? '');
     setLinkedRequestId(d?.linkedRequestId ?? draft?.linkedRequestId ?? '');
     setStatus(d?.status ?? 'Pending');
+    setDeliveredDate(d?.deliveredDate ?? indiaToday());
     setRemarks(d?.remarks ?? '');
   }, [open, dispatch, draft]);
 
@@ -107,6 +109,7 @@ export function DispatchForm({
     if (!courierChoice && mode !== 'Hand Delivery') local.courierId = `Select a ${mode.toLowerCase()} or choose “Other”`;
     const rs = freight.trim() ? Number(freight) : 0;
     if (!Number.isFinite(rs) || rs < 0) local.freightPaise = 'Enter the freight in rupees';
+    if (status === 'Delivered' && !deliveredDate) local.deliveredDate = 'Enter the date it was delivered';
     if (Object.keys(local).length) {
       setErrors(local);
       return;
@@ -128,6 +131,7 @@ export function DispatchForm({
       linkedRequestId: linkedRequestId || null,
       remarks: remarks || null,
       status,
+      deliveredDate: status === 'Delivered' ? deliveredDate : null,
     };
     try {
       const saved = dispatch
@@ -230,6 +234,18 @@ export function DispatchForm({
           containerClassName="sm:col-span-2"
         />
         <Select label="Status" options={DISPATCH_STATUSES.map((s) => ({ value: s, label: s }))} value={status} onChange={(e) => setStatus(e.target.value as DispatchStatus)} />
+        {status === 'Delivered' && (
+          <Input
+            required
+            type="date"
+            label="Delivered on"
+            min={date}
+            max={indiaToday()}
+            value={deliveredDate}
+            onChange={(e) => setDeliveredDate(e.target.value)}
+            error={errors.deliveredDate}
+          />
+        )}
         {dispatch && status !== dispatch.status && (
           <Input label="Status note" placeholder="Why it changed (goes in the history)" value={statusNote} onChange={(e) => setStatusNote(e.target.value)} containerClassName="sm:col-span-3" />
         )}

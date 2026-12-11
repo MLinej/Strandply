@@ -26,7 +26,7 @@ describe('system events → notifications', () => {
     const dispatcher = await t.login('dispatch');
     for (const status of ['Delayed', 'Delivered']) {
       clock.advance(1000);
-      await t.request('POST', `${ST}/dispatches/d1/status`, { cookie: dispatcher, body: { status } });
+      await t.request('POST', `${ST}/dispatches/d1/status`, { cookie: dispatcher, body: { status, ...(status === 'Delivered' ? { deliveredDate: '2026-10-01' } : {}) } });
     }
     clock.advance(1000);
     await t.request('POST', `${ST}/dispatches`, { cookie: dispatcher, body: { partyId: 'p-free', mode: 'Hand Delivery', weightKg: 1 } });

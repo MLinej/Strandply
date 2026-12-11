@@ -318,6 +318,8 @@ export interface Dispatch extends Audit {
   linkedRequestId: string | null;
   remarks: string | null;
   status: DispatchStatus;
+  /** The day it reached the party. Set (and required) while the status is Delivered, null otherwise. */
+  deliveredDate: string | null;
 }
 
 /** Details of the 409 `in_use` error when deleting a referenced master record. */
@@ -497,6 +499,8 @@ export interface DispatchInput {
   remarks?: string | null;
   /** Initial status (default Pending). */
   status?: DispatchStatus;
+  /** Required when the status is Delivered: not before the dispatch date, not in the future. */
+  deliveredDate?: string | null;
 }
 
 /** A status sent here is applied like a quick update (history row, notifications, request sync). */
@@ -722,7 +726,7 @@ export interface TrendPoint {
   label: string;
   /** Dispatches whose dispatch date falls in the month. */
   dispatched: number;
-  /** Dispatches delivered in the month (time they last entered Delivered, India time; dispatch date if no history). */
+  /** Dispatches delivered in the month (by their delivered date). */
   delivered: number;
 }
 

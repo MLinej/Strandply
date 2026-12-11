@@ -1,31 +1,40 @@
 import { useEffect, useState } from 'react';
 import { DISPATCH_STATUSES, type DispatchStatus, type DispatchView } from '@contracts/sampletrack';
 import { Button, Input, Modal, Select, useToast } from '@/components/ui';
+import { indiaToday } from '@/lib/format';
 import { qrSvg } from '@/lib/qr';
 import { fetchQrPayload, useUpdateDispatchStatus } from '../api';
-import { errorMessage } from '../ui/errors';
+import { errorMessage, fieldErrors } from '../ui/errors';
 
-/** Quick status update (legacy updateDispStatus). Any of the 8 statuses, with an optional note for the history. */
+/** Quick status update (legacy updateDispStatus). Any of the 8 statuses, with an optional note for the history; Delivered needs the day it was delivered. */
 export function StatusUpdateDialog({ dispatch, onClose }: { dispatch: DispatchView | null; onClose: () => void }) {
   const toast = useToast();
   const update = useUpdateDispatchStatus();
   const [status, setStatus] = useState<DispatchStatus>('Pending');
   const [note, setNote] = useState('');
+  const [deliveredDate, setDeliveredDate] = useState('');
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (dispatch) {
       setStatus(dispatch.status);
       setNote('');
+      setDeliveredDate(indiaToday());
+      setErrors({});
     }
   }, [dispatch]);
+  const delivering = status === 'Delivered';
 
   async function save() {
     if (!dispatch) return;
+    if (delivering && !deliveredDate) return setErrors({ deliveredDate: 'Enter the date it was delivered' });
+    setErrors({});
     try {
-      const d = await update.mutateAsync({ id: dispatch.id, status, note: note || null });
+      const d = await update.mutateAsync({ id: dispatch.id, status, note: note || null, deliveredDate: delivering ? deliveredDate : null });
       toast({ tone: 'success', title: `${d.dspNo} is now ${d.status}` });
       onClose();
     } catch (err) {
+      setErrors(fieldErrors(err));
       toast({ tone: 'error', title: 'Couldn’t update the status', description: errorMessage(err) });
     }
   }
@@ -48,6 +57,18 @@ export function StatusUpdateDialog({ dispatch, onClose }: { dispatch: DispatchVi
     >
       <div className="flex flex-col gap-3">
         <Select required label="New status" options={DISPATCH_STATUSES.map((s) => ({ value: s, label: s }))} value={status} onChange={(e) => setStatus(e.target.value as DispatchStatus)} />
+        {delivering && (
+          <Input
+            required
+            type="date"
+            label="Delivered on"
+            min={dispatch?.date}
+            max={indiaToday()}
+            value={deliveredDate}
+            onChange={(e) => setDeliveredDate(e.target.value)}
+            error={errors.deliveredDate}
+          />
+        )}
         <Input label="Note (optional)" placeholder="e.g. Stuck at Ahmedabad hub" value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
     </Modal>

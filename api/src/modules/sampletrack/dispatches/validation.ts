@@ -22,6 +22,8 @@ const fields = {
   linkedRequestId: optionalText(64),
   remarks: optionalText(1000),
   status: z.enum(DISPATCH_STATUSES),
+  /** Required (by the service) when the status is Delivered. */
+  deliveredDate: z.preprocess(blankToNull, isoDate.nullish()),
 };
 
 export const dispatchCreateBody = z.object({
@@ -35,6 +37,8 @@ export const dispatchUpdateBody = z.object({ ...fields, statusNote: optionalText
 export const statusChangeBody = z.object({
   status: z.enum(DISPATCH_STATUSES, `Status must be one of: ${DISPATCH_STATUSES.join(', ')}`),
   note: optionalText(500),
+  /** Required when the new status is Delivered. */
+  deliveredDate: z.preprocess(blankToNull, isoDate.nullish()),
 });
 
 const flag = z

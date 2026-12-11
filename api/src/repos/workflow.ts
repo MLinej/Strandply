@@ -129,6 +129,7 @@ export type DispatchPatch = Patch<
   | 'productDescription'
   | 'linkedRequestId'
   | 'remarks'
+  | 'deliveredDate'
 >;
 
 export interface DispatchRepo {
@@ -143,8 +144,11 @@ export interface DispatchRepo {
   create(row: NewRow<Dispatch>): Promise<Dispatch>;
   /** Field edits only. Status goes through setStatus. */
   update(id: string, patch: DispatchPatch): Promise<Dispatch | null>;
-  /** Guarded: sets `to` only if the current status is still `from`. Returns false otherwise. */
-  setStatus(id: string, from: DispatchStatus, to: DispatchStatus, at: string): Promise<boolean>;
+  /**
+   * Guarded: sets `to` only if the current status is still `from`. Returns false otherwise. The delivered date is
+   * written in the same statement (the database requires it exactly while the status is Delivered).
+   */
+  setStatus(id: string, from: DispatchStatus, to: DispatchStatus, at: string, deliveredDate?: string | null): Promise<boolean>;
   softDelete(id: string, at: string): Promise<boolean>;
   appendHistory(entry: NewRow<DispatchHistoryEntry>): Promise<DispatchHistoryEntry>;
   /** Oldest first, with the changer's name. */

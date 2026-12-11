@@ -365,10 +365,10 @@ export class MemoryDispatchRepo implements DispatchRepo {
     return structuredClone(next);
   }
 
-  async setStatus(id: string, from: DispatchStatus, to: DispatchStatus, at: string) {
+  async setStatus(id: string, from: DispatchStatus, to: DispatchStatus, at: string, deliveredDate: string | null = null) {
     const current = this.t.dispatches.get(id);
     if (!current || current.deletedAt !== null || current.status !== from) return false;
-    this.t.dispatches.set(id, { ...current, status: to, updatedAt: at });
+    this.t.dispatches.set(id, { ...current, status: to, deliveredDate, updatedAt: at });
     this.store.changed();
     return true;
   }

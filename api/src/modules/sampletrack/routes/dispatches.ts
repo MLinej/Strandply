@@ -49,8 +49,8 @@ export function dispatchRoutes(r: SecureRouter) {
 
   // Quick status update.
   r.post('/dispatches/:id/status', policy.page('dispatch', 'edit'), async (c) => {
-    const { status, note } = await parseJson(c, statusChangeBody);
-    return c.json(await c.var.services.dispatches.changeStatus(actor(c), idParam(c), status, note ?? null));
+    const { status, note, deliveredDate } = await parseJson(c, statusChangeBody);
+    return c.json(await c.var.services.dispatches.changeStatus(actor(c), idParam(c), status, note ?? null, deliveredDate ?? null));
   });
 
   r.delete('/dispatches/:id', policy.page('dispatch', 'delete'), async (c) => {

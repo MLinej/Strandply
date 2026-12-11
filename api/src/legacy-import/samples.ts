@@ -12,6 +12,7 @@ import {
   type DispatchStatus,
 } from '../contracts/sampletrack';
 import { newId } from '../lib/crypto';
+import { businessDateOf } from '../lib/dates';
 import { DSP_COUNTER } from '../modules/sampletrack/dispatches/dispatch-service';
 import { REQ_COUNTER } from '../modules/sampletrack/requests/request-service';
 import { formatPartyCode, PARTY_COUNTER } from '../modules/sampletrack/masters/party-service';
@@ -302,10 +303,15 @@ async function importDispatches(ctx: ImportContext, parties: PartyIndex, courier
     const linkedRequestId = reqLink ? (requests.get(reqLink) ?? null) : null;
     const weight = num(d.weight);
     const status = oneOf(d.status, DISPATCH_STATUSES, 'Pending');
+    const history = json<{ s?: unknown; t?: unknown; by?: unknown; note?: unknown }[]>(d.history, []).filter((h) => h && typeof h === 'object');
+    const date = legacyDate(d.date) ?? legacyDate(createdAt)!;
+    // Delivered: the day it last became Delivered in the old history, else its last update (never before the dispatch date).
+    const deliveredTime = status === 'Delivered' ? (legacyTime([...history].reverse().find((h) => h.s === 'Delivered')?.t, true) ?? updatedAt) : null;
+    const deliveredDate = deliveredTime ? [businessDateOf(deliveredTime), date].sort().at(-1)! : null;
     const row = await ctx.tx.dispatches.create({
       id: newId(),
       dspNo,
-      date: legacyDate(d.date) ?? legacyDate(createdAt)!,
+      date,
       partyId: await partyId(parties, partyName, dspNo),
       mode: oneOf(d.mode, DISPATCH_MODES, 'Courier'),
       courierId,
@@ -323,11 +329,11 @@ async function importDispatches(ctx: ImportContext, parties: PartyIndex, courier
         .filter(Boolean)
         .join('\n') || null,
       status,
+      deliveredDate,
       createdBy: userIdFor(ctx, d.created_by),
       createdAt,
       updatedAt: updatedAt < createdAt ? createdAt : updatedAt,
     });
-    const history = json<{ s?: unknown; t?: unknown; by?: unknown; note?: unknown }[]>(d.history, []).filter((h) => h && typeof h === 'object');
     let wrote = 0;
     for (const h of history) {
       const s = oneOf(h.s, DISPATCH_STATUSES, '' as DispatchStatus);

@@ -85,8 +85,8 @@ export function useUpdateDispatch() {
 export function useUpdateDispatchStatus() {
   const invalidate = useInvalidateDispatches();
   return useMutation({
-    mutationFn: ({ id, status, note }: { id: string; status: DispatchStatus; note?: string | null }) =>
-      api<DispatchView>(`${BASE}/${id}/status`, { method: 'POST', body: { status, note } }),
+    mutationFn: ({ id, status, note, deliveredDate }: { id: string; status: DispatchStatus; note?: string | null; deliveredDate?: string | null }) =>
+      api<DispatchView>(`${BASE}/${id}/status`, { method: 'POST', body: { status, note, deliveredDate } }),
     onSuccess: invalidate,
   });
 }

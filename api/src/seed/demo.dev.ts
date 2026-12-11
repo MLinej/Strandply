@@ -303,11 +303,12 @@ export const DEMO_REQUEST_ITEMS: SampleRequestItem[] = [
 
 const dsp = (
   n: number,
-  over: Omit<Dispatch, 'id' | 'dspNo' | 'createdBy' | 'createdAt' | 'updatedAt' | 'deletedAt' | 'courierNameManual'>,
+  over: Omit<Dispatch, 'id' | 'dspNo' | 'createdBy' | 'createdAt' | 'updatedAt' | 'deletedAt' | 'courierNameManual' | 'deliveredDate'> & { deliveredDate?: string },
 ): Dispatch => ({
   id: `demo-dsp-${n}`,
   dspNo: `DSP-${String(n).padStart(4, '0')}`,
   courierNameManual: null,
+  deliveredDate: null,
   ...over,
   ...audit(`${over.date}T04:00:00.000Z`),
 });
@@ -329,6 +330,7 @@ export const DEMO_DISPATCHES: Dispatch[] = [
     linkedRequestId: 'demo-req-1',
     remarks: 'On time',
     status: 'Delivered',
+    deliveredDate: '2025-04-08',
   }),
   dsp(2, {
     date: '2025-04-13',

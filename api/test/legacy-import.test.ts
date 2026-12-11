@@ -70,7 +70,7 @@ describe('legacy import', () => {
     expect(party.assignedUserId).toBe((await data.repos.users.getByUsername('ashok.jain'))!.id);
 
     const dsp = (await data.repos.dispatches.list({ q: 'DSP-0012' })).rows[0]!;
-    expect(dsp).toMatchObject({ linkedRequestId: req.id, freightPaise: 120000, status: 'Delivered' });
+    expect(dsp).toMatchObject({ linkedRequestId: req.id, freightPaise: 120000, status: 'Delivered', deliveredDate: '2026-10-23' });
     expect((await data.repos.dispatches.history(dsp.id)).map((h) => h.status)).toEqual(['Packed', 'Delivered']);
     expect(await data.repos.counters.current('REQ')).toBe(9);
     expect(await data.repos.counters.current('DSP')).toBe(12);

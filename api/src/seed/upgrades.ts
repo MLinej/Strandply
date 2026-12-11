@@ -1,3 +1,4 @@
+import { businessDateOf } from '../lib/dates';
 // One-time upgrades for memory-backend data saved before a feature existed (the dev.json snapshot).
 // Each one mirrors what a numbered migration does to an existing D1 database, and runs once:
 // its name is recorded in the `upgrades` table. A fresh seed lists every upgrade as applied.
@@ -320,6 +321,23 @@ UPGRADES.push({
       counters.push({ ...base, name: 'PTY', lastValue: parties.length });
     }
     data.counters = counters;
+  },
+});
+
+UPGRADES.push({
+  // Same as db/migrations/0010_delivered_date.sql: a Delivered dispatch gets the India date it last became Delivered.
+  name: '0021_delivered_date',
+  apply(data) {
+    const history = data.dispatchHistory ?? [];
+    for (const d of data.dispatches ?? []) {
+      if (d.status !== 'Delivered') {
+        d.deliveredDate = null;
+        continue;
+      }
+      if (d.deliveredDate) continue;
+      const last = history.filter((h) => h.dispatchId === d.id && h.status === 'Delivered').map((h) => h.changedAt).sort().at(-1);
+      d.deliveredDate = [businessDateOf(last ?? d.updatedAt), d.date].sort().at(-1)!;
+    }
   },
 });
 

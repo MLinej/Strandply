@@ -198,6 +198,7 @@ describe('WhatsApp share', () => {
     linkedRequestNo: null,
     remarks: null,
     status: 'Pending',
+    deliveredDate: null,
     overdue: false,
     tracking: null,
     createdBy: null,

@@ -536,6 +536,7 @@ export function runMasterRepoContract(name: string, makeWith: (seed: MasterSeed)
         linkedRequestId: null,
         remarks: null,
         status: 'Pending',
+        deliveredDate: null,
         ...audit,
         deletedAt,
       });
@@ -698,11 +699,12 @@ export function runWorkflowRepoContract(name: string, makeEmpty: DataLayerFactor
         linkedRequestId: null,
         remarks: null,
         status: 'Pending',
+        deliveredDate: null,
         ...audit,
         ...over,
       });
       await repos.dispatches.create(d('d1', 'DSP-0001', { trackingNo: 'BD-77', linkedRequestId: 'r1', expectedDeliveryDate: '2026-10-03' }));
-      await repos.dispatches.create(d('d2', 'DSP-0010', { partyId: 'pb', expectedDeliveryDate: '2026-10-03', status: 'Delivered' }));
+      await repos.dispatches.create(d('d2', 'DSP-0010', { partyId: 'pb', expectedDeliveryDate: '2026-10-03', status: 'Delivered', deliveredDate: '2026-10-03' }));
       await expect(repos.dispatches.create(d('dx', 'DSP-0001'))).rejects.toBeInstanceOf(UniqueViolationError);
 
       expect(await repos.dispatches.getRow('d1')).toMatchObject({ partyName: 'Alpha Ply', courierName: 'Manual Co', courierTemplate: null, linkedRequestNo: 'REQ-0001' });

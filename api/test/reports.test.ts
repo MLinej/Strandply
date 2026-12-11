@@ -10,7 +10,7 @@ async function withData() {
   const admin = await t.login('admin');
   const mk = (body: Record<string, unknown>) =>
     t.request('POST', '/api/sampletrack/dispatches', { cookie: admin, body: { partyId: 'p-free', weightKg: 2, ...body } });
-  await mk({ date: '2026-09-01', mode: 'Courier', courierId: 'c-free', freightPaise: 50000, status: 'Delivered' });
+  await mk({ date: '2026-09-01', mode: 'Courier', courierId: 'c-free', freightPaise: 50000, status: 'Delivered', deliveredDate: '2026-09-03' });
   await mk({ date: '2026-09-15', mode: 'Courier', courierId: 'c-free', freightPaise: 25000 });
   await mk({ date: '2026-08-01', mode: 'Hand Delivery', freightPaise: 0 });
   return { t, admin, mgmt: await t.login('management') };

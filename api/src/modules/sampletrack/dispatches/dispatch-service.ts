@@ -56,6 +56,7 @@ const EXPORT_COLUMNS: Column<DispatchView>[] = [
   { header: 'Product', value: (d) => d.productDescription },
   { header: 'Linked Request', value: (d) => d.linkedRequestNo },
   { header: 'Status', value: (d) => d.status },
+  { header: 'Delivered On', value: (d) => d.deliveredDate },
   { header: 'Overdue', value: (d) => (d.overdue ? 'Yes' : '') },
   { header: 'Remarks', value: (d) => d.remarks },
 ];
@@ -139,6 +140,7 @@ export class DispatchService {
   async create(actor: Actor, input: DispatchCreate): Promise<DispatchView> {
     const date = input.date ?? businessToday(this.clock);
     assertDates(date, input.expectedDeliveryDate ?? null);
+    const deliveredDate = input.status === 'Delivered' ? checkDelivered(date, input.deliveredDate ?? null, businessToday(this.clock)) : null;
 
     const id = await this.data.uow.run(async (tx) => {
       const party = await tx.parties.getById(input.partyId);
@@ -167,6 +169,7 @@ export class DispatchService {
         linkedRequestId: input.linkedRequestId ?? null,
         remarks: input.remarks ?? null,
         status: input.status,
+        deliveredDate,
         createdBy: actor.id,
         createdAt: at,
         updatedAt: at,
@@ -196,7 +199,10 @@ export class DispatchService {
     await this.data.uow.run(async (tx) => {
       const before = await tx.dispatches.getById(id);
       if (!before) throw notFound('Dispatch');
-      const { status, statusNote, ...fields } = input;
+      const { status, statusNote, deliveredDate, ...rest } = input;
+      // While it stays Delivered, the delivered date is edited like any field; entering Delivered sets it below.
+      const staysDelivered = before.status === 'Delivered' && (status === undefined || status === 'Delivered');
+      const fields = staysDelivered && deliveredDate !== undefined ? { ...rest, deliveredDate } : rest;
       const changed = changedKeys(before, fields as Partial<Dispatch>);
       const next = { ...before, ...fields } as Dispatch;
 
@@ -208,6 +214,9 @@ export class DispatchService {
         await this.checkLinkedRequest(tx, next.linkedRequestId, next.partyId);
       }
       assertDates(next.date, next.expectedDeliveryDate);
+      if (staysDelivered && changed.some((k) => k === 'date' || k === 'deliveredDate')) {
+        checkDelivered(next.date, next.deliveredDate, businessToday(this.clock));
+      }
 
       const at = isoNow(this.clock);
       if (changed.length) {
@@ -224,17 +233,17 @@ export class DispatchService {
         if (changed.includes('linkedRequestId')) await this.syncRequest(tx, actor, (await tx.dispatches.getById(id))!, at);
       }
       if (status !== undefined && status !== before.status) {
-        await this.applyStatus(tx, actor, id, status, statusNote ?? null);
+        await this.applyStatus(tx, actor, id, status, statusNote ?? null, deliveredDate ?? null);
       }
     });
     return this.get(id);
   }
 
-  /** Quick status update (tracking page / list). Same status = no change and no history row. */
-  async changeStatus(actor: Actor, id: string, status: DispatchStatus, note: string | null): Promise<DispatchView> {
+  /** Quick status update (tracking page / list). Same status = no change and no history row. Delivered needs its date. */
+  async changeStatus(actor: Actor, id: string, status: DispatchStatus, note: string | null, deliveredDate: string | null = null): Promise<DispatchView> {
     await this.data.uow.run(async (tx) => {
       if (!(await tx.dispatches.getById(id))) throw notFound('Dispatch');
-      await this.applyStatus(tx, actor, id, status, note);
+      await this.applyStatus(tx, actor, id, status, note, deliveredDate);
     });
     return this.get(id);
   }
@@ -260,11 +269,13 @@ export class DispatchService {
    * The single path for every status change: a guarded update, a history row (user and time),
    * notifications, the request sync and the activity log, all in the caller's transaction.
    */
-  private async applyStatus(tx: Repos, actor: Actor, id: string, to: DispatchStatus, note: string | null) {
+  private async applyStatus(tx: Repos, actor: Actor, id: string, to: DispatchStatus, note: string | null, deliveredDate: string | null) {
     const before = (await tx.dispatches.getRow(id))!;
     if (before.status === to) return;
+    // Entering Delivered needs the day it was delivered; leaving Delivered clears it.
+    const delivered = to === 'Delivered' ? checkDelivered(before.date, deliveredDate, businessToday(this.clock)) : null;
     const at = isoNow(this.clock);
-    if (!(await tx.dispatches.setStatus(id, before.status, to, at))) {
+    if (!(await tx.dispatches.setStatus(id, before.status, to, at, delivered))) {
       throw conflict('stale_status', `${before.dspNo} changed while you were editing; reload and try again`);
     }
     await tx.dispatches.appendHistory(this.historyRow(id, to, actor, at, note));
@@ -272,7 +283,7 @@ export class DispatchService {
       action: 'StatusChange',
       entityType: 'dispatch',
       entityId: id,
-      details: `Dispatch ${before.dspNo}: ${before.status} → ${to}${note ? ` (${note})` : ''}`,
+      details: `Dispatch ${before.dspNo}: ${before.status} → ${to}${delivered ? ` on ${delivered}` : ''}${note ? ` (${note})` : ''}`,
     });
     await this.afterStatusEntered(tx, actor, (await tx.dispatches.getById(id))!, before.partyName, at);
   }
@@ -354,6 +365,14 @@ export function isOverdue(d: Pick<Dispatch, 'expectedDeliveryDate' | 'status'>, 
 
 function assertDates(date: string, expected: string | null) {
   if (expected && expected < date) throw issue('expectedDeliveryDate', 'Expected delivery cannot be before the dispatch date');
+}
+
+/** The delivered date a Delivered dispatch must have: given, not before it was dispatched, not in the future. */
+function checkDelivered(date: string, delivered: string | null, today: string): string {
+  if (!delivered) throw issue('deliveredDate', 'Enter the date it was delivered');
+  if (delivered < date) throw issue('deliveredDate', 'Delivered date cannot be before the dispatch date');
+  if (delivered > today) throw issue('deliveredDate', 'Delivered date cannot be in the future');
+  return delivered;
 }
 
 /** The party code a search names: "PTY-0012", "pty 12", "0012" and "12" all give PTY-0012. */

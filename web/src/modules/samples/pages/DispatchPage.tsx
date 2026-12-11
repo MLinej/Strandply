@@ -392,6 +392,7 @@ export function DispatchPage() {
                 [
                   ['Status', <span key="s" className="flex gap-1"><StatusPill status={d.status} />{d.overdue && <Pill tone="red">Overdue</Pill>}</span>],
                   ['Expected delivery', d.expectedDeliveryDate ? formatDate(d.expectedDeliveryDate) : '—'],
+                  ...(d.deliveredDate ? ([['Delivered on', formatDate(d.deliveredDate)]] as const) : []),
                   ['Tracking', <TrackingCell key="t" d={d} />],
                   ['Vehicle', d.vehicleNo ?? '—'],
                   ['Driver', d.driverDetails ?? '—'],

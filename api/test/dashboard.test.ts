@@ -77,7 +77,7 @@ describe('dashboard', () => {
   it('reflects status changes: delivered/delayed widgets and the delivered trend month', async () => {
     const t = await makeTestApp();
     const dispatcher = await t.login('dispatch');
-    await t.request('POST', '/api/sampletrack/dispatches/d1/status', { cookie: dispatcher, body: { status: 'Delivered' } });
+    await t.request('POST', '/api/sampletrack/dispatches/d1/status', { cookie: dispatcher, body: { status: 'Delivered', deliveredDate: '2026-10-01' } });
     const d = await (await t.request('GET', DASH, { cookie: await t.login('admin') })).json();
     expect(d.widgets.delivered).toBe(1);
     expect(d.widgets.pending).toBe(1); // r1 became Delivered via the request sync

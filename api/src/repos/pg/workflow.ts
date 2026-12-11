@@ -24,7 +24,7 @@ import { atomic, contains, listPage, listWhere, mapUnique, PgSoftTable, type Db,
 const AUDIT = ['created_by', 'created_at', 'updated_at', 'deleted_at'];
 const REQ_COLS = ['id', 'req_no', 'date', 'party_id', 'purpose', 'priority', 'required_dispatch_date', 'requested_by_user_id', 'remarks', 'status', 'approved_by', 'approved_at', ...AUDIT];
 const ITEM_COLS = ['id', 'request_id', 'line_no', 'product_id', 'product_name', 'board', 'thickness', 'size', 'qty_value', 'qty_unit', 'qty_raw', ...AUDIT];
-const DSP_COLS = ['id', 'dsp_no', 'date', 'party_id', 'mode', 'courier_id', 'courier_name_manual', 'tracking_no', 'vehicle_no', 'driver_details', 'expected_delivery_date', 'freight_paise', 'weight_kg', 'dimensions', 'product_description', 'linked_request_id', 'remarks', 'status', ...AUDIT];
+const DSP_COLS = ['id', 'dsp_no', 'date', 'party_id', 'mode', 'courier_id', 'courier_name_manual', 'tracking_no', 'vehicle_no', 'driver_details', 'expected_delivery_date', 'freight_paise', 'weight_kg', 'dimensions', 'product_description', 'linked_request_id', 'remarks', 'status', 'delivered_date', ...AUDIT];
 const HIST_COLS = ['id', 'dispatch_id', 'status', 'changed_by', 'changed_at', 'note', ...AUDIT];
 const NOTE_COLS = ['id', 'type', 'title', 'message', 'entity_type', 'entity_id', 'target_user_id', ...AUDIT];
 
@@ -283,9 +283,12 @@ export class PgDispatchRepo implements DispatchRepo {
     return this.table.update(id, patch);
   }
 
-  async setStatus(id: string, from: DispatchStatus, to: DispatchStatus, at: string) {
+  async setStatus(id: string, from: DispatchStatus, to: DispatchStatus, at: string, deliveredDate: string | null = null) {
     const sql = this.db();
-    return (await sql`UPDATE st_dispatches SET status = ${to}, updated_at = ${at} WHERE id = ${id} AND deleted_at IS NULL AND status = ${from}`).count > 0;
+    return (
+      (await sql`UPDATE st_dispatches SET status = ${to}, delivered_date = ${deliveredDate}, updated_at = ${at} WHERE id = ${id} AND deleted_at IS NULL AND status = ${from}`)
+        .count > 0
+    );
   }
 
   softDelete(id: string, at: string) {

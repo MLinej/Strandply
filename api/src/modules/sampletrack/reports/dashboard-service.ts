@@ -1,6 +1,6 @@
 import type { DashboardData, DashboardWidgets } from '../../../contracts/sampletrack';
 import type { PermissionSet, WidgetKey } from '../../../domain/access';
-import { businessDateOf, businessToday } from '../../../lib/dates';
+import { businessToday } from '../../../lib/dates';
 import type { Clock } from '../../../lib/clock';
 import type { DataLayer } from '../../../repos';
 import type { DispatchService } from '../dispatches/dispatch-service';
@@ -53,8 +53,7 @@ export class DashboardService {
       const months = lastMonths(today, 6);
       const inWindow = await collectAll((q) => repos.dispatches.list(q), { filters: { dateFrom: `${months[0]}-01` } });
       const delivered = await collectAll((q) => repos.dispatches.list(q), { filters: { status: 'Delivered' as const } });
-      const at = await repos.dispatches.latestStatusAt('Delivered', delivered.map((d) => d.id));
-      const deliveredOn = Object.fromEntries(Object.entries(at).map(([id, ts]) => [id, businessDateOf(ts)]));
+      const deliveredOn = Object.fromEntries(delivered.map((d) => [d.id, d.deliveredDate ?? d.date]));
       // Delivered dispatches dated before the window can still have been delivered inside it.
       // monthlyTrend only counts "dispatched" for dates inside the window, so including them is safe.
       const rows = [...new Map([...inWindow, ...delivered].map((d) => [d.id, d])).values()];

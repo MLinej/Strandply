@@ -41,3 +41,6 @@ export function timeAgo(iso: string, now: Date = new Date()): string {
 export function formatCount(n: number) {
   return formatAmount(n, { decimals: 0 });
 }
+
+/** Today's date in India as YYYY-MM-DD (the business day the server uses). */
+export const indiaToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
