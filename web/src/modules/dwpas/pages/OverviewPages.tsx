@@ -229,15 +229,15 @@ export function ManpowerPage() {
 }
 
 type MasterKind = 'departments' | 'employees';
-const FIELDS: Record<MasterKind, { key: string; label: string; options?: readonly string[] }[]> = {
+const FIELDS: Record<MasterKind, { key: string; label: string; options?: readonly string[]; required?: boolean }[]> = {
   departments: [
-    { key: 'name', label: 'Department' },
+    { key: 'name', label: 'Department', required: true },
     { key: 'code', label: 'Code' },
-    { key: 'head', label: 'Department head' },
+    { key: 'head', label: 'Department head', required: true },
     { key: 'description', label: 'Description' },
   ],
   employees: [
-    { key: 'name', label: 'Name' },
+    { key: 'name', label: 'Name', required: true },
     { key: 'code', label: 'Code' },
     { key: 'department', label: 'Department' },
     { key: 'designation', label: 'Designation' },
@@ -335,9 +335,9 @@ function MasterPage<T extends DwDepartment | DwEmployee>({ kind, title, descript
         <form id="dw-master-form" onSubmit={(e) => void submit(e)} className="flex flex-col gap-3">
           {FIELDS[kind].map((f) =>
             f.options ? (
-              <Select key={f.key} label={f.label} options={f.options.map((x) => ({ value: x, label: x }))} value={String(v[f.key] ?? '')} onChange={(e) => setV({ ...v, [f.key]: e.target.value })} />
+              <Select key={f.key} required={f.required} label={f.label} options={f.options.map((x) => ({ value: x, label: x }))} value={String(v[f.key] ?? '')} onChange={(e) => setV({ ...v, [f.key]: e.target.value })} />
             ) : (
-              <Input key={f.key} label={f.label} value={String(v[f.key] ?? '')} onChange={(e) => setV({ ...v, [f.key]: e.target.value })} error={errors[f.key]} list={f.key === 'department' ? 'dw-depts' : undefined} />
+              <Input key={f.key} required={f.required} label={f.label} value={String(v[f.key] ?? '')} onChange={(e) => setV({ ...v, [f.key]: e.target.value })} error={errors[f.key]} list={f.key === 'department' ? 'dw-depts' : undefined} />
             ),
           )}
           <datalist id="dw-depts">

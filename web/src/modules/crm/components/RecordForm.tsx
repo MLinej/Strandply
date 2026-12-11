@@ -153,13 +153,14 @@ export function RecordForm<K extends CrmKind>({
                 </h3>
               );
             case 'textarea':
-              return <Textarea key={f.key} label={label} rows={2} value={String(val ?? '')} onChange={(e) => set(f.key, e.target.value)} error={err} hint={f.hint} containerClassName="sm:col-span-3" />;
+              return <Textarea key={f.key} required={f.required} label={label} rows={2} value={String(val ?? '')} onChange={(e) => set(f.key, e.target.value)} error={err} hint={f.hint} containerClassName="sm:col-span-3" />;
             case 'select': {
               const opts = optionsOf(f);
               const cur = String(val ?? '');
               return (
                 <Select
                   key={f.key}
+                  required={f.required}
                   label={label}
                   placeholder={f.required ? undefined : (f.placeholder ?? '—')}
                   options={[...new Set([...opts, ...(cur ? [cur] : [])])].map((o) => ({ value: o, label: o }))}
@@ -174,7 +175,7 @@ export function RecordForm<K extends CrmKind>({
             case 'customer':
               return (
                 <div key={f.key} className="sm:col-span-2">
-                  <Combo label={label} value={String(val ?? '') || null} options={customers} onChange={(x) => set(f.key, x ?? '')} error={err} placeholder="Search customer" />
+                  <Combo required={f.required} label={label} value={String(val ?? '') || null} options={customers} onChange={(x) => set(f.key, x ?? '')} error={err} placeholder="Search customer" />
                 </div>
               );
             case 'checkbox':
@@ -187,6 +188,7 @@ export function RecordForm<K extends CrmKind>({
               return (
                 <Input
                   key={f.key}
+                  required={f.required}
                   label={f.type === 'money' ? `${label} (₹)` : label}
                   type={f.type === 'date' || f.type === 'time' ? f.type : 'text'}
                   inputMode={f.type === 'number' || f.type === 'money' ? 'decimal' : undefined}

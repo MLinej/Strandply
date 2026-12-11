@@ -98,10 +98,10 @@ function IcForm({ open, row, onClose }: { open: boolean; row: IntercompanyView |
       }
     >
       <form id="ic-form" noValidate onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-4 [&>*]:min-w-0">
-        <Input label="Billing doc (LLP invoice no.)" value={f.billingDoc} onChange={(e) => set('billingDoc', e.target.value)} error={errors.billingDoc} containerClassName="sm:col-span-2" />
-        <Input label="Billing date" type="date" value={f.billingDate} onChange={(e) => set('billingDate', e.target.value)} error={errors.billingDate} />
+        <Input required label="Billing doc (LLP invoice no.)" value={f.billingDoc} onChange={(e) => set('billingDoc', e.target.value)} error={errors.billingDoc} containerClassName="sm:col-span-2" />
+        <Input required label="Billing date" type="date" value={f.billingDate} onChange={(e) => set('billingDate', e.target.value)} error={errors.billingDate} />
         <Input label="Vehicle no." value={f.vehicleNo} onChange={(e) => set('vehicleNo', e.target.value.toUpperCase())} />
-        <Input label="Material" value={f.materialDesc} onChange={(e) => set('materialDesc', e.target.value)} error={errors.materialDesc} containerClassName="sm:col-span-4" />
+        <Input required label="Material" value={f.materialDesc} onChange={(e) => set('materialDesc', e.target.value)} error={errors.materialDesc} containerClassName="sm:col-span-4" />
         <Input label="Grade" value={f.grade} onChange={(e) => set('grade', e.target.value)} />
         <Input label="Thickness (mm)" inputMode="decimal" value={f.thic} onChange={(e) => set('thic', e.target.value)} />
         <Input label="Width (mm)" inputMode="decimal" value={f.width} onChange={(e) => set('width', e.target.value)} />

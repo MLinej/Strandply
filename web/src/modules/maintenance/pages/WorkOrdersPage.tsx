@@ -148,16 +148,16 @@ function WorkOrderForm({ open, workOrder, onClose, onSaved }: { open: boolean; w
     >
       <form id="mt-wo-form" onSubmit={(e) => void submit(e)} className="grid grid-cols-2 items-start gap-3">
         <div className="col-span-2">
-          <Input label="Title" value={v.title ?? ''} onChange={set('title')} error={errors.title} placeholder="e.g. Hydraulic press oil leak — unit 3" />
+          <Input required label="Title" value={v.title ?? ''} onChange={set('title')} error={errors.title} placeholder="e.g. Hydraulic press oil leak — unit 3" />
         </div>
         <Select label="Category" options={MT_CATEGORIES.map((x) => ({ value: x, label: x }))} value={v.category ?? ''} onChange={set('category')} />
-        <Select label="Plant area" placeholder="Pick an area" options={areas.map((x) => ({ value: x, label: x }))} value={v.area ?? ''} onChange={set('area')} error={errors.area} />
+        <Select required label="Plant area" placeholder="Pick an area" options={areas.map((x) => ({ value: x, label: x }))} value={v.area ?? ''} onChange={set('area')} error={errors.area} />
         <Input label="Equipment" value={v.equipment ?? ''} onChange={set('equipment')} error={errors.equipment} placeholder="e.g. Conveyor belt motor" />
         <Input label="Station" value={v.station ?? ''} onChange={set('station')} error={errors.station} placeholder="e.g. Station 4" />
         <div className="flex flex-col gap-1.5">
           {newName === null ? (
             <>
-              <Select label="Assigned to" placeholder="Pick a technician" options={technicians.map((x) => ({ value: x, label: x }))} value={v.assignee ?? ''} onChange={set('assignee')} error={errors.assignee} />
+              <Select required label="Assigned to" placeholder="Pick a technician" options={technicians.map((x) => ({ value: x, label: x }))} value={v.assignee ?? ''} onChange={set('assignee')} error={errors.assignee} />
               <button type="button" className="inline-flex items-center gap-1 self-start text-caption font-medium text-muted underline-offset-2 hover:text-ink hover:underline" onClick={() => setNewName('')}>
                 <UserPlus size={12} aria-hidden /> Add a name to the list
               </button>
@@ -184,7 +184,7 @@ function WorkOrderForm({ open, workOrder, onClose, onSaved }: { open: boolean; w
             </div>
           )}
         </div>
-        <Input label="Due date" type="date" value={v.dueDate ?? ''} onChange={set('dueDate')} error={errors.dueDate} />
+        <Input required label="Due date" type="date" value={v.dueDate ?? ''} onChange={set('dueDate')} error={errors.dueDate} />
         <Select label="Priority" options={MT_PRIORITIES.map((x) => ({ value: x, label: x }))} value={v.priority ?? ''} onChange={set('priority')} />
         <Select label="Status" options={MT_STATUSES.map((x) => ({ value: x, label: x }))} value={v.status ?? ''} onChange={set('status')} />
         <div className="col-span-2">

@@ -75,11 +75,11 @@ function ItemForm({ open, group, onClose }: { open: boolean; group: SkuGroup | n
       }
     >
       <form id="item-form" noValidate onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-3 [&>*]:min-w-0">
-        <Input label="SKU prefix" placeholder="OC-611" value={f.prefix} onChange={(e) => set('prefix')(e.target.value.toUpperCase())} error={errors.prefix} />
-        <Select label="Family" options={FAMILIES.map((x) => ({ value: x.id, label: `${x.id} · ${x.label}` }))} value={f.family} onChange={(e) => set('family')(e.target.value as Family)} />
+        <Input required label="SKU prefix" placeholder="OC-611" value={f.prefix} onChange={(e) => set('prefix')(e.target.value.toUpperCase())} error={errors.prefix} />
+        <Select required label="Family" options={FAMILIES.map((x) => ({ value: x.id, label: `${x.id} · ${x.label}` }))} value={f.family} onChange={(e) => set('family')(e.target.value as Family)} />
         <Input label="Unit" placeholder="pcs / kg / sh" value={f.unit} onChange={(e) => set('unit')(e.target.value)} />
-        <Input label="Description" placeholder="OSB-CAL Graded A – 2590×1320" value={f.label} onChange={(e) => set('label')(e.target.value)} error={errors.label} containerClassName="sm:col-span-3" />
-        <Select label="Department" placeholder="Select" options={DEPARTMENTS.map((x) => ({ value: x, label: x }))} value={f.dept} onChange={(e) => set('dept')(e.target.value as Department)} error={errors.dept} />
+        <Input required label="Description" placeholder="OSB-CAL Graded A – 2590×1320" value={f.label} onChange={(e) => set('label')(e.target.value)} error={errors.label} containerClassName="sm:col-span-3" />
+        <Select required label="Department" placeholder="Select" options={DEPARTMENTS.map((x) => ({ value: x, label: x }))} value={f.dept} onChange={(e) => set('dept')(e.target.value as Department)} error={errors.dept} />
         <Select label="Size" placeholder="—" options={SIZES.map((x) => ({ value: x, label: x }))} value={f.size} onChange={(e) => set('size')(e.target.value)} />
         <Select label="Grade" placeholder="—" options={GRADES.map((x) => ({ value: x, label: x }))} value={f.grade} onChange={(e) => set('grade')(e.target.value)} />
         <Input

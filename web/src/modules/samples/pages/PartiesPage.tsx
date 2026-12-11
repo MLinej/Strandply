@@ -111,7 +111,7 @@ function PartyForm({ open, party, onClose, onSaved }: { open: boolean; party: Pa
             void save();
           }}
         >
-          <Input label="Company / party name" value={f.name} onChange={(e) => set('name')(e.target.value)} error={errors.name} containerClassName="sm:col-span-2" />
+          <Input required label="Company / party name" value={f.name} onChange={(e) => set('name')(e.target.value)} error={errors.name} containerClassName="sm:col-span-2" />
           <Input label="Contact person" value={f.contact} onChange={(e) => set('contact')(e.target.value)} />
           <Input label="Email" type="email" value={f.email} onChange={(e) => set('email')(e.target.value)} error={errors.email} />
           <Input label="Mobile" inputMode="tel" placeholder="98765 43210" value={f.mobile} onChange={(e) => set('mobile')(e.target.value)} error={errors.mobile} />

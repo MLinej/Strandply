@@ -181,6 +181,7 @@ export function DispatchForm({
         <Input label="Date" type="date" value={date} onChange={(e) => setDate(e.target.value)} error={errors.date} />
         <div className="sm:col-span-2">
           <PartyPicker
+            required
             value={party}
             onChange={(p) => {
               setParty(p);
@@ -190,8 +191,9 @@ export function DispatchForm({
           />
         </div>
 
-        <Select label="Mode" options={DISPATCH_MODES.map((m) => ({ value: m, label: m }))} value={mode} onChange={(e) => onModeChange(e.target.value as DispatchMode)} />
+        <Select required label="Mode" options={DISPATCH_MODES.map((m) => ({ value: m, label: m }))} value={mode} onChange={(e) => onModeChange(e.target.value as DispatchMode)} />
         <Select
+          required={mode !== 'Hand Delivery'}
           label={mode === 'Hand Delivery' ? 'Courier (optional)' : mode === 'Courier' ? 'Courier' : mode === 'Bus' ? 'Bus service' : 'Transporter'}
           placeholder={mode === 'Hand Delivery' ? 'None' : 'Select…'}
           options={courierOptions}
@@ -200,7 +202,7 @@ export function DispatchForm({
           error={errors.courierId}
         />
         {courierChoice === MANUAL ? (
-          <Input label="Courier name" placeholder="Courier / transport name" value={courierManual} onChange={(e) => setCourierManual(e.target.value)} error={errors.courierNameManual} />
+          <Input required={mode !== 'Hand Delivery'} label="Courier name" placeholder="Courier / transport name" value={courierManual} onChange={(e) => setCourierManual(e.target.value)} error={errors.courierNameManual} />
         ) : (
           <Input label="Tracking no." placeholder="AWB / docket number" value={trackingNo} onChange={(e) => setTrackingNo(e.target.value)} />
         )}
@@ -211,7 +213,7 @@ export function DispatchForm({
         <Input label="Driver" placeholder="Name / mobile" value={driver} onChange={(e) => setDriver(e.target.value)} />
 
         <Input label="Expected delivery" type="date" min={date} value={expected} onChange={(e) => setExpected(e.target.value)} error={errors.expectedDeliveryDate} />
-        <Input label="Weight" type="number" inputMode="decimal" min="0" step="0.1" placeholder="0.0" suffix="kg" value={weight} onChange={(e) => setWeight(e.target.value)} error={errors.weightKg} />
+        <Input required label="Weight" type="number" inputMode="decimal" min="0" step="0.1" placeholder="0.0" suffix="kg" value={weight} onChange={(e) => setWeight(e.target.value)} error={errors.weightKg} />
         <Input label="Freight" type="number" inputMode="decimal" min="0" step="0.01" placeholder="0" suffix="₹" value={freight} onChange={(e) => setFreight(e.target.value)} error={errors.freightPaise} />
 
         <Input label="Dimensions" placeholder="120×90×20 cm" value={dimensions} onChange={(e) => setDimensions(e.target.value)} />

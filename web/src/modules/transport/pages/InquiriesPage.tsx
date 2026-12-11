@@ -21,7 +21,7 @@ function PlaceField({ label, value, onChange, error }: { label: string; value: t
   const options = useMemo(() => cities.map((c) => ({ id: c.city, label: c.city, hint: c.state })), [cities]);
   return (
     <div className="grid grid-cols-[1fr_120px] items-start gap-2">
-      <Combo
+      <Combo required
         label={label}
         value={value.city || null}
         options={value.city && !options.some((o) => o.id === value.city) ? [{ id: value.city, label: value.city, hint: value.state }, ...options] : options}
@@ -118,9 +118,9 @@ export function InquiryForm({ open, inquiry, onClose, onSaved }: { open: boolean
         <Input label="Loading date" type="date" value={v.pickupDate ?? ''} onChange={set('pickupDate')} error={errors.pickupDate} />
         <PlaceField label="From" value={from} onChange={setFrom} error={errors['from.city'] ?? errors.from} />
         <PlaceField label="To" value={to} onChange={setTo} error={errors['to.city'] ?? errors.to} />
-        <Input label="Material" value={v.material ?? ''} onChange={set('material')} error={errors.material} placeholder="OSB 18mm, 8x4" />
+        <Input required label="Material" value={v.material ?? ''} onChange={set('material')} error={errors.material} placeholder="OSB 18mm, 8x4" />
         <Input label="Weight" inputMode="decimal" suffix="MT" value={v.weightMt ?? ''} onChange={set('weightMt')} error={errors.weightMt} />
-        <Select label="Vehicle type" placeholder="Pick a vehicle" options={vehicles.map((x) => ({ value: x, label: x }))} value={v.vehicle ?? ''} onChange={set('vehicle')} error={errors.vehicle} />
+        <Select required label="Vehicle type" placeholder="Pick a vehicle" options={vehicles.map((x) => ({ value: x, label: x }))} value={v.vehicle ?? ''} onChange={set('vehicle')} error={errors.vehicle} />
         <Input label="Budget" inputMode="decimal" suffix="₹" value={v.budget ?? ''} onChange={set('budget')} error={errors.budgetPaise} hint="Optional. Picking a rate above it needs a reason." />
         <Select label="Delivery" options={DELIVERY_TYPES.map((x) => ({ value: x, label: x }))} value={v.deliveryType ?? ''} onChange={set('deliveryType')} />
         <Select label="Freight paid by" options={FREIGHT_PAID_BY.map((x) => ({ value: x, label: x }))} value={v.freightPaidBy ?? ''} onChange={set('freightPaidBy')} />

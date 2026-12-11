@@ -72,8 +72,8 @@ function CityDialog({ open, city, onClose }: { open: boolean; city: CityView | n
       }
     >
       <form id="city-form" noValidate onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2">
-        <Input label="City" value={name} onChange={(e) => setName(e.target.value)} error={errors.city} disabled={builtin} />
-        <Select label="State / UT" placeholder="Pick a state" options={(states.data ?? []).map((s) => ({ value: s.id, label: s.name }))} value={stateId} onChange={(e) => setStateId(e.target.value)} error={errors.stateId} disabled={builtin} />
+        <Input required label="City" value={name} onChange={(e) => setName(e.target.value)} error={errors.city} disabled={builtin} />
+        <Select required label="State / UT" placeholder="Pick a state" options={(states.data ?? []).map((s) => ({ value: s.id, label: s.name }))} value={stateId} onChange={(e) => setStateId(e.target.value)} error={errors.stateId} disabled={builtin} />
         <Input
           label="Pincodes"
           placeholder="363621, 363622"

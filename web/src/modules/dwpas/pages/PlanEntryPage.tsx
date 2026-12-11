@@ -94,7 +94,7 @@ export function PlanEntryPage() {
         }
       />
       <div className="flex flex-wrap items-center gap-3">
-        <Input aria-label="Planning date" type="date" value={date} onChange={(e) => url.set({ date: e.target.value })} containerClassName="w-[170px]" />
+        <Input required aria-label="Planning date" type="date" value={date} onChange={(e) => url.set({ date: e.target.value })} containerClassName="w-[170px]" />
         {plan ? <StatusPill s={plan.status} /> : <span className="text-sm text-muted">No plan for {d(date)} yet</span>}
         <ol className="ml-auto flex items-center gap-2 text-caption" aria-label="Workflow">
           {STEPS.map((s, i) => (
@@ -145,11 +145,11 @@ export function PlanEntryPage() {
                 <tr key={i} className="border-t border-divider align-top">
                   <td className="px-2 py-2 pt-4 text-caption text-faint">{i + 1}</td>
                   <td className="px-1 py-1.5">
-                    <Select aria-label={`Department ${i + 1}`} placeholder="Select" options={[...new Set([...meta.departments.map((x) => x.name), ...(r.department ? [r.department] : [])])].map((x) => ({ value: x, label: x }))} value={r.department} onChange={(e) => setRow(i, { department: e.target.value })} error={errors[`lines.${i}.department`]} disabled={locked} />
+                    <Select required aria-label={`Department ${i + 1}`} placeholder="Select" options={[...new Set([...meta.departments.map((x) => x.name), ...(r.department ? [r.department] : [])])].map((x) => ({ value: x, label: x }))} value={r.department} onChange={(e) => setRow(i, { department: e.target.value })} error={errors[`lines.${i}.department`]} disabled={locked} />
                   </td>
                   <td className="px-2 py-1.5 pt-3.5 text-caption text-muted">{headOf(r.department) || '—'}</td>
                   <td className="px-1 py-1.5">
-                    <Input aria-label={`Work ${i + 1}`} value={r.work} onChange={(e) => setRow(i, { work: e.target.value })} error={errors[`lines.${i}.work`]} placeholder="Work to be done" disabled={locked} />
+                    <Input required aria-label={`Work ${i + 1}`} value={r.work} onChange={(e) => setRow(i, { work: e.target.value })} error={errors[`lines.${i}.work`]} placeholder="Work to be done" disabled={locked} />
                   </td>
                   <td className="px-1 py-1.5">
                     <Input aria-label={`Target ${i + 1}`} inputMode="decimal" value={r.qty} onChange={(e) => setRow(i, { qty: e.target.value })} error={errors[`lines.${i}.qty`]} disabled={locked} />

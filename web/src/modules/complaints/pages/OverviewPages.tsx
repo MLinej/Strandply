@@ -269,7 +269,7 @@ export function RecipientsPage() {
         }
       >
         <form id="cp-recipient-form" onSubmit={(e) => void submit(e)} className="flex flex-col gap-3">
-          <Input label="Name" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} error={errors.name} />
+          <Input required label="Name" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} error={errors.name} />
           <Input label="Role" value={v.role} onChange={(e) => setV({ ...v, role: e.target.value })} error={errors.role} placeholder="e.g. Plant Manager" />
           <Input label="Email" type="email" value={v.email} onChange={(e) => setV({ ...v, email: e.target.value })} error={errors.email} placeholder="name@strandply.in" />
           <label className="flex items-center gap-2 text-base">

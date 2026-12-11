@@ -18,16 +18,21 @@ export interface FieldProps {
   label?: ReactNode;
   hint?: ReactNode;
   error?: ReactNode;
+  /** Marks the field as one that must be filled: a red asterisk after the label. */
+  required?: boolean;
   className?: string;
   children: ReactNode;
 }
 
+/** Shared look of the asterisk after a required field's label (drawn by CSS, so the label's text stays the name). */
+export const requiredMark = "after:ml-0.5 after:text-primary after:content-['*']";
+
 /** Label (12.5/600) above the control with a 6px gap; hint or error below. */
-export function Field({ id, label, hint, error, className, children }: FieldProps) {
+export function Field({ id, label, hint, error, required, className, children }: FieldProps) {
   return (
     <div className={clsx('flex flex-col gap-1.5', className)}>
       {label && (
-        <label htmlFor={id} className="text-sm font-semibold text-ink">
+        <label htmlFor={id} className={clsx('text-sm font-semibold text-ink', required && requiredMark)}>
           {label}
         </label>
       )}

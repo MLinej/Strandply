@@ -84,8 +84,8 @@ function ReturnForm({ open, onClose }: { open: boolean; onClose: () => void }) {
       }
     >
       <form id="return-form" noValidate onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-3">
-        <Select label="Material" options={MATERIALS.map((m) => ({ value: m.id, label: m.label }))} value={f.material} onChange={(e) => setF({ ...blank(), date: f.date, material: e.target.value as MaterialId })} />
-        <Input label="Return date" type="date" value={f.date} onChange={(e) => set('date')(e.target.value)} error={errors.date} />
+        <Select required label="Material" options={MATERIALS.map((m) => ({ value: m.id, label: m.label }))} value={f.material} onChange={(e) => setF({ ...blank(), date: f.date, material: e.target.value as MaterialId })} />
+        <Input required label="Return date" type="date" value={f.date} onChange={(e) => set('date')(e.target.value)} error={errors.date} />
         <Select
           label="Lot"
           placeholder="Not linked to a lot"
@@ -98,7 +98,7 @@ function ReturnForm({ open, onClose }: { open: boolean; onClose: () => void }) {
         <Input label="Vendor" value={f.vendorName} onChange={(e) => set('vendorName')(e.target.value)} error={errors.vendorName} containerClassName="sm:col-span-2" />
         <Input label="Original invoice no." value={f.originalInvoiceNo} onChange={(e) => set('originalInvoiceNo')(e.target.value)} />
         {f.material === 'nilgiri' && !f.entryId && <Select label="Species" placeholder="Select species" options={species.map((t) => ({ value: t.name, label: t.name }))} value={f.species} onChange={(e) => set('species')(e.target.value)} />}
-        <Input label="Quantity returned" inputMode="decimal" suffix={mat.unit} value={f.qty} onChange={(e) => set('qty')(e.target.value)} error={errors.qty} />
+        <Input required label="Quantity returned" inputMode="decimal" suffix={mat.unit} value={f.qty} onChange={(e) => set('qty')(e.target.value)} error={errors.qty} />
         <Input label={`Rate per ${rateUnitOf(mat)}`} inputMode="decimal" suffix="₹" value={f.rate} onChange={(e) => set('rate')(e.target.value)} error={errors.ratePaise} />
         <Textarea label="Reason" rows={2} placeholder="Quality rejection, excess supply…" value={f.reason} onChange={(e) => set('reason')(e.target.value)} containerClassName="sm:col-span-3" />
       </form>

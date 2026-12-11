@@ -78,9 +78,9 @@ function PunchForm() {
           <span className="text-caption text-muted">{shift === 'AM' ? 'AM: 00:00–11:59' : 'PM: 12:00–23:59'}</span>
         </div>
         <div className="grid grid-cols-2 items-start gap-3 md:grid-cols-5">
-          <Input label="Date" type="date" value={v.date} max={meta?.today} onChange={set('date')} error={errors.date} />
-          <Input label="Punch time" type="time" value={v.time} onChange={set('time')} error={errors.time} />
-          <Input label="kWh reading" inputMode="decimal" value={v.kwh} onChange={set('kwh')} error={errors.kwh} placeholder="e.g. 110301" />
+          <Input required label="Date" type="date" value={v.date} max={meta?.today} onChange={set('date')} error={errors.date} />
+          <Input required label="Punch time" type="time" value={v.time} onChange={set('time')} error={errors.time} />
+          <Input required label="kWh reading" inputMode="decimal" value={v.kwh} onChange={set('kwh')} error={errors.kwh} placeholder="e.g. 110301" />
           <Input label="Power factor" inputMode="decimal" value={v.pf} onChange={set('pf')} error={errors.pf} placeholder="e.g. 0.975" />
           <Input label="Night units" inputMode="decimal" suffix="kWh" value={v.nightKwh} onChange={set('nightKwh')} error={errors.nightKwh} />
           <div className="col-span-2 md:col-span-4">

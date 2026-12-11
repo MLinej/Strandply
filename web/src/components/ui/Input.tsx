@@ -15,13 +15,13 @@ export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 
 }
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
-  { label, hint, error, size = 'md', icon: Icon, suffix, containerClassName, id: idProp, className, disabled, ...rest },
+  { label, hint, error, required, size = 'md', icon: Icon, suffix, containerClassName, id: idProp, className, disabled, ...rest },
   ref,
 ) {
   const autoId = useId();
   const id = idProp ?? autoId;
   return (
-    <Field id={id} label={label} hint={hint} error={error} className={containerClassName}>
+    <Field id={id} label={label} hint={hint} error={error} required={required} className={containerClassName}>
       <div className={controlBoxClass({ size, invalid: !!error, disabled })}>
         {Icon && <Icon size={15} strokeWidth={1.8} className="shrink-0 text-faint" aria-hidden />}
         <input
@@ -29,6 +29,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
           id={id}
           disabled={disabled}
           aria-invalid={error ? true : undefined}
+          // Not the native attribute: the forms check fields themselves and show the server's message.
+          aria-required={required || undefined}
           aria-describedby={describedBy(id, { hint, error })}
           className={clsx(
             'h-full min-w-0 flex-1 bg-transparent text-inherit placeholder:text-faint focus-visible:outline-none disabled:cursor-not-allowed',

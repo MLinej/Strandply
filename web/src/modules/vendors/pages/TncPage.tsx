@@ -73,11 +73,11 @@ function TncForm({ open, clause, onClose }: { open: boolean; clause: TncClause |
       }
     >
       <form id="tnc-form" noValidate onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-3">
-        <Input label="Title" placeholder="e.g. Payment terms" value={f.title} onChange={(e) => set('title')(e.target.value)} error={errors.title} containerClassName="sm:col-span-3" />
+        <Input required label="Title" placeholder="e.g. Payment terms" value={f.title} onChange={(e) => set('title')(e.target.value)} error={errors.title} containerClassName="sm:col-span-3" />
         <Select label="Category" placeholder="Select category" options={TNC_CATEGORIES.map((c) => ({ value: c, label: c }))} value={f.category} onChange={(e) => set('category')(e.target.value)} />
         <Select label="Applies to" options={TNC_APPLIES.map((a) => ({ value: a, label: APPLIES_LABEL[a] }))} value={f.appliesTo} onChange={(e) => set('appliesTo')(e.target.value as TncApplies)} />
         <Input label="Version" value={f.version} onChange={(e) => set('version')(e.target.value)} error={errors.version} />
-        <Textarea label="Clause text" rows={7} placeholder="The full text of this term or condition" value={f.body} onChange={(e) => set('body')(e.target.value)} error={errors.body} containerClassName="sm:col-span-3" />
+        <Textarea required label="Clause text" rows={7} placeholder="The full text of this term or condition" value={f.body} onChange={(e) => set('body')(e.target.value)} error={errors.body} containerClassName="sm:col-span-3" />
         <Input label="Short summary" placeholder="One line for quick reference" value={f.summary} onChange={(e) => set('summary')(e.target.value)} containerClassName="sm:col-span-2" />
         <Select
           label="Status"

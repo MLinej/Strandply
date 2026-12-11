@@ -313,7 +313,7 @@ export function VendorForm({ open, vendor, onClose, onSaved }: { open: boolean; 
           }}
         >
           <Section title="Basic info">
-            <Input label="Vendor name" value={f.name} onChange={(e) => set('name')(e.target.value)} error={errors.name} containerClassName="sm:col-span-2" />
+            <Input required label="Vendor name" value={f.name} onChange={(e) => set('name')(e.target.value)} error={errors.name} containerClassName="sm:col-span-2" />
             <Input label="Code" readOnly value={vendor ? f.code : (nextCode.data?.code ?? '')} placeholder="Assigned automatically" hint={vendor ? undefined : 'Assigned automatically on save'} className="font-mono" />
             <Select label="Type" placeholder="Select type" options={VENDOR_TYPES.map((t) => ({ value: t, label: t }))} value={f.type} onChange={(e) => set('type')(e.target.value)} />
             <Input label="Year established" inputMode="numeric" placeholder="e.g. 2008" maxLength={4} value={f.yearEstablished} onChange={(e) => set('yearEstablished')(e.target.value.replace(/\D/g, ''))} error={errors.yearEstablished} />

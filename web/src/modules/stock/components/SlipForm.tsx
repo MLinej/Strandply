@@ -136,7 +136,7 @@ export function SlipForm({ type, onClose, onSaved }: { type: SlipType | null; on
           </div>
         )}
         <div className="grid gap-3 sm:grid-cols-4 [&>*]:min-w-0">
-          <Input label="Quantity" inputMode="decimal" value={f.qty} onChange={(e) => set('qty', e.target.value)} error={errors.qty} />
+          <Input required label="Quantity" inputMode="decimal" value={f.qty} onChange={(e) => set('qty', e.target.value)} error={errors.qty} />
           <Select label="Shift" placeholder="—" options={SHIFTS.map((s) => ({ value: s, label: s }))} value={f.shift} onChange={(e) => set('shift', e.target.value as Shift | '')} />
           <Input label="Batch" placeholder="Auto" value={f.batch} onChange={(e) => set('batch', e.target.value)} />
           <Input label="Against PR / SO" placeholder="OSB-PR/2026/001" value={f.refNo} onChange={(e) => set('refNo', e.target.value)} />

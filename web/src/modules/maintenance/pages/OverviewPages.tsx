@@ -198,7 +198,7 @@ function NameList<T extends NamedRow>({ copy, rows, loading, save, remove }: { c
         }
       >
         <form id={formId} onSubmit={(e) => void submit(e)} className="flex flex-col gap-3">
-          <Input label="Name" value={name} onChange={(e) => setName(e.target.value)} error={error} placeholder={copy.placeholder} />
+          <Input required label="Name" value={name} onChange={(e) => setName(e.target.value)} error={error} placeholder={copy.placeholder} />
           <label className="flex items-center gap-2 text-base">
             <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} className="accent-primary" />
             {copy.activeLabel}

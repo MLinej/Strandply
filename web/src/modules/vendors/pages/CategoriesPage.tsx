@@ -73,7 +73,7 @@ function CategoryForm({ open, category, onClose }: { open: boolean; category: Ve
       }
     >
       <form id="vcat-form" noValidate onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2">
-        <Input label="Category name" placeholder="e.g. Raw Material" value={f.name} onChange={(e) => set('name')(e.target.value)} error={errors.name} containerClassName="sm:col-span-2" />
+        <Input required label="Category name" placeholder="e.g. Raw Material" value={f.name} onChange={(e) => set('name')(e.target.value)} error={errors.name} containerClassName="sm:col-span-2" />
         <Textarea label="Description" rows={2} placeholder="What vendors and products belong here" value={f.description} onChange={(e) => set('description')(e.target.value)} containerClassName="sm:col-span-2" />
         <div className="flex flex-col gap-1.5 sm:col-span-2">
           <span className="text-sm font-semibold text-ink">Icon</span>

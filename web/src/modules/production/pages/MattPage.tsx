@@ -73,13 +73,13 @@ function BatchForm({ open, batch, onClose, onSaved }: { open: boolean; batch: Ma
       }
     >
       <form id="matt-form" noValidate onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-3 [&>*]:min-w-0">
-        <Input label="Date" type="date" value={f.date} onChange={(e) => set('date', e.target.value)} error={errors.date} />
-        <Select label="Shift" options={SHIFTS.map((s) => ({ value: s, label: s }))} value={f.shift} onChange={(e) => set('shift', e.target.value as Shift)} />
+        <Input required label="Date" type="date" value={f.date} onChange={(e) => set('date', e.target.value)} error={errors.date} />
+        <Select required label="Shift" options={SHIFTS.map((s) => ({ value: s, label: s }))} value={f.shift} onChange={(e) => set('shift', e.target.value as Shift)} />
         <Input label="Operator" value={f.operator} onChange={(e) => set('operator', e.target.value)} />
-        <Select label="Product" placeholder="Select" options={PRODUCTS.map((p) => ({ value: p, label: p }))} value={f.product} onChange={(e) => set('product', e.target.value as Product)} error={errors.product} />
-        <Select label="Size" options={(meta?.settings.sizes ?? [f.size]).map((s) => ({ value: s, label: s }))} value={f.size} onChange={(e) => set('size', e.target.value)} />
+        <Select required label="Product" placeholder="Select" options={PRODUCTS.map((p) => ({ value: p, label: p }))} value={f.product} onChange={(e) => set('product', e.target.value as Product)} error={errors.product} />
+        <Select required label="Size" options={(meta?.settings.sizes ?? [f.size]).map((s) => ({ value: s, label: s }))} value={f.size} onChange={(e) => set('size', e.target.value)} />
         <Select label="Thickness" placeholder="—" options={(meta?.settings.thicknesses ?? []).map((t) => ({ value: t, label: `${t} mm` }))} value={f.thickness} onChange={(e) => set('thickness', e.target.value)} />
-        <Input label="Setpoint (kg)" inputMode="decimal" value={f.setpoint} onChange={(e) => set('setpoint', e.target.value)} error={errors.setpoint} />
+        <Input required label="Setpoint (kg)" inputMode="decimal" value={f.setpoint} onChange={(e) => set('setpoint', e.target.value)} error={errors.setpoint} />
         <Input label="Pass band (± kg)" inputMode="decimal" value={f.band} onChange={(e) => set('band', e.target.value)} error={errors.band} hint="Warn up to twice this" />
         <Input label="Target matts" inputMode="numeric" value={f.targetQty} onChange={(e) => set('targetQty', e.target.value)} />
         <Textarea label="Remarks" rows={2} value={f.remarks} onChange={(e) => set('remarks', e.target.value)} containerClassName="sm:col-span-3" />
@@ -339,7 +339,7 @@ function PunchView({ id, onBack }: { id: string; onBack: () => void }) {
           </>
         }
       >
-        <Input label="Weight (kg)" inputMode="decimal" autoFocus value={editing?.weight ?? ''} onChange={(e) => setEditing((x) => x && { ...x, weight: e.target.value })} />
+        <Input required label="Weight (kg)" inputMode="decimal" autoFocus value={editing?.weight ?? ''} onChange={(e) => setEditing((x) => x && { ...x, weight: e.target.value })} />
       </Modal>
       <ConfirmDialog
         open={removing !== null}

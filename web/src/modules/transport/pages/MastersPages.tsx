@@ -75,15 +75,15 @@ function TransporterForm({ open, transporter, onClose }: { open: boolean; transp
     >
       <form id="tr-transporter-form" onSubmit={(e) => void submit(e)} className="flex flex-col gap-4">
         <div className="grid grid-cols-3 items-start gap-3">
-          <div className="col-span-2">{field('name', 'Name')}</div>
+          <div className="col-span-2">{field('name', 'Name', { required: true })}</div>
           {field('contactPerson', 'Contact person')}
-          {field('phone', 'Mobile', { inputMode: 'tel' })}
+          {field('phone', 'Mobile', { inputMode: 'tel', required: true })}
           {field('phone2', 'Mobile 2', { inputMode: 'tel' })}
           {field('email', 'Email', { type: 'email' })}
           <div className="col-span-3">
             <Textarea label="Address" rows={2} value={v.address ?? ''} onChange={set('address')} error={errors.address} />
           </div>
-          <Combo
+          <Combo required
             label="City"
             value={v.city || null}
             options={v.city && !cityOptions.some((o) => o.id === v.city) ? [{ id: v.city, label: v.city }, ...cityOptions] : cityOptions}
@@ -499,7 +499,7 @@ export function VehiclesPage() {
         }
       >
         <form id="tr-vehicle-form" onSubmit={(e) => void submit(e)} className="flex flex-col gap-3">
-          <Input label="Name" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} error={errors.name} placeholder="32FT (10T)" />
+          <Input required label="Name" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} error={errors.name} placeholder="32FT (10T)" />
           <Input label="Description" value={v.description} onChange={(e) => setV({ ...v, description: e.target.value })} error={errors.description} />
           <Input label="Capacity" value={v.capacity} onChange={(e) => setV({ ...v, capacity: e.target.value })} error={errors.capacity} placeholder="10 Ton" />
           <label className="flex items-center gap-2 text-base">

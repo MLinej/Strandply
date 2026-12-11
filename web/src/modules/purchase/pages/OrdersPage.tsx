@@ -211,13 +211,13 @@ function PoForm({ open, po, onClose }: { open: boolean; po: PurchaseOrderView | 
       <form id="po-form" noValidate onSubmit={onSubmit} className="flex flex-col gap-4">
         <div className="grid gap-3 sm:grid-cols-4 [&>*]:min-w-0">
           <Input label="PO no." placeholder="Blank = PO-YY-NNN" value={f.poNo} onChange={(e) => set('poNo')(e.target.value.toUpperCase())} error={errors.poNo} />
-          <Input label="PO date" type="date" value={f.date} onChange={(e) => set('date')(e.target.value)} error={errors.date} />
-          <Select label="Material" options={MATERIALS.map((m) => ({ value: m.id, label: m.label }))} value={f.material} onChange={(e) => set('material')(e.target.value as MaterialId)} disabled={locked} />
+          <Input required label="PO date" type="date" value={f.date} onChange={(e) => set('date')(e.target.value)} error={errors.date} />
+          <Select required label="Material" options={MATERIALS.map((m) => ({ value: m.id, label: m.label }))} value={f.material} onChange={(e) => set('material')(e.target.value as MaterialId)} disabled={locked} />
           <Input label="Expected delivery" type="date" value={f.deliveryDate} onChange={(e) => set('deliveryDate')(e.target.value)} />
         </div>
         <div className="grid gap-3 sm:grid-cols-4 [&>*]:min-w-0">
           <div className="sm:col-span-2">
-            <Input label="Vendor" list="po-vendor-list" placeholder="Search the vendor master or type a name" value={f.vendorName} error={errors.vendorName} onChange={(e) => pickVendor(e.target.value)} />
+            <Input required label="Vendor" list="po-vendor-list" placeholder="Search the vendor master or type a name" value={f.vendorName} error={errors.vendorName} onChange={(e) => pickVendor(e.target.value)} />
             <datalist id="po-vendor-list">
               {vendors.map((v) => (
                 <option key={v.id} value={v.name}>
@@ -239,8 +239,8 @@ function PoForm({ open, po, onClose }: { open: boolean; po: PurchaseOrderView | 
             <div key={l.key} className="grid items-start gap-2 rounded border border-border p-2 sm:grid-cols-[2.6fr_0.8fr_1fr_1fr_auto] [&>*]:min-w-0">
               <Combo label="Product" ariaLabel={`Product, line ${n + 1}`} value={l.itemId ?? (l.itemName ? `name:${l.itemName}` : null)} options={options} onChange={(id) => pickProduct(l, id)} error={errors[`lines.${n}.itemName`]} placeholder="Search the product master" />
               <Input label="HSN" aria-label={`HSN, line ${n + 1}`} value={l.hsn} onChange={(e) => setLine(l.key, { hsn: e.target.value })} />
-              <Input label="Qty" aria-label={`Quantity, line ${n + 1}`} inputMode="decimal" suffix={mat.unit} value={l.qty} onChange={(e) => setLine(l.key, { qty: e.target.value })} error={errors[`lines.${n}.qty`]} />
-              <Input label={`Rate / ${rateUnitOf(mat)} (₹)`} aria-label={`Rate, line ${n + 1}`} inputMode="decimal" value={l.rate} onChange={(e) => setLine(l.key, { rate: e.target.value })} error={errors[`lines.${n}.ratePaise`]} hint={<span className="tabular-nums">{inr(amounts[n] ?? 0)}</span>} />
+              <Input required label="Qty" aria-label={`Quantity, line ${n + 1}`} inputMode="decimal" suffix={mat.unit} value={l.qty} onChange={(e) => setLine(l.key, { qty: e.target.value })} error={errors[`lines.${n}.qty`]} />
+              <Input required label={`Rate / ${rateUnitOf(mat)} (₹)`} aria-label={`Rate, line ${n + 1}`} inputMode="decimal" value={l.rate} onChange={(e) => setLine(l.key, { rate: e.target.value })} error={errors[`lines.${n}.ratePaise`]} hint={<span className="tabular-nums">{inr(amounts[n] ?? 0)}</span>} />
               <Button variant="ghost" size="sm" icon={X} className="sm:mt-6" aria-label={`Remove line ${n + 1}`} disabled={f.lines.length === 1} onClick={() => setF((x) => ({ ...x, lines: x.lines.filter((y) => y.key !== l.key) }))} />
             </div>
           ))}

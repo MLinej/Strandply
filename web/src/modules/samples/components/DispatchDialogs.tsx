@@ -47,7 +47,7 @@ export function StatusUpdateDialog({ dispatch, onClose }: { dispatch: DispatchVi
       }
     >
       <div className="flex flex-col gap-3">
-        <Select label="New status" options={DISPATCH_STATUSES.map((s) => ({ value: s, label: s }))} value={status} onChange={(e) => setStatus(e.target.value as DispatchStatus)} />
+        <Select required label="New status" options={DISPATCH_STATUSES.map((s) => ({ value: s, label: s }))} value={status} onChange={(e) => setStatus(e.target.value as DispatchStatus)} />
         <Input label="Note (optional)" placeholder="e.g. Stuck at Ahmedabad hub" value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
     </Modal>

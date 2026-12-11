@@ -94,11 +94,11 @@ export function HotPressForm({ open, doc, onClose, onSaved }: FormProps<HotPress
     >
       <form id="hp-form" noValidate onSubmit={onSubmit} className="flex flex-col gap-3">
         <div className="grid gap-3 sm:grid-cols-3 [&>*]:min-w-0">
-          <Input label="Date" type="date" value={f.date} onChange={(e) => set('date', e.target.value)} error={errors.date} />
-          <Select label="Shift" options={SHIFTS.map((s) => ({ value: s, label: s }))} value={f.shift} onChange={(e) => set('shift', e.target.value as Shift)} />
+          <Input required label="Date" type="date" value={f.date} onChange={(e) => set('date', e.target.value)} error={errors.date} />
+          <Select required label="Shift" options={SHIFTS.map((s) => ({ value: s, label: s }))} value={f.shift} onChange={(e) => set('shift', e.target.value as Shift)} />
           <Input label="Operator" value={f.operator} onChange={(e) => set('operator', e.target.value)} />
-          <Select label="Product" placeholder="Select" options={PRODUCTS.map((p) => ({ value: p, label: p }))} value={f.product} onChange={(e) => set('product', e.target.value as Product)} error={errors.product} />
-          <Select label="Size" options={(meta?.settings.sizes ?? [f.size]).map((s) => ({ value: s, label: s }))} value={f.size} onChange={(e) => set('size', e.target.value)} />
+          <Select required label="Product" placeholder="Select" options={PRODUCTS.map((p) => ({ value: p, label: p }))} value={f.product} onChange={(e) => set('product', e.target.value as Product)} error={errors.product} />
+          <Select required label="Size" options={(meta?.settings.sizes ?? [f.size]).map((s) => ({ value: s, label: s }))} value={f.size} onChange={(e) => set('size', e.target.value)} />
           <Select label="Thickness" placeholder="—" options={(meta?.settings.thicknesses ?? []).map((t) => ({ value: t, label: `${t} mm` }))} value={f.thickness} onChange={(e) => set('thickness', e.target.value)} />
         </div>
         <fieldset className="flex flex-col gap-2">
@@ -107,7 +107,7 @@ export function HotPressForm({ open, doc, onClose, onSaved }: FormProps<HotPress
           {f.charges.map((c, i) => (
             <div key={c.key} className="grid items-end gap-2 rounded border border-border p-2 sm:grid-cols-[1.1fr_0.7fr_0.9fr_0.9fr_1.4fr_auto] [&>*]:min-w-0">
               <Input label="Charge" value={c.label} onChange={(e) => setLine(c.key, { label: e.target.value })} />
-              <Input label="Pcs" aria-label={`Pcs, charge ${i + 1}`} inputMode="numeric" value={c.pcs} onChange={(e) => setLine(c.key, { pcs: e.target.value })} />
+              <Input required label="Pcs" aria-label={`Pcs, charge ${i + 1}`} inputMode="numeric" value={c.pcs} onChange={(e) => setLine(c.key, { pcs: e.target.value })} />
               <Input label="Load" type="time" aria-label={`Load time, charge ${i + 1}`} value={c.load} onChange={(e) => setLine(c.key, { load: e.target.value })} />
               <Input label="Unload" type="time" aria-label={`Unload time, charge ${i + 1}`} value={c.unload} onChange={(e) => setLine(c.key, { unload: e.target.value })} />
               <Input label="Remarks" value={c.remarks} onChange={(e) => setLine(c.key, { remarks: e.target.value })} />

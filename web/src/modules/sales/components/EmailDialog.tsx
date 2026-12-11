@@ -71,7 +71,7 @@ export function EmailDialog({ path, id, no, onClose }: { path: DocPath; id: stri
     >
       <div className="flex flex-col gap-3">
         <Input label="To" value={to} onChange={(e) => setTo(e.target.value)} hint="Separate addresses with commas" />
-        <Input label="Subject" value={subject} onChange={(e) => setSubject(e.target.value)} />
+        <Input required label="Subject" value={subject} onChange={(e) => setSubject(e.target.value)} />
         <Textarea label="Message" rows={12} value={body} onChange={(e) => setBody(e.target.value)} />
       </div>
     </Modal>

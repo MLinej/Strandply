@@ -24,7 +24,7 @@ export interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement
 
 /** Native <select> styled to the control box: keyboard, mobile and screen-reader behaviour for free. */
 export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select(
-  { label, hint, error, size = 'md', options, placeholder, containerClassName, id: idProp, className, disabled, onChange, ...rest },
+  { label, hint, error, required, size = 'md', options, placeholder, containerClassName, id: idProp, className, disabled, onChange, ...rest },
   ref,
 ) {
   const autoId = useId();
@@ -33,13 +33,14 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
   const current = rest.value !== undefined ? String(rest.value) : uncontrolled;
 
   return (
-    <Field id={id} label={label} hint={hint} error={error} className={containerClassName}>
+    <Field id={id} label={label} hint={hint} error={error} required={required} className={containerClassName}>
       <div className={clsx(controlBoxClass({ size, invalid: !!error, disabled }), 'relative !px-0')}>
         <select
           ref={ref}
           id={id}
           disabled={disabled}
           aria-invalid={error ? true : undefined}
+          aria-required={required || undefined}
           aria-describedby={describedBy(id, { hint, error })}
           onChange={(e) => {
             setUncontrolled(e.target.value);

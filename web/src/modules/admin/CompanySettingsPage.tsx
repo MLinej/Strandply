@@ -63,7 +63,7 @@ export function CompanySettingsPage() {
           <Skeleton className="h-64 w-full" />
         ) : (
           <form noValidate onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2">
-            <Input label="Company name" value={f.name} onChange={(e) => set('name')(e.target.value)} error={errors.name} disabled={!canEdit} containerClassName="sm:col-span-2" />
+            <Input required label="Company name" value={f.name} onChange={(e) => set('name')(e.target.value)} error={errors.name} disabled={!canEdit} containerClassName="sm:col-span-2" />
             <Input label="LLPIN / CIN" value={f.llpin} onChange={(e) => set('llpin')(e.target.value)} error={errors.llpin} disabled={!canEdit} />
             <Input label="GSTIN" placeholder="24ABCDE1234F1Z5" autoCapitalize="characters" value={f.gst} onChange={(e) => set('gst')(e.target.value.toUpperCase())} error={errors.gst} disabled={!canEdit} />
             <Input label="PAN" autoCapitalize="characters" value={f.pan} onChange={(e) => set('pan')(e.target.value.toUpperCase())} error={errors.pan} disabled={!canEdit} />

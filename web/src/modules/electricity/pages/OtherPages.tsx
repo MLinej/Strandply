@@ -105,7 +105,7 @@ function BillForm({ open, bill, bills, onClose }: { open: boolean; bill: BillVie
     >
       <form id="el-bill-form" onSubmit={(e) => void submit(e)} className="flex flex-col gap-4">
         <section className="grid grid-cols-4 items-start gap-3" aria-label="Bill header">
-          <Input label="Bill date" type="date" value={v.billDate ?? ''} onChange={set('billDate')} error={errors.billDate} />
+          <Input required label="Bill date" type="date" value={v.billDate ?? ''} onChange={set('billDate')} error={errors.billDate} />
           <Input label="Due date" type="date" value={v.dueDate ?? ''} onChange={set('dueDate')} error={errors.dueDate} />
           <Input label="Paid date" type="date" value={v.paidDate ?? ''} onChange={set('paidDate')} error={errors.paidDate} />
           <Input label="Advance payment adjusted" inputMode="decimal" suffix="₹" value={v.advance ?? ''} onChange={set('advance')} error={errors.advancePaymentPaise} />
@@ -127,7 +127,7 @@ function BillForm({ open, bill, bills, onClose }: { open: boolean; bill: BillVie
         </section>
         <section className="grid grid-cols-4 items-start gap-3" aria-label="Totals">
           {money('netPayable', 'Net payable')}
-          <Input label="Total payable" inputMode="decimal" suffix="₹" value={v.totalPayable ?? ''} onChange={set('totalPayable')} error={errors.totalPayablePaise} />
+          <Input required label="Total payable" inputMode="decimal" suffix="₹" value={v.totalPayable ?? ''} onChange={set('totalPayable')} error={errors.totalPayablePaise} />
           <div className="col-span-2">
             <Input label="Remarks" value={v.remarks ?? ''} onChange={set('remarks')} error={errors.remarks} placeholder="Payment note / anomaly" />
           </div>
@@ -428,8 +428,8 @@ function RateHistory({ kind, rates, today }: { kind: RateKind; rates: ElRate[]; 
       </ul>
       {canDo('edit') && (
         <form className="flex flex-wrap items-start gap-2" onSubmit={(e) => void submit(e)} aria-label={`Add ${RATE_LABEL[kind].toLowerCase()}`}>
-          <Input aria-label={`New ${RATE_LABEL[kind].toLowerCase()}`} inputMode="decimal" suffix={kind === 'mf' ? '×' : '₹'} placeholder={kind === 'mf' ? '30' : kind === 'fixed' ? '638675' : '4.20'} value={value} onChange={(e) => setValue(e.target.value)} error={errors.value} containerClassName="w-[160px]" />
-          <Input aria-label="Effective from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} error={errors.effectiveFrom} containerClassName="w-[160px]" />
+          <Input required aria-label={`New ${RATE_LABEL[kind].toLowerCase()}`} inputMode="decimal" suffix={kind === 'mf' ? '×' : '₹'} placeholder={kind === 'mf' ? '30' : kind === 'fixed' ? '638675' : '4.20'} value={value} onChange={(e) => setValue(e.target.value)} error={errors.value} containerClassName="w-[160px]" />
+          <Input required aria-label="Effective from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} error={errors.effectiveFrom} containerClassName="w-[160px]" />
           <Button type="submit" icon={Plus} loading={add.isPending}>
             Add
           </Button>

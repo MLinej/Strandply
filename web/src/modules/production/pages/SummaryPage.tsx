@@ -193,9 +193,9 @@ export function SummaryForm({ open, doc, onClose, onSaved }: FormProps<SummaryVi
         </fieldset>
         <fieldset className="grid gap-3 sm:grid-cols-4 [&>*]:min-w-0">
           <legend className="mb-2 text-label font-semibold uppercase tracking-label text-faint">Product</legend>
-          <Input label="Date" type="date" value={f.date} onChange={(e) => set({ date: e.target.value })} error={errors.date} />
-          <Select label="Product" placeholder="Select" options={PRODUCTS.map((p) => ({ value: p, label: p }))} value={f.product} onChange={(e) => set({ product: e.target.value as Product })} error={errors.product} />
-          <Select label="Size" options={(meta?.settings.sizes ?? [f.size]).map((s) => ({ value: s, label: s }))} value={f.size} onChange={(e) => set({ size: e.target.value })} />
+          <Input required label="Date" type="date" value={f.date} onChange={(e) => set({ date: e.target.value })} error={errors.date} />
+          <Select required label="Product" placeholder="Select" options={PRODUCTS.map((p) => ({ value: p, label: p }))} value={f.product} onChange={(e) => set({ product: e.target.value as Product })} error={errors.product} />
+          <Select required label="Size" options={(meta?.settings.sizes ?? [f.size]).map((s) => ({ value: s, label: s }))} value={f.size} onChange={(e) => set({ size: e.target.value })} />
           <Select label="Thickness" placeholder="—" options={(meta?.settings.thicknesses ?? []).map((t) => ({ value: t, label: `${t} mm` }))} value={f.thickness} onChange={(e) => set({ thickness: e.target.value })} />
           <Input label="Batch" value={f.batch} onChange={(e) => set({ batch: e.target.value })} />
         </fieldset>

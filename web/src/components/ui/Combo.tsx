@@ -25,6 +25,7 @@ export function Combo({
   disabled,
   placeholder = 'Type to search',
   ariaLabel,
+  required,
 }: {
   label?: string;
   value: string | null;
@@ -34,6 +35,8 @@ export function Combo({
   disabled?: boolean;
   placeholder?: string;
   ariaLabel?: string;
+  /** Red asterisk after the label. */
+  required?: boolean;
 }) {
   const id = useId();
   const listId = `${id}-list`;
@@ -73,7 +76,7 @@ export function Combo({
 
   if (value) {
     return (
-      <Field id={id} label={label} error={error}>
+      <Field id={id} label={label} error={error} required={required}>
         <div className={controlBoxClass({ invalid: !!error, disabled })}>
           <span id={id} className="min-w-0 flex-1 truncate" aria-label={ariaLabel ?? label}>
             <span className="font-medium text-ink">{picked?.label ?? '—'}</span>
@@ -98,7 +101,7 @@ export function Combo({
   }
 
   return (
-    <Field id={id} label={label} error={error}>
+    <Field id={id} label={label} error={error} required={required}>
       <div className="relative">
         <div className={controlBoxClass({ invalid: !!error, disabled })}>
           <Search size={15} strokeWidth={1.8} className="shrink-0 text-faint" aria-hidden />

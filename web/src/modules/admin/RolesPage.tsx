@@ -249,7 +249,7 @@ function RoleDialog({ open, role, roles, onClose }: { open: boolean; role: RoleP
       }
     >
       <form id="role-form" noValidate onSubmit={onSubmit} className="flex flex-col gap-3">
-        <Input label="Role name" placeholder="Accounts, Stores team…" maxLength={40} autoFocus value={label} onChange={(e) => setLabel(e.target.value)} error={error} />
+        <Input required label="Role name" placeholder="Accounts, Stores team…" maxLength={40} autoFocus value={label} onChange={(e) => setLabel(e.target.value)} error={error} />
         {!role && (
           <Select
             label="Start with the permissions of"

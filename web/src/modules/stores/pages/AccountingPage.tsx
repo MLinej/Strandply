@@ -49,7 +49,7 @@ function MarkDialog({ grn, onClose }: { grn: GrnView | null; onClose: () => void
       }
     >
       <form id="acct-form" noValidate onSubmit={onSubmit}>
-        <Input label="Voucher / entry no." placeholder="e.g. PV/001/26-27" value={voucher} onChange={(e) => setVoucher(e.target.value)} error={error} autoFocus />
+        <Input required label="Voucher / entry no." placeholder="e.g. PV/001/26-27" value={voucher} onChange={(e) => setVoucher(e.target.value)} error={error} autoFocus />
       </form>
     </Modal>
   );

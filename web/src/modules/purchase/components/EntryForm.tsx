@@ -115,7 +115,7 @@ function VendorPicker({ value, onType, onPick, error }: { value: string; onType:
   const options = usePurchaseVendors(q).data ?? [];
   return (
     <div className="relative sm:col-span-2">
-      <Input
+      <Input required
         label="Vendor"
         icon={Search}
         role="combobox"
@@ -401,8 +401,8 @@ export function EntryForm({
           }}
         >
           <Section title="Material">
-            <Select label="Material" options={MATERIALS.map((m) => ({ value: m.id, label: m.label }))} value={f.material} onChange={(e) => setF((x) => ({ ...x, material: e.target.value as MaterialId, poId: '', species: '', veneerType: '', lines: [blankLine()], raiseNotes: MATERIAL_BY_ID[e.target.value as MaterialId].notes !== 'none' }))} disabled={!!entry} />
-            <Input label="Inward date" type="date" value={f.date} onChange={(e) => set('date')(e.target.value)} error={errors.date} />
+            <Select required label="Material" options={MATERIALS.map((m) => ({ value: m.id, label: m.label }))} value={f.material} onChange={(e) => setF((x) => ({ ...x, material: e.target.value as MaterialId, poId: '', species: '', veneerType: '', lines: [blankLine()], raiseNotes: MATERIAL_BY_ID[e.target.value as MaterialId].notes !== 'none' }))} disabled={!!entry} />
+            <Input required label="Inward date" type="date" value={f.date} onChange={(e) => set('date')(e.target.value)} error={errors.date} />
             <Input label="Lot no." placeholder={lot.data ? `${lot.data} (next)` : 'Auto'} value={f.lotNo} onChange={(e) => set('lotNo')(e.target.value.toUpperCase())} hint={!entry && !f.lotNo ? 'Left blank, the next lot number is used.' : undefined} />
             <Select
               label="Purchase order"
@@ -443,9 +443,9 @@ export function EntryForm({
           </Section>
 
           <Section title="Invoice and logistics">
-            <Input label="Invoice no." value={f.invoiceNo} onChange={(e) => set('invoiceNo')(e.target.value)} error={errors.invoiceNo} />
+            <Input required label="Invoice no." value={f.invoiceNo} onChange={(e) => set('invoiceNo')(e.target.value)} error={errors.invoiceNo} />
             <Input label="Invoice date" type="date" value={f.invoiceDate} onChange={(e) => set('invoiceDate')(e.target.value)} />
-            <Select label="Tax type" options={TAX_TYPES.map((t) => ({ value: t, label: t === 'SG+CG' ? 'SG+CG (within Gujarat)' : t === 'IGST' ? 'IGST (interstate)' : 'URD (unregistered)' }))} value={f.taxType} onChange={(e) => set('taxType')(e.target.value as TaxType)} />
+            <Select required label="Tax type" options={TAX_TYPES.map((t) => ({ value: t, label: t === 'SG+CG' ? 'SG+CG (within Gujarat)' : t === 'IGST' ? 'IGST (interstate)' : 'URD (unregistered)' }))} value={f.taxType} onChange={(e) => set('taxType')(e.target.value as TaxType)} />
             <Select label="GST rate" options={PURCHASE_GST_RATES.map((g) => ({ value: String(g), label: `${g}%` }))} value={f.gstPct} onChange={(e) => set('gstPct')(e.target.value)} disabled={f.taxType === 'URD'} />
             <Input label="Vehicle no." placeholder="GJ01XX1234" value={f.vehicleNo} onChange={(e) => set('vehicleNo')(e.target.value.toUpperCase())} />
             <Input label="Driver" value={f.driver} onChange={(e) => set('driver')(e.target.value)} />
@@ -472,9 +472,9 @@ export function EntryForm({
                   <div key={l.key} className={clsx('grid items-start gap-2 rounded border border-border p-2 [&>*]:min-w-0', notes ? 'sm:grid-cols-[2.4fr_0.8fr_1fr_1fr_1fr_auto]' : 'sm:grid-cols-[2.6fr_0.8fr_1fr_1fr_auto]')}>
                     <Combo label="Product" ariaLabel={`Product, line ${i + 1}`} value={comboValue(l)} options={lineOptions} onChange={(id) => pickLineProduct(l, id)} error={errors[`lines.${i}.itemName`]} placeholder="Search the product master" />
                     <Input label="HSN" aria-label={`HSN, line ${i + 1}`} value={l.hsn} onChange={(e) => setLine(l.key, { hsn: e.target.value })} />
-                    <Input label={notes ? 'Invoice qty' : 'Qty'} aria-label={`Quantity, line ${i + 1}`} inputMode="decimal" suffix={unit} value={l.invQty} onChange={(e) => setLine(l.key, { invQty: e.target.value })} error={errors[`lines.${i}.invQty`]} />
+                    <Input required label={notes ? 'Invoice qty' : 'Qty'} aria-label={`Quantity, line ${i + 1}`} inputMode="decimal" suffix={unit} value={l.invQty} onChange={(e) => setLine(l.key, { invQty: e.target.value })} error={errors[`lines.${i}.invQty`]} />
                     {notes && <Input label="Strandply qty" aria-label={`Strandply quantity, line ${i + 1}`} inputMode="decimal" suffix={unit} placeholder={l.invQty || 'Same'} value={l.splQty} onChange={(e) => setLine(l.key, { splQty: e.target.value })} error={errors[`lines.${i}.splQty`]} />}
-                    <Input
+                    <Input required
                       label={`Rate / ${rateUnitOf(mat)}`}
                       aria-label={`Rate, line ${i + 1}`}
                       inputMode="decimal"
@@ -493,9 +493,9 @@ export function EntryForm({
               </div>
             ) : (
               <>
-                <Input label="Invoice qty" inputMode="decimal" suffix={unit} value={f.invQty} onChange={(e) => set('invQty')(e.target.value)} error={errors.invQty} />
+                <Input required label="Invoice qty" inputMode="decimal" suffix={unit} value={f.invQty} onChange={(e) => set('invQty')(e.target.value)} error={errors.invQty} />
                 <Input label="Strandply qty" inputMode="decimal" suffix={unit} placeholder={f.invQty || 'Our weighbridge'} value={f.splQty} onChange={(e) => set('splQty')(e.target.value)} error={errors.splQty} hint={f.splQty ? undefined : 'Blank = same as invoice'} />
-                <Input label={`Rate per ${rateUnitOf(mat)}`} inputMode="decimal" suffix="₹" value={f.rate} onChange={(e) => set('rate')(e.target.value)} error={errors.rate ?? errors.ratePaise} />
+                <Input required label={`Rate per ${rateUnitOf(mat)}`} inputMode="decimal" suffix="₹" value={f.rate} onChange={(e) => set('rate')(e.target.value)} error={errors.rate ?? errors.ratePaise} />
               </>
             )}
             <Input label="Other charges" inputMode="decimal" suffix="₹" placeholder="Freight etc." value={f.other} onChange={(e) => set('other')(e.target.value)} />

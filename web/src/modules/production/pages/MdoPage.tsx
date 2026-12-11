@@ -87,8 +87,8 @@ export function MdoForm({ open, doc, onClose, onSaved }: FormProps<MdoView>) {
     >
       <form id="mdo-form" noValidate onSubmit={onSubmit} className="flex flex-col gap-3">
         <div className="grid gap-3 sm:grid-cols-4 [&>*]:min-w-0">
-          <Input label="Date" type="date" value={f.date} onChange={(e) => set('date', e.target.value)} error={errors.date} />
-          <Select label="Shift" options={SHIFTS.map((s) => ({ value: s, label: s }))} value={f.shift} onChange={(e) => set('shift', e.target.value as Shift)} />
+          <Input required label="Date" type="date" value={f.date} onChange={(e) => set('date', e.target.value)} error={errors.date} />
+          <Select required label="Shift" options={SHIFTS.map((s) => ({ value: s, label: s }))} value={f.shift} onChange={(e) => set('shift', e.target.value as Shift)} />
           <Input label="Press start" type="time" value={f.pressStart} onChange={(e) => set('pressStart', e.target.value)} />
           <Input label="Press end" type="time" value={f.pressEnd} onChange={(e) => set('pressEnd', e.target.value)} hint={working !== null ? `Working ${mins(working)}` : undefined} />
           <Input label="Operator" value={f.operator} onChange={(e) => set('operator', e.target.value)} containerClassName="sm:col-span-2" />
@@ -105,12 +105,12 @@ export function MdoForm({ open, doc, onClose, onSaved }: FormProps<MdoView>) {
                 <Button variant="ghost" size="sm" icon={X} aria-label={`Remove item ${n + 1}`} disabled={f.items.length === 1} onClick={() => setF((x) => ({ ...x, items: x.items.filter((y) => y.key !== i.key) }))} />
               </div>
               <div className="grid gap-2 sm:grid-cols-4 [&>*]:min-w-0">
-                <Input label="Board type" placeholder="OSB, plywood" value={i.boardType} onChange={(e) => setItem(i.key, { boardType: e.target.value })} />
+                <Input required label="Board type" placeholder="OSB, plywood" value={i.boardType} onChange={(e) => setItem(i.key, { boardType: e.target.value })} />
                 <Select label="Thickness" placeholder="—" options={(meta?.settings.thicknesses ?? []).map((t) => ({ value: t, label: `${t} mm` }))} value={i.thickness} onChange={(e) => setItem(i.key, { thickness: e.target.value })} />
                 <Input label="Paper" placeholder="Kraft 120gsm" value={i.paper} onChange={(e) => setItem(i.key, { paper: e.target.value })} />
                 <Select label="Type" placeholder="—" options={MDO_TYPES.map((t) => ({ value: t, label: t }))} value={i.type} onChange={(e) => setItem(i.key, { type: e.target.value })} />
                 <Input label="Finish" placeholder="Smooth / rough" value={i.finish} onChange={(e) => setItem(i.key, { finish: e.target.value })} />
-                <Input label="Pcs" inputMode="numeric" value={i.pcs} onChange={(e) => setItem(i.key, { pcs: e.target.value })} />
+                <Input required label="Pcs" inputMode="numeric" value={i.pcs} onChange={(e) => setItem(i.key, { pcs: e.target.value })} />
                 <Input label="Cycle time" placeholder="8m" value={i.cycleTime} onChange={(e) => setItem(i.key, { cycleTime: e.target.value })} />
               </div>
             </div>

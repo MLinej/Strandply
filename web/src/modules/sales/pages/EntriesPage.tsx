@@ -62,10 +62,10 @@ function PriceForm({ open, row, onClose }: { open: boolean; row: Row | null; onC
       }
     >
       <form id="entry-form" noValidate onSubmit={onSubmit} className="flex flex-col gap-3">
-        <Combo label="Item" value={itemId} options={options} onChange={setItemId} error={errors.itemId} placeholder="Search item" />
+        <Combo required label="Item" value={itemId} options={options} onChange={setItemId} error={errors.itemId} placeholder="Search item" />
         <div className="grid gap-3 sm:grid-cols-2 [&>*]:min-w-0">
-          <Input label="Effective from" type="date" value={date} onChange={(e) => setDate(e.target.value)} error={errors.effectiveDate} />
-          <Input
+          <Input required label="Effective from" type="date" value={date} onChange={(e) => setDate(e.target.value)} error={errors.effectiveDate} />
+          <Input required
             label="Rate / sq m (₹)"
             inputMode="decimal"
             value={value}

@@ -78,7 +78,7 @@ function ProformaDetail({ id, onClose, onEdit, onEmail, onConfirm }: { id: strin
               </Link>
             )}
             {canDo('edit') && p.status !== 'confirmed' && (
-              <Select
+              <Select required
                 aria-label="Change status"
                 options={(['draft', 'sent', 'cancelled'] as const).map((s) => ({ value: s, label: PI_STATUS_LABEL[s] }))}
                 value={p.status}

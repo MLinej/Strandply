@@ -149,12 +149,12 @@ export function InvoiceForm({ open, doc, soId: presetSo, onClose, onSaved }: { o
     >
       <form id="invoice-form" noValidate onSubmit={onSubmit} className="flex flex-col gap-4">
         <div className="grid gap-3 sm:grid-cols-4 [&>*]:min-w-0">
-          <Input label="Invoice date" type="date" value={f.date} onChange={(e) => set('date', e.target.value)} error={errors.date} />
+          <Input required label="Invoice date" type="date" value={f.date} onChange={(e) => set('date', e.target.value)} error={errors.date} />
           <div className="sm:col-span-2">
             {doc ? (
               <Input label="Sales order" value={doc.soNo ?? '—'} readOnly />
             ) : (
-              <Combo label="Sales order" value={f.soId} options={so && !orderOptions.some((o) => o.id === so.id) ? [...orderOptions, { id: so.id, label: so.soNo, hint: so.shipTo }] : orderOptions} onChange={(id) => setF({ ...f, soId: id, lines: [] })} error={errors.soId} placeholder="Search SO no. or party" />
+              <Combo required label="Sales order" value={f.soId} options={so && !orderOptions.some((o) => o.id === so.id) ? [...orderOptions, { id: so.id, label: so.soNo, hint: so.shipTo }] : orderOptions} onChange={(id) => setF({ ...f, soId: id, lines: [] })} error={errors.soId} placeholder="Search SO no. or party" />
             )}
           </div>
           <Input label="Customer PO" value={so?.poNo ?? ''} readOnly />

@@ -77,12 +77,12 @@ export function ResinForm({ open, doc, onClose, onSaved }: FormProps<ResinUseVie
       }
     >
       <form id="rc-form" noValidate onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2 [&>*]:min-w-0">
-        <Input label="Date" type="date" value={f.date} onChange={(e) => set('date', e.target.value)} error={errors.date} />
-        <Select label="Shift" options={SHIFTS.map((s) => ({ value: s, label: s }))} value={f.shift} onChange={(e) => set('shift', e.target.value as Shift)} />
+        <Input required label="Date" type="date" value={f.date} onChange={(e) => set('date', e.target.value)} error={errors.date} />
+        <Select required label="Shift" options={SHIFTS.map((s) => ({ value: s, label: s }))} value={f.shift} onChange={(e) => set('shift', e.target.value as Shift)} />
         <div className="sm:col-span-2">
           <LotSelect label="Resin lot" lots={lots} value={f.purchaseEntryId} onChange={(id) => set('purchaseEntryId', id)} error={errors['lot.purchaseEntryId']} />
         </div>
-        <Input label="Qty (kg)" inputMode="decimal" value={f.qty} onChange={(e) => set('qty', e.target.value)} error={errors['lot.qty']} hint={amount ? `Amount ${inr(amount)}` : undefined} />
+        <Input required label="Qty (kg)" inputMode="decimal" value={f.qty} onChange={(e) => set('qty', e.target.value)} error={errors['lot.qty']} hint={amount ? `Amount ${inr(amount)}` : undefined} />
         <Select label="Product" placeholder="—" options={PRODUCTS.map((p) => ({ value: p, label: p }))} value={f.product} onChange={(e) => set('product', e.target.value as Product)} />
         <Input label="Operator" value={f.operator} onChange={(e) => set('operator', e.target.value)} containerClassName="sm:col-span-2" />
         <Textarea label="Remarks" rows={2} value={f.remarks} onChange={(e) => set('remarks', e.target.value)} containerClassName="sm:col-span-2" />

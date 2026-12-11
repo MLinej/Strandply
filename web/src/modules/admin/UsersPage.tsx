@@ -102,14 +102,15 @@ function UserForm({ open, user, onClose }: { open: boolean; user: PublicUser | n
       }
     >
       <form id="user-form" noValidate onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2">
-        <Input label="Full name" value={f.name} onChange={(e) => set('name')(e.target.value)} error={errors.name} />
-        <Input label="Username" autoCapitalize="none" spellCheck={false} placeholder="Used to sign in" value={f.username} onChange={(e) => set('username')(e.target.value)} error={errors.username} />
+        <Input required label="Full name" value={f.name} onChange={(e) => set('name')(e.target.value)} error={errors.name} />
+        <Input required label="Username" autoCapitalize="none" spellCheck={false} placeholder="Used to sign in" value={f.username} onChange={(e) => set('username')(e.target.value)} error={errors.username} />
         <Input label="Email" type="email" value={f.email} onChange={(e) => set('email')(e.target.value)} error={errors.email} />
         <Input label="Phone" value={f.phone} onChange={(e) => set('phone')(e.target.value)} />
         <Input label="Department" placeholder="Sales, Operations…" value={f.department} onChange={(e) => set('department')(e.target.value)} />
         <Select label="Status" options={[{ value: 'Active', label: 'Active' }, { value: 'Inactive', label: 'Inactive' }]} value={f.status} onChange={(e) => set('status')(e.target.value as Form['status'])} disabled={user?.id === me.id} hint={user?.id === me.id ? 'You can’t deactivate yourself.' : undefined} />
-        <Select label="Role" options={roles} value={f.role} onChange={(e) => set('role')(e.target.value)} hint={ROLE_NOTE[f.role] ?? 'Access set on Roles & permissions'} />
+        <Select required label="Role" options={roles} value={f.role} onChange={(e) => set('role')(e.target.value)} hint={ROLE_NOTE[f.role] ?? 'Access set on Roles & permissions'} />
         <Input
+          required={!user}
           label="Password"
           type="password"
           autoComplete="new-password"

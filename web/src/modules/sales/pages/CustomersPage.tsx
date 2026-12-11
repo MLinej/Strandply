@@ -90,7 +90,7 @@ function CustomerForm({ open, customer, onClose }: { open: boolean; customer: Cu
     >
       <form id="customer-form" noValidate onSubmit={onSubmit} className="flex flex-col gap-3">
         <div className="grid gap-3 sm:grid-cols-3 [&>*]:min-w-0">
-          <Input label="Customer name" value={f.name} onChange={(e) => set('name', e.target.value)} error={errors.name} containerClassName="sm:col-span-2" />
+          <Input required label="Customer name" value={f.name} onChange={(e) => set('name', e.target.value)} error={errors.name} containerClassName="sm:col-span-2" />
           <Input label="Customer code" value={f.code} onChange={(e) => set('code', e.target.value)} />
           <Select label="Type" options={DEALER_TYPES.map((d) => ({ value: d, label: d }))} value={f.dealerType} onChange={(e) => set('dealerType', e.target.value as DealerType)} />
           <Input label="GSTIN" value={f.gstin} onChange={(e) => set('gstin', e.target.value.toUpperCase())} error={errors.gstin} />

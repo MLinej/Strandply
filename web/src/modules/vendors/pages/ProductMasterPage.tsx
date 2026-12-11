@@ -69,9 +69,9 @@ function ProductForm({ open, product, onClose }: { open: boolean; product: Vendo
       }
     >
       <form id="vproduct-form" noValidate onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2">
-        <Input label="Product name" placeholder="e.g. MDI Resin" value={f.name} onChange={(e) => set('name')(e.target.value)} error={errors.name} containerClassName="sm:col-span-2" />
-        <Select label="Category" placeholder="Select category" options={categories.map((c) => ({ value: c.id, label: c.name }))} value={f.categoryId} onChange={(e) => set('categoryId')(e.target.value)} error={errors.categoryId} />
-        <Select label="Default unit" options={PRODUCT_UNITS.map((u) => ({ value: u, label: u }))} value={f.unit} onChange={(e) => set('unit')(e.target.value)} error={errors.unit} />
+        <Input required label="Product name" placeholder="e.g. MDI Resin" value={f.name} onChange={(e) => set('name')(e.target.value)} error={errors.name} containerClassName="sm:col-span-2" />
+        <Select required label="Category" placeholder="Select category" options={categories.map((c) => ({ value: c.id, label: c.name }))} value={f.categoryId} onChange={(e) => set('categoryId')(e.target.value)} error={errors.categoryId} />
+        <Select required label="Default unit" options={PRODUCT_UNITS.map((u) => ({ value: u, label: u }))} value={f.unit} onChange={(e) => set('unit')(e.target.value)} error={errors.unit} />
         <Input label="Alternate unit" placeholder="e.g. KG if the unit is MT" value={f.altUnit} onChange={(e) => set('altUnit')(e.target.value)} />
         <Input
           label="Conversion factor"

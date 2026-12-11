@@ -102,7 +102,7 @@ function CourierForm({ open, courier, onClose }: { open: boolean; courier: Couri
       }
     >
       <form id="courier-form" noValidate onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2">
-        <Input label="Company name" placeholder="Blue Dart, DTDC…" value={f.name} onChange={(e) => set('name')(e.target.value)} error={errors.name} />
+        <Input required label="Company name" placeholder="Blue Dart, DTDC…" value={f.name} onChange={(e) => set('name')(e.target.value)} error={errors.name} />
         <Select label="Type" options={COURIER_TYPES.map((t) => ({ value: t, label: t }))} value={f.type} onChange={(e) => set('type')(e.target.value as CourierType)} />
         <Input label="Contact person" value={f.contact} onChange={(e) => set('contact')(e.target.value)} />
         <Input label="Phone" value={f.mobile} onChange={(e) => set('mobile')(e.target.value)} error={errors.mobile} />

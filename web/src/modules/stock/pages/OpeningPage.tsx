@@ -95,7 +95,7 @@ export function OpeningPage() {
               errors={{ groupId: errors['item.groupId'], thick: errors['item.thick'] }}
             />
             <div className="flex flex-col gap-3">
-              <Input label="Opening quantity" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} error={errors.qty} />
+              <Input required label="Opening quantity" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} error={errors.qty} />
               <Input label="As on date" type="date" value={date || meta?.today || ''} max={meta?.today} onChange={(e) => setDate(e.target.value)} error={errors.date} />
               <Input label="Note" placeholder="Physical count, etc." value={note} onChange={(e) => setNote(e.target.value)} />
               <div>

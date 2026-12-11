@@ -10,6 +10,7 @@ export function LotSelect({ lots, value, onChange, error, label = 'Lot', ariaLab
   return (
     <div className="min-w-0">
       <Select
+        required
         label={label}
         aria-label={ariaLabel}
         placeholder={shown.length ? 'Select lot' : 'No lot has stock left'}

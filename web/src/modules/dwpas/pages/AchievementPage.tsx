@@ -63,7 +63,7 @@ export function AchievementPage() {
         }
       />
       <div className="flex flex-wrap items-center gap-3">
-        <Input aria-label="Plan date" type="date" value={date} onChange={(e) => url.set({ date: e.target.value })} containerClassName="w-[170px]" />
+        <Input required aria-label="Plan date" type="date" value={date} onChange={(e) => url.set({ date: e.target.value })} containerClassName="w-[170px]" />
         {plan && <StatusPill s={plan.status} />}
       </div>
       {!meta || planQ.isLoading ? (

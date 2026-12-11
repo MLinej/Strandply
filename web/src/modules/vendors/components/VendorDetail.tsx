@@ -53,7 +53,7 @@ export function BlacklistDialog({ vendor, onClose, onDone }: { vendor: VendorVie
         </>
       }
     >
-      <Textarea label="Reason" placeholder="Quality issues, delays, refused refund…" value={reason} onChange={(e) => setReason(e.target.value)} error={error} autoFocus />
+      <Textarea required label="Reason" placeholder="Quality issues, delays, refused refund…" value={reason} onChange={(e) => setReason(e.target.value)} error={error} autoFocus />
     </Modal>
   );
 }

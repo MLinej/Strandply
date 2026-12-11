@@ -53,8 +53,8 @@ function AdjustDialog({ batch, onClose }: { batch: WipBatchView | null; onClose:
       }
     >
       <form id="wip-adjust" noValidate onSubmit={onSubmit} className="flex flex-col gap-3">
-        <Input label="Adjustment (kg)" placeholder="+120 or −80" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value.replace('−', '-'))} error={error.qty} />
-        <Input label="Reason" placeholder="Moisture loss, re-weighed" value={reason} onChange={(e) => setReason(e.target.value)} error={error.reason} />
+        <Input required label="Adjustment (kg)" placeholder="+120 or −80" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value.replace('−', '-'))} error={error.qty} />
+        <Input required label="Reason" placeholder="Moisture loss, re-weighed" value={reason} onChange={(e) => setReason(e.target.value)} error={error.reason} />
       </form>
     </Modal>
   );

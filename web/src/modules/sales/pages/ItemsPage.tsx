@@ -85,13 +85,13 @@ function ItemForm({ open, item, onClose }: { open: boolean; item: SalesItem | nu
       }
     >
       <form id="item-form" noValidate onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-3 [&>*]:min-w-0">
-        <Input label="Item name" value={f.name} onChange={(e) => set('name', e.target.value)} error={errors.name} containerClassName="sm:col-span-3" />
-        <Select label="Brand" options={opt(s?.brands, f.brand)} value={f.brand} onChange={(e) => set('brand', e.target.value)} error={errors.brand} />
-        <Select label="Grade" options={opt(s?.grades, f.grade)} value={f.grade} onChange={(e) => set('grade', e.target.value)} error={errors.grade} />
+        <Input required label="Item name" value={f.name} onChange={(e) => set('name', e.target.value)} error={errors.name} containerClassName="sm:col-span-3" />
+        <Select required label="Brand" options={opt(s?.brands, f.brand)} value={f.brand} onChange={(e) => set('brand', e.target.value)} error={errors.brand} />
+        <Select required label="Grade" options={opt(s?.grades, f.grade)} value={f.grade} onChange={(e) => set('grade', e.target.value)} error={errors.grade} />
         <Input label="Sub type" value={f.subType} onChange={(e) => set('subType', e.target.value)} placeholder="MDO, CALIBRATED…" />
-        <Input label="Thickness (mm)" inputMode="decimal" value={f.thic} onChange={(e) => set('thic', e.target.value)} error={errors.thic} />
-        <Input label="Width (mm)" inputMode="decimal" value={f.width} onChange={(e) => set('width', e.target.value)} error={errors.width} />
-        <Input label="Length (mm)" inputMode="decimal" value={f.length} onChange={(e) => set('length', e.target.value)} error={errors.length} />
+        <Input required label="Thickness (mm)" inputMode="decimal" value={f.thic} onChange={(e) => set('thic', e.target.value)} error={errors.thic} />
+        <Input required label="Width (mm)" inputMode="decimal" value={f.width} onChange={(e) => set('width', e.target.value)} error={errors.width} />
+        <Input required label="Length (mm)" inputMode="decimal" value={f.length} onChange={(e) => set('length', e.target.value)} error={errors.length} />
         <Input label="Sq m factor" inputMode="decimal" value={f.sqmFactor} onChange={(e) => set('sqmFactor', e.target.value)} hint="Width × length; editable" error={errors.sqmFactor} />
         <Input label="Default rate / sq m (₹)" inputMode="decimal" value={f.rate} onChange={(e) => set('rate', e.target.value)} hint={f.rate ? `${inr(rateSqftOf(toPaise(f.rate)))}/sq ft` : 'Used when the price list has no rate'} />
         <Input label="Weight per board (kg)" inputMode="decimal" value={f.weight} onChange={(e) => set('weight', e.target.value)} hint="Filled in on proforma and order lines" error={errors.weightKg} />

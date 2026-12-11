@@ -64,7 +64,7 @@ export function CuttingForm({ open, doc, onClose, onSaved }: FormProps<CuttingVi
       }
     >
       <form id="bc-form" noValidate onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2 [&>*]:min-w-0">
-        <Select
+        <Select required
           label="Hot press report"
           placeholder={options.length ? 'Select' : 'No hot press report is waiting for cutting'}
           options={options.map((h) => ({ value: h.id, label: `${h.docNo} · ${formatDate(h.date)} · ${h.product} ${h.size} · ${h.calc.totalBoards} boards` }))}
@@ -77,9 +77,9 @@ export function CuttingForm({ open, doc, onClose, onSaved }: FormProps<CuttingVi
           error={errors.hotpressId}
           containerClassName="sm:col-span-2"
         />
-        <Input label="Date" type="date" value={f.date} onChange={(e) => set('date', e.target.value)} error={errors.date} />
-        <Select label="Shift" options={SHIFTS.map((s) => ({ value: s, label: s }))} value={f.shift} onChange={(e) => set('shift', e.target.value as Shift)} />
-        <Input label="Boards cut" inputMode="numeric" value={f.cutPcs} onChange={(e) => set('cutPcs', e.target.value)} error={errors.cutPcs} />
+        <Input required label="Date" type="date" value={f.date} onChange={(e) => set('date', e.target.value)} error={errors.date} />
+        <Select required label="Shift" options={SHIFTS.map((s) => ({ value: s, label: s }))} value={f.shift} onChange={(e) => set('shift', e.target.value as Shift)} />
+        <Input required label="Boards cut" inputMode="numeric" value={f.cutPcs} onChange={(e) => set('cutPcs', e.target.value)} error={errors.cutPcs} />
         <Input label="Operator" value={f.operator} onChange={(e) => set('operator', e.target.value)} />
         <div className="rounded bg-page px-3 py-2 text-sm sm:col-span-2" aria-label="Reject preview">
           {hp ? (

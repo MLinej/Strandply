@@ -134,9 +134,9 @@ export function ReclassPage() {
               />
             </div>
             <div className="grid gap-3 sm:grid-cols-[160px_1fr_2fr] [&>*]:min-w-0">
-              <Input label="Quantity" inputMode="decimal" value={f.qty} onChange={(e) => set('qty', e.target.value)} error={errors.qty} />
+              <Input required label="Quantity" inputMode="decimal" value={f.qty} onChange={(e) => set('qty', e.target.value)} error={errors.qty} />
               <Input label="STJ / Miracle ref" placeholder="STJ/2026/001" value={f.ref} onChange={(e) => set('ref', e.target.value)} />
-              <Textarea label="Reason" rows={1} placeholder="Grade B boards upgraded after re-inspection" value={f.reason} onChange={(e) => set('reason', e.target.value)} error={errors.reason} />
+              <Textarea required label="Reason" rows={1} placeholder="Grade B boards upgraded after re-inspection" value={f.reason} onChange={(e) => set('reason', e.target.value)} error={errors.reason} />
             </div>
             <div>
               <Button variant="primary" type="submit" icon={ArrowRightLeft} loading={save.isPending}>

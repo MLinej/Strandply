@@ -155,8 +155,8 @@ export function MrnForm({ open, mrn, onClose }: { open: boolean; mrn: MrnView | 
           <legend className="mb-2 text-label font-semibold uppercase tracking-label text-faint">Gate and vehicle</legend>
           <Input label="Date" type="date" value={f.date} onChange={(e) => set('date')(e.target.value)} readOnly={auto} hint={auto ? 'Auto-punched' : undefined} error={errors.date} />
           <Input label="Time" type="time" value={f.time} onChange={(e) => set('time')(e.target.value)} readOnly={auto} error={errors.time} />
-          <Input label="Vehicle no." placeholder="GJ01HT0324" value={f.vehicleNo} onChange={(e) => set('vehicleNo')(e.target.value.toUpperCase())} error={errors.vehicleNo} />
-          <Input label="Security guard" placeholder="Guard on duty" value={f.securityName} onChange={(e) => set('securityName')(e.target.value)} error={errors.securityName} />
+          <Input required label="Vehicle no." placeholder="GJ01HT0324" value={f.vehicleNo} onChange={(e) => set('vehicleNo')(e.target.value.toUpperCase())} error={errors.vehicleNo} />
+          <Input required label="Security guard" placeholder="Guard on duty" value={f.securityName} onChange={(e) => set('securityName')(e.target.value)} error={errors.securityName} />
           <Input label="Driver name" value={f.driverName} onChange={(e) => set('driverName')(e.target.value)} containerClassName="sm:col-span-2" />
           <Input label="Driver phone" type="tel" inputMode="tel" placeholder="10-digit mobile" value={f.driverPhone} onChange={(e) => set('driverPhone')(e.target.value)} error={errors.driverPhone} containerClassName="sm:col-span-2" />
         </fieldset>
@@ -164,7 +164,7 @@ export function MrnForm({ open, mrn, onClose }: { open: boolean; mrn: MrnView | 
         <fieldset className="grid gap-3 sm:grid-cols-3">
           <legend className="mb-2 text-label font-semibold uppercase tracking-label text-faint">Vendor and invoice</legend>
           <div className="sm:col-span-2">
-            <Input
+            <Input required
               label="Vendor"
               list="mrn-vendor-list"
               placeholder="Search the vendor directory or type a name"
@@ -225,7 +225,7 @@ export function MrnForm({ open, mrn, onClose }: { open: boolean; mrn: MrnView | 
                   error={errors[`items.${i}.itemId`]}
                 />
                 <Input label="Challan qty" aria-label={`Challan quantity, item ${i + 1}`} inputMode="decimal" value={l.challanQty} onChange={(e) => setLine(l.key, { challanQty: e.target.value }, `items.${i}.challanQty`)} error={errors[`items.${i}.challanQty`]} />
-                <Input label="Counted at gate" inputMode="decimal" value={l.approxQty} onChange={(e) => setLine(l.key, { approxQty: e.target.value }, `items.${i}.approxQty`)} error={errors[`items.${i}.approxQty`]} />
+                <Input required label="Counted at gate" inputMode="decimal" value={l.approxQty} onChange={(e) => setLine(l.key, { approxQty: e.target.value }, `items.${i}.approxQty`)} error={errors[`items.${i}.approxQty`]} />
                 <Select label="Unit" options={STORE_UNITS.map((u) => ({ value: u, label: u }))} value={l.unit} onChange={(e) => setLine(l.key, { unit: e.target.value as StoreUnit })} />
               </div>
               <div className="grid gap-2 sm:grid-cols-[1fr_1fr_2fr] [&>*]:min-w-0">

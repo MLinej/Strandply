@@ -28,6 +28,7 @@ export function PartyPicker({
   disabled,
   placeholder = 'Party code, name or mobile',
   className,
+  required,
 }: {
   /** null: no visible label (the input is still named "Party" for screen readers). */
   label?: string | null;
@@ -37,6 +38,8 @@ export function PartyPicker({
   disabled?: boolean;
   placeholder?: string;
   className?: string;
+  /** Red asterisk after the label. */
+  required?: boolean;
 }) {
   const id = useId();
   const listId = `${id}-list`;
@@ -72,7 +75,7 @@ export function PartyPicker({
 
   if (value) {
     return (
-      <Field id={id} label={label} error={error} className={className}>
+      <Field id={id} label={label} error={error} required={required} className={className}>
         <div className={controlBoxClass({ invalid: !!error, disabled })}>
           <span id={id} className="min-w-0 flex-1 truncate">
             {value.code && <span className="mr-1.5 font-mono text-sm text-muted">{value.code}</span>}
@@ -98,7 +101,7 @@ export function PartyPicker({
   }
 
   return (
-    <Field id={id} label={label} error={error} className={className}>
+    <Field id={id} label={label} error={error} required={required} className={className}>
       <div className="relative">
         <div className={controlBoxClass({ invalid: !!error, disabled })}>
           <Search size={15} strokeWidth={1.8} className="shrink-0 text-faint" aria-hidden />

@@ -235,7 +235,7 @@ export function OrderForm({ kind, open, doc, onClose, onSaved }: { kind: Kind; o
       <form id="sales-doc-form" noValidate onSubmit={onSubmit} className="flex flex-col gap-4">
         <div className="grid gap-3 sm:grid-cols-4 [&>*]:min-w-0">
           {!doc && <FirmSelect value={f.firm} onChange={(v) => set('firm', v)} />}
-          <Input label={isOrder ? 'SO date' : 'PI date'} type="date" value={f.date} onChange={(e) => setDate(e.target.value)} error={errors.date} />
+          <Input required label={isOrder ? 'SO date' : 'PI date'} type="date" value={f.date} onChange={(e) => setDate(e.target.value)} error={errors.date} />
           {isOrder ? (
             <>
               <Input label="Customer PO no." value={f.poNo} onChange={(e) => set('poNo', e.target.value)} />
@@ -250,7 +250,7 @@ export function OrderForm({ kind, open, doc, onClose, onSaved }: { kind: Kind; o
           )}
         </div>
         <div className="grid gap-3 sm:grid-cols-2 [&>*]:min-w-0">
-          <Combo label="Bill to" value={f.billToId} options={partyOpts} onChange={setBillTo} error={errors.billToId} disabled={locked} placeholder="Search party name or city" />
+          <Combo required label="Bill to" value={f.billToId} options={partyOpts} onChange={setBillTo} error={errors.billToId} disabled={locked} placeholder="Search party name or city" />
           <div className="flex flex-col gap-1">
             <Combo label="Ship to" value={f.shipToId} options={partyOpts} onChange={(id) => set('shipToId', id)} error={errors.shipToId} disabled={locked} placeholder="Same as bill to" />
             {!locked && f.shipToId && f.shipToId !== f.billToId && (

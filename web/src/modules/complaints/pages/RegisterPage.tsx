@@ -138,7 +138,7 @@ function Detail({ id, onClose, onDeleted }: { id: string; onClose: () => void; o
             </div>
             {canDo('edit') && (
               <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
-                <Select label="Change status" placeholder={`Now ${c.status}`} options={CP_STATUSES.filter((s) => s !== c.status).map((s) => ({ value: s, label: s }))} value={status} onChange={(e) => setStatusValue(e.target.value as CpStatus)} />
+                <Select required label="Change status" placeholder={`Now ${c.status}`} options={CP_STATUSES.filter((s) => s !== c.status).map((s) => ({ value: s, label: s }))} value={status} onChange={(e) => setStatusValue(e.target.value as CpStatus)} />
                 {status && <Textarea label="Note (optional)" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />}
                 <Button size="sm" className="self-end" disabled={!status} loading={setStatus.isPending} onClick={changeStatus}>
                   Update status

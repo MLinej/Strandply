@@ -204,7 +204,7 @@ export function GrnForm({ open, grn, mrnId, onClose }: { open: boolean; grn: Grn
           {grn ? (
             <Input label="MRN" value={grn.mrnNo} readOnly containerClassName="sm:col-span-2" />
           ) : (
-            <Select
+            <Select required
               label="Pending MRN"
               placeholder={pending.length ? 'Select the MRN awaiting receiving' : 'No MRN is waiting: make a gate entry first'}
               options={pending.map((m) => ({ value: m.id, label: `${m.mrnNo} · ${m.vendorName} · ${itemsSummary(m.items)} (${formatDate(m.date)})` }))}
@@ -246,10 +246,10 @@ export function GrnForm({ open, grn, mrnId, onClose }: { open: boolean; grn: Grn
         <div className="grid gap-3 sm:grid-cols-3">
           <Input label="Vendor" value={f.vendorName} onChange={(e) => set('vendorName')(e.target.value)} error={errors.vendorName} />
           <div>
-            <Input label="Invoice / bill no." placeholder="e.g. GT/1/26-27" value={f.invoiceNo} onChange={(e) => set('invoiceNo')(e.target.value)} error={errors.invoiceNo} hint="Covers every item on this GRN" />
+            <Input required label="Invoice / bill no." placeholder="e.g. GT/1/26-27" value={f.invoiceNo} onChange={(e) => set('invoiceNo')(e.target.value)} error={errors.invoiceNo} hint="Covers every item on this GRN" />
             <InvoiceBadge invoiceNo={f.invoiceNo} vendorName={f.vendorName} />
           </div>
-          <Input label="Received by" placeholder="Stores person" value={f.receivedByName} onChange={(e) => set('receivedByName')(e.target.value)} error={errors.receivedByName} />
+          <Input required label="Received by" placeholder="Stores person" value={f.receivedByName} onChange={(e) => set('receivedByName')(e.target.value)} error={errors.receivedByName} />
           <Input label="Store / location" placeholder="Main Stores · Maintenance spares" value={f.location} onChange={(e) => set('location')(e.target.value)} />
         </div>
 
@@ -285,7 +285,7 @@ export function GrnForm({ open, grn, mrnId, onClose }: { open: boolean; grn: Grn
                   />
                 )}
                 <Input label="Approx (gate)" value={l.approxUnit ? `${qtyFmt(l.approxQty)} ${l.approxUnit}` : '—'} readOnly tabIndex={-1} />
-                <Input
+                <Input required
                   label="Actual qty"
                   aria-label={`Actual quantity, item ${i + 1}`}
                   inputMode="decimal"

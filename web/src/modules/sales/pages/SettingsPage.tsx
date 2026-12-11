@@ -60,8 +60,8 @@ function EmailCard({ doc, to, subject, body, editable, onSave }: { doc: EmailDoc
     <Card title={`${EMAIL_DOC_LABEL[doc]} email`} description={`Tokens: ${EMAIL_TOKENS[doc].map((t) => `{{${t}}}`).join(' ')}`}>
       <div className="flex flex-col gap-3">
         <Input label="Default recipients" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} hint="Separate with commas" disabled={!editable} />
-        <Input label="Subject" value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })} disabled={!editable} />
-        <Textarea label="Body" rows={8} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} disabled={!editable} />
+        <Input required label="Subject" value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })} disabled={!editable} />
+        <Textarea required label="Body" rows={8} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} disabled={!editable} />
         {editable && (
           <Button
             className="self-end"

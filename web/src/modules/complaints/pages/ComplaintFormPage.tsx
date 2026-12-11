@@ -150,7 +150,7 @@ export function ComplaintFormPage() {
         <Card title="Customer">
           <div className="grid grid-cols-2 items-start gap-3 md:grid-cols-4">
             <Input label="Date" type="date" value={v.date ?? ''} max={meta.today} onChange={set('date')} error={errors.date} />
-            <Input label="Salesman" value={v.salesman ?? ''} onChange={set('salesman')} error={errors.salesman} list="cp-salesmen" placeholder="Your name" />
+            <Input required label="Salesman" value={v.salesman ?? ''} onChange={set('salesman')} error={errors.salesman} list="cp-salesmen" placeholder="Your name" />
             <datalist id="cp-salesmen">
               {meta.salesmen.map((s) => (
                 <option key={s} value={s} />
@@ -158,9 +158,9 @@ export function ComplaintFormPage() {
             </datalist>
             <div className="col-span-2">
               {newParty ? (
-                <Input label="Customer (new party)" value={v.customerName ?? ''} onChange={(e) => setV((x) => ({ ...x, customerName: e.target.value, customerId: '', invoiceId: '' }))} error={errors.customerName} />
+                <Input required label="Customer (new party)" value={v.customerName ?? ''} onChange={(e) => setV((x) => ({ ...x, customerName: e.target.value, customerId: '', invoiceId: '' }))} error={errors.customerName} />
               ) : (
-                <Combo label="Customer" value={v.customerId || (v.customerName ? `name:${v.customerName}` : null)} options={parties} onChange={pickParty} error={errors.customerName ?? errors.customerId} placeholder="Search the party master" />
+                <Combo required label="Customer" value={v.customerId || (v.customerName ? `name:${v.customerName}` : null)} options={parties} onChange={pickParty} error={errors.customerName ?? errors.customerId} placeholder="Search the party master" />
               )}
               <button type="button" className="mt-1 text-caption font-medium text-primary hover:underline" onClick={() => setNewParty((x) => !x)}>
                 {newParty ? 'Pick from the party master' : '+ Type a new party name'}
@@ -177,11 +177,11 @@ export function ComplaintFormPage() {
         </Card>
         <Card title="Complaint">
           <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-3">
-            <Select label="Material / product" placeholder="Select material" options={CP_MATERIALS.map((x) => ({ value: x, label: x }))} value={v.material ?? ''} onChange={set('material')} error={errors.material} />
-            <Select label="Category" placeholder="Select category" options={CP_CATEGORIES.map((x) => ({ value: x, label: x }))} value={v.category ?? ''} onChange={set('category')} error={errors.category} />
+            <Select required label="Material / product" placeholder="Select material" options={CP_MATERIALS.map((x) => ({ value: x, label: x }))} value={v.material ?? ''} onChange={set('material')} error={errors.material} />
+            <Select required label="Category" placeholder="Select category" options={CP_CATEGORIES.map((x) => ({ value: x, label: x }))} value={v.category ?? ''} onChange={set('category')} error={errors.category} />
             <Select label="Priority" options={CP_PRIORITIES.map((x) => ({ value: x, label: x }))} value={v.priority ?? 'Medium'} onChange={set('priority')} />
             <div className="md:col-span-3">
-              <Textarea label="Description" rows={4} value={v.description ?? ''} onChange={set('description')} error={errors.description} placeholder="What the customer reported: quantity, lot, what is wrong" />
+              <Textarea required label="Description" rows={4} value={v.description ?? ''} onChange={set('description')} error={errors.description} placeholder="What the customer reported: quantity, lot, what is wrong" />
             </div>
           </div>
         </Card>

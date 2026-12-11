@@ -82,8 +82,8 @@ export function ChippingForm({ open, doc, onClose, onSaved }: FormProps<Chipping
     >
       <form id="chip-form" noValidate onSubmit={onSubmit} className="flex flex-col gap-3">
         <div className="grid gap-3 sm:grid-cols-4 [&>*]:min-w-0">
-          <Input label="Date" type="date" value={f.date} onChange={(e) => set('date', e.target.value)} error={errors.date} />
-          <Select label="Shift" options={SHIFTS.map((s) => ({ value: s, label: s }))} value={f.shift} onChange={(e) => set('shift', e.target.value as Shift)} />
+          <Input required label="Date" type="date" value={f.date} onChange={(e) => set('date', e.target.value)} error={errors.date} />
+          <Select required label="Shift" options={SHIFTS.map((s) => ({ value: s, label: s }))} value={f.shift} onChange={(e) => set('shift', e.target.value as Shift)} />
           <Input label="Machine" value={f.machine} onChange={(e) => set('machine', e.target.value)} />
           <Input label="Operator" value={f.operator} onChange={(e) => set('operator', e.target.value)} />
         </div>
@@ -93,7 +93,7 @@ export function ChippingForm({ open, doc, onClose, onSaved }: FormProps<Chipping
           {f.lots.map((l, i) => (
             <div key={l.key} className="grid items-start gap-2 rounded border border-border p-2 sm:grid-cols-[1fr_160px_auto] [&>*]:min-w-0">
               <LotSelect lots={lots} value={l.purchaseEntryId} onChange={(id) => setLine(l.key, { purchaseEntryId: id })} error={errors[`lots.${i}.purchaseEntryId`]} ariaLabel={`Lot ${i + 1}`} />
-              <Input label="Qty (kg)" aria-label={`Quantity, lot ${i + 1}`} inputMode="decimal" value={l.qty} onChange={(e) => setLine(l.key, { qty: e.target.value })} error={errors[`lots.${i}.qty`]} />
+              <Input required label="Qty (kg)" aria-label={`Quantity, lot ${i + 1}`} inputMode="decimal" value={l.qty} onChange={(e) => setLine(l.key, { qty: e.target.value })} error={errors[`lots.${i}.qty`]} />
               <Button variant="ghost" size="sm" icon={X} className="sm:mt-6" aria-label={`Remove lot ${i + 1}`} disabled={f.lots.length === 1} onClick={() => setF((x) => ({ ...x, lots: x.lots.filter((y) => y.key !== l.key) }))} />
             </div>
           ))}

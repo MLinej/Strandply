@@ -165,8 +165,8 @@ export function PlanForm({ open, doc, onClose, onSaved }: FormProps<PlanView>) {
     >
       <form id="pp-form" noValidate onSubmit={onSubmit} className="flex flex-col gap-4">
         <div className="grid gap-3 sm:grid-cols-3 [&>*]:min-w-0">
-          <Input label="Plan date" type="date" value={f.date} onChange={(e) => set({ date: e.target.value })} error={errors.date} />
-          <Select label="Shift" options={SHIFTS.map((s) => ({ value: s, label: s }))} value={f.shift} onChange={(e) => set({ shift: e.target.value as Shift })} />
+          <Input required label="Plan date" type="date" value={f.date} onChange={(e) => set({ date: e.target.value })} error={errors.date} />
+          <Select required label="Shift" options={SHIFTS.map((s) => ({ value: s, label: s }))} value={f.shift} onChange={(e) => set({ shift: e.target.value as Shift })} />
           <Input label="Planned by" value={f.planOp} onChange={(e) => set({ planOp: e.target.value })} />
         </div>
         <fieldset className="flex flex-col gap-2">
@@ -174,8 +174,8 @@ export function PlanForm({ open, doc, onClose, onSaved }: FormProps<PlanView>) {
           {errors.products && <p className="text-sm text-primary">{errors.products}</p>}
           {f.products.map((l, i) => (
             <div key={l.key} className="grid items-end gap-2 rounded border border-border p-2 sm:grid-cols-[1fr_0.8fr_0.8fr_0.8fr_0.9fr_auto] [&>*]:min-w-0">
-              <Select label="Product" aria-label={`Product ${i + 1}`} placeholder="Select" options={PRODUCTS.map((p) => ({ value: p, label: p }))} value={l.product} onChange={(e) => setLine(l.key, { product: e.target.value as Product })} />
-              <Select label="Size" options={(meta?.settings.sizes ?? [l.size]).map((s) => ({ value: s, label: s }))} value={l.size} onChange={(e) => setLine(l.key, { size: e.target.value })} />
+              <Select required label="Product" aria-label={`Product ${i + 1}`} placeholder="Select" options={PRODUCTS.map((p) => ({ value: p, label: p }))} value={l.product} onChange={(e) => setLine(l.key, { product: e.target.value as Product })} />
+              <Select required label="Size" options={(meta?.settings.sizes ?? [l.size]).map((s) => ({ value: s, label: s }))} value={l.size} onChange={(e) => setLine(l.key, { size: e.target.value })} />
               <Select
                 label="Thickness"
                 placeholder="—"

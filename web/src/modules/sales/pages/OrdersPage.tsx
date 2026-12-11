@@ -87,7 +87,7 @@ function OrderDetail({ id, onClose, onEdit, onDispatch, onEmail }: { id: string 
             <FirmPill firm={o.firm} />
             {o.piNo && <span className="text-sm text-muted">From proforma {o.piNo}</span>}
             {canDo('edit') && (
-              <Select aria-label="Change status" options={SO_STATUSES.map((s) => ({ value: s, label: SO_STATUS_LABEL[s] }))} value={o.status} onChange={(e) => changeStatus(e.target.value as SoStatus)} containerClassName="ml-auto w-[200px]" />
+              <Select required aria-label="Change status" options={SO_STATUSES.map((s) => ({ value: s, label: SO_STATUS_LABEL[s] }))} value={o.status} onChange={(e) => changeStatus(e.target.value as SoStatus)} containerClassName="ml-auto w-[200px]" />
             )}
           </div>
           <DetailList

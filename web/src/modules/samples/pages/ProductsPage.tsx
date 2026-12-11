@@ -108,8 +108,8 @@ function ProductForm({ open, product, onClose }: { open: boolean; product: Produ
       }
     >
       <form id="product-form" noValidate onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2">
-        <Input label="Product code" placeholder="OSB-18-8X4" value={f.code} onChange={(e) => set('code')(e.target.value.toUpperCase())} error={errors.code} />
-        <Input label="Product name" placeholder="OSB 18mm Premium" value={f.name} onChange={(e) => set('name')(e.target.value)} error={errors.name} />
+        <Input required label="Product code" placeholder="OSB-18-8X4" value={f.code} onChange={(e) => set('code')(e.target.value.toUpperCase())} error={errors.code} />
+        <Input required label="Product name" placeholder="OSB 18mm Premium" value={f.name} onChange={(e) => set('name')(e.target.value)} error={errors.name} />
         <Select label="Board type" options={BOARD_TYPES.map((b) => ({ value: b, label: b }))} value={f.boardType} onChange={(e) => set('boardType')(e.target.value as BoardType)} />
         <Input label="Thickness" type="number" inputMode="decimal" suffix="mm" value={f.thicknessMm} onChange={(e) => set('thicknessMm')(e.target.value)} error={errors.thicknessMm} />
         <Input label="Size" placeholder="8x4 ft" value={f.size} onChange={(e) => set('size')(e.target.value)} />

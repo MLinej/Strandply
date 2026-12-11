@@ -54,10 +54,10 @@ function FgForm({ open, row, onClose }: { open: boolean; row: FgStockView | null
     >
       <form id="fg-form" noValidate onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2 [&>*]:min-w-0">
         <FirmSelect value={f.firm} onChange={(v) => set('firm', v)} disabled={!!row} />
-        <Select label="Grade" options={[...new Set([...grades, f.grade])].map((g) => ({ value: g, label: g }))} value={f.grade} onChange={(e) => set('grade', e.target.value)} />
-        <Input label="Thickness (mm)" inputMode="decimal" value={f.thic} onChange={(e) => set('thic', e.target.value)} error={errors.thic} />
-        <Input label="Width (mm)" inputMode="decimal" value={f.width} onChange={(e) => set('width', e.target.value)} error={errors.width} />
-        <Input label="Length (mm)" inputMode="decimal" value={f.length} onChange={(e) => set('length', e.target.value)} error={errors.length} />
+        <Select required label="Grade" options={[...new Set([...grades, f.grade])].map((g) => ({ value: g, label: g }))} value={f.grade} onChange={(e) => set('grade', e.target.value)} />
+        <Input required label="Thickness (mm)" inputMode="decimal" value={f.thic} onChange={(e) => set('thic', e.target.value)} error={errors.thic} />
+        <Input required label="Width (mm)" inputMode="decimal" value={f.width} onChange={(e) => set('width', e.target.value)} error={errors.width} />
+        <Input required label="Length (mm)" inputMode="decimal" value={f.length} onChange={(e) => set('length', e.target.value)} error={errors.length} />
         <Input label="On hand (sq m)" inputMode="decimal" value={f.qty} onChange={(e) => set('qty', e.target.value)} error={errors.qtyOnHandSqm} />
         <Input label="Reorder level (sq m)" inputMode="decimal" value={f.reorder} onChange={(e) => set('reorder', e.target.value)} hint="Low stock below this" />
       </form>
