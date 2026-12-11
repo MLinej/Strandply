@@ -4,6 +4,7 @@ import {
   COURIER_STATUSES,
   COURIER_TYPES,
   PARTY_TYPES,
+  sampleSizeOf,
   STOCK_STATUSES,
 } from '../../../contracts/sampletrack';
 import { optionalText } from '../../../lib/validate';
@@ -118,7 +119,7 @@ const productFields = {
   name: z.string().trim().min(1, 'Product name is required').max(200),
   boardType: z.enum(BOARD_TYPES),
   thicknessMm: z.number().positive('Thickness must be positive').max(1000).nullish(),
-  size: optionalText(40),
+  size: optionalText(40).transform((v) => (v ? sampleSizeOf(v) : v)),
   category: optionalText(60),
   unitPricePaise: z.number().int('Price is in whole paise').min(0),
   stockStatus: z.enum(STOCK_STATUSES),

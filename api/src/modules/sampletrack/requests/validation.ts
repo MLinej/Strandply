@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { REQUEST_PRIORITIES, REQUEST_STATUSES } from '../../../contracts/sampletrack';
+import { REQUEST_PRIORITIES, REQUEST_STATUSES, sampleSizeOf } from '../../../contracts/sampletrack';
 import { isIsoDate } from '../../../lib/dates';
 import { optionalText, paging } from '../../../lib/validate';
 
@@ -14,7 +14,7 @@ const line = z.object({
   productName: optionalText(200),
   board: optionalText(40),
   thickness: optionalText(20),
-  size: optionalText(40),
+  size: optionalText(40).transform((v) => (v ? sampleSizeOf(v) : v)),
   qty: optionalText(40),
 });
 

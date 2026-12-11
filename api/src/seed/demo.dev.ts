@@ -283,7 +283,7 @@ const item = (
   productName,
   board,
   thickness,
-  size: '8x4 ft',
+  size: '8 ft x 4 ft',
   qtyValue: qty,
   qtyUnit: 'sheets',
   qtyRaw: `${qty} sheets`,

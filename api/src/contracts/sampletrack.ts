@@ -32,6 +32,19 @@ export const DISPATCH_MODES = ['Courier', 'Transport', 'Bus', 'Hand Delivery'] a
 export type DispatchMode = (typeof DISPATCH_MODES)[number];
 
 export const BOARD_TYPES = ['OSB', 'S-OSB', 'Hybrid', 'MDO', 'Core Veneer', 'Face Veneer'] as const;
+
+/** Sample sizes offered wherever a sample's size is picked (products, request lines). */
+export const SAMPLE_SIZES = ['A4', 'A5', '1 ft x 1 ft', '2 ft x 1 ft', '4 ft x 4 ft', '8 ft x 4 ft'] as const;
+
+/**
+ * A size in the list's own spelling when it is one of them written another way ("8×4 ft", "8x4", "a4"); anything
+ * else comes back unchanged (trimmed), so older free-text sizes are kept.
+ */
+export function sampleSizeOf(size: string): string {
+  const s = size.trim();
+  const key = s.toLowerCase().replace(/feet|foot|ft|'/g, '').replace(/[×*]/g, 'x').replace(/\s+/g, '');
+  return SAMPLE_SIZES.find((x) => x.toLowerCase().replace(/ft/g, '').replace(/\s+/g, '') === key) ?? s;
+}
 export type BoardType = (typeof BOARD_TYPES)[number];
 
 export const STOCK_STATUSES = ['Available', 'Limited', 'Out of Stock'] as const;

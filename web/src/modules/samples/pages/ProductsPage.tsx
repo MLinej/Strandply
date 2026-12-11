@@ -21,6 +21,7 @@ import { errorMessage, fieldErrors } from '../ui/errors';
 import { multiParam, useSearchParam, useUrlState } from '../ui/list-state';
 import { PageHeader } from '../ui/PageHeader';
 import { RowMenu, runAndClose } from '../ui/RowMenu';
+import { sizeOptions, sizeValue } from '../ui/sizes';
 import { sortMapping } from '../ui/table-sort';
 
 const PAGE_SIZE = 10;
@@ -28,7 +29,7 @@ const SORT = sortMapping({ code: 'code', name: 'name', board: 'boardType', thick
 const rupees = (paise: number) => formatAmount(paise / 100, { symbol: true });
 
 type Form = { code: string; name: string; boardType: BoardType; thicknessMm: string; size: string; category: string; price: string; stockStatus: StockStatus; description: string };
-const EMPTY: Form = { code: '', name: '', boardType: 'OSB', thicknessMm: '', size: '8x4 ft', category: 'Standard', price: '', stockStatus: 'Available', description: '' };
+const EMPTY: Form = { code: '', name: '', boardType: 'OSB', thicknessMm: '', size: '8 ft x 4 ft', category: 'Standard', price: '', stockStatus: 'Available', description: '' };
 
 function ProductForm({ open, product, onClose }: { open: boolean; product: Product | null; onClose: () => void }) {
   const toast = useToast();
@@ -46,7 +47,7 @@ function ProductForm({ open, product, onClose }: { open: boolean; product: Produ
             name: product.name,
             boardType: product.boardType,
             thicknessMm: product.thicknessMm ? String(product.thicknessMm) : '',
-            size: product.size ?? '',
+            size: sizeValue(product.size),
             category: product.category ?? '',
             price: product.unitPricePaise ? String(product.unitPricePaise / 100) : '',
             stockStatus: product.stockStatus,
@@ -112,7 +113,7 @@ function ProductForm({ open, product, onClose }: { open: boolean; product: Produ
         <Input required label="Product name" placeholder="OSB 18mm Premium" value={f.name} onChange={(e) => set('name')(e.target.value)} error={errors.name} />
         <Select label="Board type" options={BOARD_TYPES.map((b) => ({ value: b, label: b }))} value={f.boardType} onChange={(e) => set('boardType')(e.target.value as BoardType)} />
         <Input label="Thickness" type="number" inputMode="decimal" suffix="mm" value={f.thicknessMm} onChange={(e) => set('thicknessMm')(e.target.value)} error={errors.thicknessMm} />
-        <Input label="Size" placeholder="8x4 ft" value={f.size} onChange={(e) => set('size')(e.target.value)} />
+        <Select label="Size" placeholder="Select size" options={sizeOptions(f.size)} value={f.size} onChange={(e) => set('size')(e.target.value)} />
         <Input label="Category" placeholder="Standard / Premium" value={f.category} onChange={(e) => set('category')(e.target.value)} />
         <Input label="Unit price" type="number" inputMode="decimal" suffix="₹" value={f.price} onChange={(e) => set('price')(e.target.value)} error={errors.unitPricePaise} />
         <Select label="Stock" options={STOCK_STATUSES.map((s) => ({ value: s, label: s }))} value={f.stockStatus} onChange={(e) => set('stockStatus')(e.target.value as StockStatus)} />

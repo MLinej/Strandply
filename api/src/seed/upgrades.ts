@@ -1,3 +1,4 @@
+import { sampleSizeOf } from '../contracts/sampletrack';
 import { businessDateOf } from '../lib/dates';
 // One-time upgrades for memory-backend data saved before a feature existed (the dev.json snapshot).
 // Each one mirrors what a numbered migration does to an existing D1 database, and runs once:
@@ -338,6 +339,15 @@ UPGRADES.push({
       const last = history.filter((h) => h.dispatchId === d.id && h.status === 'Delivered').map((h) => h.changedAt).sort().at(-1);
       d.deliveredDate = [businessDateOf(last ?? d.updatedAt), d.date].sort().at(-1)!;
     }
+  },
+});
+
+UPGRADES.push({
+  // Same as db/migrations/0011_sample_sizes.sql: sizes spelled another way take the dropdown list's spelling.
+  name: '0022_sample_sizes',
+  apply(data) {
+    for (const p of data.products ?? []) if (p.size) p.size = sampleSizeOf(p.size);
+    for (const i of data.requestItems ?? []) if (i.size) i.size = sampleSizeOf(i.size);
   },
 });
 

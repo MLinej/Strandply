@@ -66,7 +66,7 @@ describe('create', () => {
         productName: 'OSB 18mm Premium',
         board: 'OSB',
         thickness: '18mm',
-        size: '8x4 ft',
+        size: '8 ft x 4 ft',
         qtyValue: 5,
         qtyUnit: 'sheets',
         qtyRaw: '5 sheets',
@@ -82,6 +82,15 @@ describe('create', () => {
       items: [{ productId: 'prod-osb-18-8x4', size: '6x4 ft', thickness: '18 mm' }],
     });
     expect(body.items[0]).toMatchObject({ productName: 'OSB 18mm Premium', size: '6x4 ft', thickness: '18 mm', qtyRaw: null });
+  });
+
+  it('a size from the dropdown list typed another way is stored in the list spelling; others stay as typed', async () => {
+    const t = await makeTestApp();
+    const { body } = await create(t, await t.login('admin'), {
+      partyId: 'p-free',
+      items: [{ productName: 'A', size: '8×4 ft' }, { productName: 'B', size: 'a4' }, { productName: 'C', size: '6x3 ft' }],
+    });
+    expect(body.items.map((i: { size: string }) => i.size)).toEqual(['8 ft x 4 ft', 'A4', '6x3 ft']);
   });
 
   it('validates party, lines, product ids, requester and dates', async () => {

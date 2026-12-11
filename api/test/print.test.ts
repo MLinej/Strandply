@@ -122,7 +122,7 @@ describe('request slip', () => {
     });
     expect(slip.party).toMatchObject({ name: 'Gujarat Furniture Works', gst: '24AAACG1234F1Z5', pin: '360001' });
     expect(slip.items).toEqual([
-      { lineNo: 1, productName: 'OSB 18mm Premium', board: 'OSB', thickness: '18mm', size: '8x4 ft', qty: '5 sheets' },
+      { lineNo: 1, productName: 'OSB 18mm Premium', board: 'OSB', thickness: '18mm', size: '8 ft x 4 ft', qty: '5 sheets' },
       { lineNo: 2, productName: 'Teak offcut', board: null, thickness: null, size: null, qty: '2 pcs' },
     ]);
     expect(slip.approvedBy).toEqual({ name: 'Admin User', at: '2026-10-01T09:00:00.000Z' });

@@ -4,6 +4,7 @@ import { REQUEST_PRIORITIES, type RequestInput, type RequestLineInput, type Requ
 import { Button, Input, Modal, Select, useToast } from '@/components/ui';
 import { lineFromProduct, useCreateRequest, usePartyAssignees, useProducts, useUpdateRequest } from '../api';
 import { errorMessage, fieldErrors } from '../ui/errors';
+import { sizeOptions, sizeValue } from '../ui/sizes';
 import { PartyPicker, type PickedParty } from '../ui/PartyPicker';
 
 type Line = RequestLineInput & { key: string };
@@ -56,7 +57,7 @@ export function RequestForm({ open, request, onClose, onSaved }: { open: boolean
               productName: i.productName,
               board: i.board ?? '',
               thickness: i.thickness ?? '',
-              size: i.size ?? '',
+              size: sizeValue(i.size),
               qty: i.qtyRaw ?? '',
             }))
           : [blankLine()],
@@ -86,7 +87,7 @@ export function RequestForm({ open, request, onClose, onSaved }: { open: boolean
         if (l.key !== key) return l;
         if (!p) return { ...l, productId: null };
         const filled = lineFromProduct(p, l);
-        return { ...l, ...filled, board: filled.board ?? '', thickness: filled.thickness ?? '', size: filled.size ?? '', productName: filled.productName ?? '' };
+        return { ...l, ...filled, board: filled.board ?? '', thickness: filled.thickness ?? '', size: sizeValue(filled.size), productName: filled.productName ?? '' };
       }),
     );
   }
@@ -220,7 +221,7 @@ export function RequestForm({ open, request, onClose, onSaved }: { open: boolean
               <div className="grid grid-cols-2 gap-2 pl-7 pr-10 sm:grid-cols-4">
                 <Input aria-label={`Board ${i + 1}`} placeholder="Board type" value={l.board ?? ''} onChange={(e) => setLine(l.key, { board: e.target.value })} containerClassName="min-w-0" />
                 <Input aria-label={`Thickness ${i + 1}`} placeholder="Thickness (18mm)" value={l.thickness ?? ''} onChange={(e) => setLine(l.key, { thickness: e.target.value })} containerClassName="min-w-0" />
-                <Input aria-label={`Size ${i + 1}`} placeholder="Size (8x4 ft)" value={l.size ?? ''} onChange={(e) => setLine(l.key, { size: e.target.value })} containerClassName="min-w-0" />
+                <Select aria-label={`Size ${i + 1}`} placeholder="Size" options={sizeOptions(l.size)} value={l.size ?? ''} onChange={(e) => setLine(l.key, { size: e.target.value })} containerClassName="min-w-0" />
                 <Input aria-label={`Quantity ${i + 1}`} placeholder="Qty (5 sheets)" value={l.qty ?? ''} onChange={(e) => setLine(l.key, { qty: e.target.value })} containerClassName="min-w-0" />
               </div>
             </div>
