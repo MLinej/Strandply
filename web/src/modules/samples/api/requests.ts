@@ -52,6 +52,7 @@ function useInvalidateRequests() {
     void qc.invalidateQueries({ queryKey: stKeys.notifications.all });
     void qc.invalidateQueries({ queryKey: stKeys.dashboard });
     void qc.invalidateQueries({ queryKey: stKeys.reports.all });
+    void qc.invalidateQueries({ queryKey: stKeys.products.choices }); // a line may have added a custom size or board
   };
 }
 

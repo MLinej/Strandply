@@ -449,6 +449,10 @@ export function runMasterRepoContract(name: string, makeWith: (seed: MasterSeed)
       await repos.products.softDelete('p1', at(2));
       expect((await repos.products.listKeys()).map((k) => k.code)).toEqual(['MDO-1']);
       await expect(repos.products.create(product('p4', { code: 'OSB-1' }))).resolves.toBeTruthy();
+      await repos.products.update('p2', { size: '6x3 ft', boardType: 'Plywood', updatedAt: at(3) });
+      const used = await repos.products.usedSizesAndBoards();
+      expect(used.sizes).toEqual(['6x3 ft']);
+      expect([...used.boardTypes].sort()).toEqual(['OSB', 'Plywood']);
     });
 
     it('states: listAll by name, lookup by id and case-insensitive name', async () => {
@@ -659,6 +663,14 @@ export function runWorkflowRepoContract(name: string, makeEmpty: DataLayerFactor
         Dispatched: 0,
         Delivered: 0,
       });
+    });
+
+    it('requests: distinct sizes and boards on live lines of live requests', async () => {
+      const { repos } = await seeded();
+      await repos.requests.replaceItems('r2', [{ ...item('i5', 'r2', 1, 'MDO'), board: 'Teak', size: '2x2 ft' }, { ...item('i6', 'r2', 2, 'X'), board: 'Teak', size: '  ' }], at(5));
+      await repos.requests.replaceItems('r3', [{ ...item('i7', 'r3', 1, 'Y'), board: 'Ash', size: '9x9' }], at(5));
+      await repos.requests.softDelete('r3', at(6));
+      expect(await repos.requests.usedSizesAndBoards()).toEqual({ sizes: ['2x2 ft'], boardTypes: ['Teak'] });
     });
 
     it('requests: update, replaceItems, guarded setStatus, soft delete', async () => {

@@ -7,6 +7,7 @@ import type {
   ProductFilters,
   ProductInput,
   ProductSummary,
+  SampleChoices,
 } from '@contracts/sampletrack';
 import { api, downloadFile } from '@/api/client';
 import { stKeys } from './keys';
@@ -37,6 +38,15 @@ export function useProductSummary() {
   return useQuery({
     queryKey: stKeys.products.summary,
     queryFn: ({ signal }) => api<ProductSummary>(`${BASE}/summary`, { signal }),
+  });
+}
+
+/** Custom sizes and board types already in use, offered in the dropdowns after the standard ones. */
+export function useSampleChoices() {
+  return useQuery({
+    queryKey: stKeys.products.choices,
+    queryFn: ({ signal }) => api<SampleChoices>(`${BASE}/choices`, { signal }),
+    staleTime: 60_000,
   });
 }
 

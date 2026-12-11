@@ -120,6 +120,8 @@ export function productRoutes(r: SecureRouter) {
     c.json(await c.var.services.products.list(toListQuery(parseQuery(c, productQuery)))),
   );
   r.get('/products/summary', policy.page('products'), async (c) => c.json(await c.var.services.products.summary()));
+  // The product form and the request form both offer these.
+  r.get('/products/choices', policy.anyPage(['products', 'requests']), async (c) => c.json(await c.var.services.products.choices()));
   r.get('/products/export', policy.page('products', 'export'), async (c) => {
     const { page: _p, pageSize: _s, ...query } = toListQuery(parseQuery(c, productQuery));
     const bytes = await c.var.services.products.exportXlsx(actor(c), query);

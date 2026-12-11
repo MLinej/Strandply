@@ -119,6 +119,13 @@ export class PgProductRepo extends PgSoftTable<Product> implements ProductRepo {
     const sql = this.db();
     return [...(await sql<{ boardType: Product['boardType']; count: number }[]>`SELECT board_type, count(*) AS count FROM st_products WHERE deleted_at IS NULL GROUP BY board_type`)];
   }
+
+  async usedSizesAndBoards() {
+    const sql = this.db();
+    const sizes = await sql<{ v: string }[]>`SELECT DISTINCT size AS v FROM st_products WHERE deleted_at IS NULL AND btrim(coalesce(size, '')) <> ''`;
+    const boards = await sql<{ v: string }[]>`SELECT DISTINCT board_type AS v FROM st_products WHERE deleted_at IS NULL`;
+    return { sizes: sizes.map((r) => r.v), boardTypes: boards.map((r) => r.v) };
+  }
 }
 
 export class PgStateRepo implements StateRepo {

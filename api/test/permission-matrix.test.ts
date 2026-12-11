@@ -109,6 +109,8 @@ const MASTER_CASES: Case[] = [
   // Products
   { method: 'GET', route: `${ST}/products`, path: `${ST}/products`, allowed: PARTY_ROLES, ok: 200 },
   { method: 'GET', route: `${ST}/products/summary`, path: `${ST}/products/summary`, allowed: PARTY_ROLES, ok: 200 },
+  // Products or requests page (both forms use it); the built-in roles with either are the same three.
+  { method: 'GET', route: `${ST}/products/choices`, path: `${ST}/products/choices`, allowed: PARTY_ROLES, ok: 200 },
   { method: 'GET', route: `${ST}/products/export`, path: `${ST}/products/export`, allowed: ADMINS, ok: 200 },
   { method: 'GET', route: `${ST}/products/import-template`, path: `${ST}/products/import-template`, allowed: PARTY_ROLES, ok: 200 },
   {

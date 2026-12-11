@@ -1,5 +1,9 @@
 import {
   BOARD_TYPES,
+  boardTypeOf,
+  SAMPLE_SIZES,
+  sampleSizeOf,
+  type SampleChoices,
   STOCK_STATUSES,
   type ImportReport,
   type Product,
@@ -59,6 +63,23 @@ export class ProductService {
     const standard = new Set<string>(BOARD_TYPES);
     const customBoardTypes = [...counts.keys()].filter((b) => !standard.has(b)).sort((a, b) => a.localeCompare(b));
     return { total, osb, sosb, mdo, others: total - osb - sosb - mdo, customBoardTypes };
+  }
+
+  /**
+   * Custom sizes and board types used on any product or request line, A–Z, in their usual spelling, one per
+   * spelling regardless of case. Standard ones are left out: the dropdowns list those first.
+   */
+  async choices(): Promise<SampleChoices> {
+    const [p, r] = await Promise.all([this.data.repos.products.usedSizesAndBoards(), this.data.repos.requests.usedSizesAndBoards()]);
+    const custom = (values: string[], tidy: (v: string) => string, standard: readonly string[]) => {
+      const out = new Map<string, string>();
+      for (const v of values.map(tidy)) if (v && !standard.includes(v) && !out.has(v.toLowerCase())) out.set(v.toLowerCase(), v);
+      return [...out.values()].sort((a, b) => a.localeCompare(b));
+    };
+    return {
+      sizes: custom([...p.sizes, ...r.sizes], sampleSizeOf, SAMPLE_SIZES),
+      boardTypes: custom([...p.boardTypes, ...r.boardTypes], boardTypeOf, BOARD_TYPES),
+    };
   }
 
   async create(actor: Actor, input: ProductCreate): Promise<Product> {

@@ -185,6 +185,13 @@ export class MemoryRequestRepo implements RequestRepo {
     this.store.changed();
     return true;
   }
+
+  async usedSizesAndBoards() {
+    const live = new Set(this.live().map((r) => r.id));
+    const items = [...this.t.requestItems.values()].filter((i) => i.deletedAt === null && live.has(i.requestId));
+    const distinct = (vs: (string | null)[]) => [...new Set(vs.filter((v): v is string => !!v?.trim()))];
+    return { sizes: distinct(items.map((i) => i.size)), boardTypes: distinct(items.map((i) => i.board)) };
+  }
 }
 
 export class MemoryNotificationRepo extends SoftTable<Notification> implements NotificationRepo {

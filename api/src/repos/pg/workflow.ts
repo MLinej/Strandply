@@ -143,6 +143,14 @@ export class PgRequestRepo implements RequestRepo {
       return true;
     });
   }
+
+  async usedSizesAndBoards() {
+    const sql = this.db();
+    const live = sql`FROM st_request_items i JOIN st_requests r ON r.id = i.request_id WHERE i.deleted_at IS NULL AND r.deleted_at IS NULL`;
+    const sizes = await sql<{ v: string }[]>`SELECT DISTINCT i.size AS v ${live} AND btrim(coalesce(i.size, '')) <> ''`;
+    const boards = await sql<{ v: string }[]>`SELECT DISTINCT i.board AS v ${live} AND btrim(coalesce(i.board, '')) <> ''`;
+    return { sizes: sizes.map((r) => r.v), boardTypes: boards.map((r) => r.v) };
+  }
 }
 
 // ── Notifications ────────────────────────────────────────────────────

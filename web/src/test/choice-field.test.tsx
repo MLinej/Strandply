@@ -1,6 +1,7 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { useState } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, fireEvent, render as rtlRender, screen, waitFor } from '@testing-library/react';
+import { useState, type ReactElement } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BoardField, SizeField } from '@/modules/samples/ui/ChoiceField';
 
 let latest = '';
@@ -17,7 +18,16 @@ function Harness({ start }: { start: string }) {
   );
 }
 
-afterEach(cleanup);
+let used = { sizes: [] as string[], boardTypes: [] as string[] };
+beforeEach(() => {
+  used = { sizes: [], boardTypes: [] };
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(used), { headers: { 'content-type': 'application/json' } })));
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+const render = (ui: ReactElement) => rtlRender(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
 
 describe('Sample size field', () => {
   it('offers the standard sizes and a custom size typed in a box', () => {
@@ -53,5 +63,18 @@ describe('Sample size field', () => {
     fireEvent.change(select, { target: { value: '__custom__' } });
     fireEvent.change(screen.getByLabelText('Board type'), { target: { value: 'Plywood' } });
     expect(board).toBe('Plywood');
+  });
+
+  it('custom sizes and board types already used are listed after the standard ones', async () => {
+    used = { sizes: ['6 ft x 3 ft'], boardTypes: ['Plywood'] };
+    render(<Harness start="6 ft x 3 ft" />);
+    // Opens as typed text, then shows as picked once the used list has loaded.
+    await waitFor(() => expect(screen.getByLabelText('Size').tagName).toBe('SELECT'));
+    const select = screen.getByLabelText('Size') as HTMLSelectElement;
+    expect(select.value).toBe('6 ft x 3 ft');
+    expect([...select.options].map((o) => o.text).slice(-2)).toEqual(['6 ft x 3 ft', 'Custom size…']);
+    cleanup();
+    render(<BoardField label="Board type" value="" onChange={() => {}} />);
+    await waitFor(() => expect([...(screen.getByLabelText('Board type') as HTMLSelectElement).options].map((o) => o.text)).toContain('Plywood'));
   });
 });

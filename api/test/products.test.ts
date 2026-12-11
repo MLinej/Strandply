@@ -58,6 +58,22 @@ describe('products', () => {
     expect(ply.rows.map((p: { code: string }) => p.code)).toEqual(['MDO-12-8X4', 'PLY-1']);
   });
 
+  it('custom sizes and board types already used (products and request lines) are offered in the dropdowns', async () => {
+    const t = await makeTestApp();
+    const cookie = await t.login('admin');
+    const choices = async (who = cookie) => (await t.request('GET', `${PR}/choices`, { cookie: who })).json();
+    expect(await choices()).toEqual({ sizes: [], boardTypes: [] });
+    await t.request('POST', PR, { cookie, body: { code: 'PLY-1', name: 'Ply', boardType: 'Plywood', size: '6 ft x 3 ft' } });
+    await t.request('POST', PR, { cookie, body: { code: 'PLY-2', name: 'Ply 2', boardType: 'plywood', size: '8x4' } });
+    await t.request('POST', '/api/sampletrack/requests', {
+      cookie,
+      body: { partyId: 'p-free', items: [{ productName: 'Teak', board: 'Teak', size: '2x2 ft' }, { productName: 'MDO', board: 'MDO', size: 'A4' }] },
+    });
+    expect(await choices()).toEqual({ sizes: ['2x2 ft', '6 ft x 3 ft'], boardTypes: ['Plywood', 'Teak'] });
+    // Someone who only raises requests gets them too.
+    expect((await t.request('GET', `${PR}/choices`, { cookie: await t.login('marketing') })).status).toBe(200);
+  });
+
   it('delete is blocked while a request line uses the product', async () => {
     const t = await makeTestApp();
     const cookie = await t.login('admin');

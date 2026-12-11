@@ -70,6 +70,8 @@ export interface RequestRepo {
   approve(id: string, by: string, at: string): Promise<boolean>;
   /** Soft-deletes the request and its lines. */
   softDelete(id: string, at: string): Promise<boolean>;
+  /** Distinct non-blank sizes and boards on the live lines of live requests. */
+  usedSizesAndBoards(): Promise<{ sizes: string[]; boardTypes: string[] }>;
 }
 
 // ── Notifications (st_notifications) ─────────────────────────────────

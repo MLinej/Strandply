@@ -1,7 +1,8 @@
 import { BOARD_TYPES, SAMPLE_SIZES, sampleSizeOf } from '@contracts/sampletrack';
 import { List } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Input, Select } from '@/components/ui';
+import { useSampleChoices } from '../api';
 
 const CUSTOM = '__custom__';
 
@@ -31,6 +32,11 @@ function ChoiceField({ choices, noun, value, onChange, label, ariaLabel, require
     if (value !== ours.current) setCustom(!!value && !choices.includes(value));
     ours.current = value;
   }, [value, choices]);
+  useEffect(() => {
+    // The used custom values load after the form opens: a value that turns out to be one of them shows as picked.
+    if (value && choices.includes(value)) setCustom(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the list changes, not on every keystroke
+  }, [choices]);
   const emit = (v: string) => {
     ours.current = v;
     onChange(v);
@@ -86,8 +92,18 @@ function ChoiceField({ choices, noun, value, onChange, label, ariaLabel, require
   );
 }
 
-/** Sample size: the standard sizes or a custom one. */
-export const SizeField = (props: ChoiceFieldProps) => <ChoiceField choices={SAMPLE_SIZES} noun="size" {...props} />;
+const withUsed = (standard: readonly string[], used: string[] | undefined) => (used?.length ? [...standard, ...used] : standard);
 
-/** Board type: the standard board types or a custom one. */
-export const BoardField = (props: ChoiceFieldProps) => <ChoiceField choices={BOARD_TYPES} noun="board type" {...props} />;
+/** Sample size: the standard sizes, then custom ones already used anywhere, or a new custom one. */
+export function SizeField(props: ChoiceFieldProps) {
+  const used = useSampleChoices().data?.sizes;
+  const choices = useMemo(() => withUsed(SAMPLE_SIZES, used), [used]);
+  return <ChoiceField choices={choices} noun="size" {...props} />;
+}
+
+/** Board type: the standard board types, then custom ones already used anywhere, or a new custom one. */
+export function BoardField(props: ChoiceFieldProps) {
+  const used = useSampleChoices().data?.boardTypes;
+  const choices = useMemo(() => withUsed(BOARD_TYPES, used), [used]);
+  return <ChoiceField choices={choices} noun="board type" {...props} />;
+}

@@ -221,6 +221,12 @@ export interface ProductFilters {
   stockStatus: StockStatus;
 }
 
+/** Custom sizes and board types already used on products or request lines, offered in the dropdowns after the standard ones. */
+export interface SampleChoices {
+  sizes: string[];
+  boardTypes: string[];
+}
+
 export interface ProductSummary {
   total: number;
   osb: number;

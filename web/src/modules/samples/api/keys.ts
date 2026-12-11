@@ -17,6 +17,7 @@ export const stKeys = {
     list: (q: object) => ['st', 'products', 'list', q] as const,
     detail: (id: string) => ['st', 'products', 'detail', id] as const,
     summary: ['st', 'products', 'summary'] as const,
+    choices: ['st', 'products', 'choices'] as const,
   },
   requests: {
     all: ['st', 'requests'] as const,

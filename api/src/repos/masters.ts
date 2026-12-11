@@ -97,6 +97,8 @@ export interface ProductRepo {
   update(id: string, patch: ProductPatch): Promise<Product | null>;
   softDelete(id: string, at: string): Promise<boolean>;
   countByBoardType(): Promise<{ boardType: Product['boardType']; count: number }[]>;
+  /** Distinct non-blank sizes and board types on live products. */
+  usedSizesAndBoards(): Promise<{ sizes: string[]; boardTypes: string[] }>;
 }
 
 // ── States and cities (st_states, st_city_master) ────────────────────

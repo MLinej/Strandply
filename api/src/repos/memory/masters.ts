@@ -102,6 +102,14 @@ export class MemoryProductRepo extends SoftTable<Product> implements ProductRepo
     for (const p of this.live()) counts.set(p.boardType, (counts.get(p.boardType) ?? 0) + 1);
     return [...counts].map(([boardType, count]) => ({ boardType, count }));
   }
+
+  async usedSizesAndBoards() {
+    const live = this.live();
+    return {
+      sizes: [...new Set(live.map((p) => p.size).filter((s): s is string => !!s?.trim()))],
+      boardTypes: [...new Set(live.map((p) => p.boardType))],
+    };
+  }
 }
 
 export class MemoryStateRepo implements StateRepo {
