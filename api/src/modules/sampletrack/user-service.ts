@@ -1,6 +1,6 @@
-import { ROLE_LABELS, ROLES, type Role } from '../../domain/access';
+import { BUILTIN_ROLES, roleLabel, type Role } from '../../domain/access';
 import { hashPassword, type Argon2Params } from '../../auth/password';
-import { conflict, forbidden, notFound } from '../../lib/errors';
+import { conflict, forbidden, notFound, validationFailed } from '../../lib/errors';
 import { isoNow, type Clock } from '../../lib/clock';
 import { newId } from '../../lib/crypto';
 import {
@@ -40,7 +40,7 @@ export const toPublicUser = (u: User): PublicUser => ({
   phone: u.phone,
   department: u.department,
   role: u.role,
-  roleLabel: ROLE_LABELS[u.role],
+  roleLabel: roleLabel(u.role),
   status: u.status,
   createdAt: u.createdAt,
   updatedAt: u.updatedAt,
@@ -75,6 +75,8 @@ export class UserService {
     private readonly activity: ActivityService,
     private readonly clock: Clock,
     private readonly argon2: Argon2Params,
+    /** Which roles exist (built-in and added ones). */
+    private readonly roles: { exists(role: Role): Promise<boolean> },
   ) {}
 
   async get(id: string): Promise<PublicUser> {
@@ -90,11 +92,11 @@ export class UserService {
 
   async stats(): Promise<UserStats> {
     const counts = await this.data.repos.users.countByRoleAndStatus();
-    const byRole = Object.fromEntries(ROLES.map((r) => [r, 0])) as Record<Role, number>;
+    const byRole: Record<Role, number> = Object.fromEntries(BUILTIN_ROLES.map((r) => [r, 0]));
     let active = 0;
     let inactive = 0;
     for (const c of counts) {
-      byRole[c.role] += c.count;
+      byRole[c.role] = (byRole[c.role] ?? 0) + c.count;
       if (c.status === 'Active') active += c.count;
       else inactive += c.count;
     }
@@ -102,7 +104,7 @@ export class UserService {
   }
 
   async create(actor: Actor, input: CreateUserInput): Promise<PublicUser> {
-    this.assertMayAssignRole(actor, input.role);
+    await this.assertMayAssignRole(actor, input.role);
     const passwordHash = await hashPassword(input.password, this.argon2);
     const at = isoNow(this.clock);
     return this.withUniqueUsername(() =>
@@ -125,7 +127,7 @@ export class UserService {
           action: 'Create',
           entityType: 'user',
           entityId: user.id,
-          details: `Created user ${user.username} (${ROLE_LABELS[user.role]}, ${user.status})`,
+          details: `Created user ${user.username} (${roleLabel(user.role)}, ${user.status})`,
         });
         return toPublicUser(user);
       }),
@@ -141,7 +143,7 @@ export class UserService {
         const target = await tx.users.getById(id);
         if (!target) throw notFound('User');
         this.assertMayManage(actor, target);
-        if (input.role !== undefined) this.assertMayAssignRole(actor, input.role);
+        if (input.role !== undefined && input.role !== target.role) await this.assertMayAssignRole(actor, input.role);
 
         const nextRole = input.role ?? target.role;
         const nextStatus = input.status ?? target.status;
@@ -200,7 +202,7 @@ export class UserService {
         action: 'Delete',
         entityType: 'user',
         entityId: id,
-        details: `Deleted user ${target.username} (${ROLE_LABELS[target.role]})`,
+        details: `Deleted user ${target.username} (${roleLabel(target.role)})`,
       });
     });
   }
@@ -212,11 +214,12 @@ export class UserService {
     }
   }
 
-  /** Only a superadmin may give out the superadmin role. */
-  private assertMayAssignRole(actor: Actor, role: Role) {
+  /** The role must exist, and only a superadmin may give out the superadmin role. */
+  private async assertMayAssignRole(actor: Actor, role: Role) {
     if (role === 'superadmin' && actor.role !== 'superadmin') {
       throw forbidden('superadmin_only', 'Only a Super Admin can assign the Super Admin role');
     }
+    if (!(await this.roles.exists(role))) throw validationFailed('Invalid input', [{ path: 'role', message: 'Unknown role' }]);
   }
 
   /**

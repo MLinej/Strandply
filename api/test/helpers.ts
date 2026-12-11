@@ -3,7 +3,7 @@ import { postgresDataLayer, usePostgres } from './pg-backend';
 import { hashPassword, TEST_ARGON2 } from '../src/auth/password';
 import { SESSION_COOKIE } from '../src/auth/session-middleware';
 import type { AppConfig } from '../src/config';
-import { ROLES, type Role } from '../src/domain/access';
+import { BUILTIN_ROLES, type Role } from '../src/domain/access';
 import type { Courier, Party, Product } from '../src/contracts/sampletrack';
 import type { Vendor, VendorCategory } from '../src/contracts/vendors';
 import type { PurchaseEntry, PurchaseOrder, PurchaseReturn } from '../src/contracts/purchase';
@@ -47,7 +47,7 @@ export const passwordFor = (username: string) => `pw-${username}-123`;
 
 /** One user per role, named after the role, plus a spare dispatch user called "victim". */
 export async function seedUsers(at = T0.toISOString()): Promise<User[]> {
-  const names: [string, Role][] = [...ROLES.map((r) => [r, r] as [string, Role]), ['victim', 'dispatch']];
+  const names: [string, Role][] = [...BUILTIN_ROLES.map((r) => [r, r] as [string, Role]), ['victim', 'dispatch']];
   return Promise.all(
     names.map(async ([username, role]) => ({
       id: `u-${username}`,

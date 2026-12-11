@@ -1,5 +1,5 @@
 import type { Context, MiddlewareHandler } from 'hono';
-import { ROLE_LABELS, type ActionKey, type PageKey } from '../domain/access';
+import { roleLabel, type ActionKey, type PageKey } from '../domain/access';
 import type { AppEnv, AuthContext } from '../env';
 import { forbidden, unauthenticated } from '../lib/errors';
 
@@ -19,7 +19,7 @@ export function requirePage(page: PageKey): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const auth = requireAuthContext(c);
     if (!auth.permissions.pages.includes(page)) {
-      throw forbidden('page_forbidden', `${ROLE_LABELS[auth.user.role]} cannot access ${page}`);
+      throw forbidden('page_forbidden', `${roleLabel(auth.user.role)} cannot access ${page}`);
     }
     await next();
   };
@@ -30,7 +30,7 @@ export function requireAnyPage(pages: PageKey[]): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const auth = requireAuthContext(c);
     if (!pages.some((p) => auth.permissions.pages.includes(p))) {
-      throw forbidden('page_forbidden', `${ROLE_LABELS[auth.user.role]} cannot access ${pages.join(' or ')}`);
+      throw forbidden('page_forbidden', `${roleLabel(auth.user.role)} cannot access ${pages.join(' or ')}`);
     }
     await next();
   };
@@ -40,7 +40,7 @@ export function requireAction(action: ActionKey): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const auth = requireAuthContext(c);
     if (!auth.permissions.actions.includes(action)) {
-      throw forbidden('action_forbidden', `${ROLE_LABELS[auth.user.role]} cannot ${action}`);
+      throw forbidden('action_forbidden', `${roleLabel(auth.user.role)} cannot ${action}`);
     }
     await next();
   };

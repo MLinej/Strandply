@@ -5,7 +5,7 @@ import type {
   PartyFilters,
   PartyView,
 } from '../../../contracts/sampletrack';
-import { ROLE_LABELS, type Role } from '../../../domain/access';
+import { roleLabel, type Role } from '../../../domain/access';
 import { HttpError, notFound, validationFailed } from '../../../lib/errors';
 import { isoNow, type Clock } from '../../../lib/clock';
 import { newId } from '../../../lib/crypto';
@@ -46,7 +46,7 @@ export class PartyService {
 
   async assignees(): Promise<AssigneeOption[]> {
     const users = await this.data.repos.users.listActiveByRoles(ASSIGNEE_ROLES);
-    return users.map((u) => ({ id: u.id, name: u.name, role: ROLE_LABELS[u.role] }));
+    return users.map((u) => ({ id: u.id, name: u.name, role: roleLabel(u.role) }));
   }
 
   async create(actor: Actor, input: PartyCreate, { force = false } = {}): Promise<PartyView> {

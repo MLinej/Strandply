@@ -1,4 +1,4 @@
-import { ROLE_LABELS } from '../../domain/access';
+import { roleLabel } from '../../domain/access';
 import { forbidden, validationFailed } from '../../lib/errors';
 import { isoNow, type Clock } from '../../lib/clock';
 import { newId } from '../../lib/crypto';
@@ -26,7 +26,7 @@ export class ActivityService {
       id: newId(),
       userId: actor?.id ?? null,
       userName: actor?.name ?? null,
-      userRole: actor ? ROLE_LABELS[actor.role] : null,
+      userRole: actor ? roleLabel(actor.role) : null,
       action: input.action,
       entityType: input.entityType ?? null,
       entityId: input.entityId ?? null,

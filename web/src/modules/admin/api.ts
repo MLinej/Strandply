@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import type {
   ActivityEntryView,
   ActivityFeedFilters,
+  NewRoleInput,
   PublicUser,
   RoleKey,
   RolePermissionsView,
@@ -80,6 +81,27 @@ export function useSaveRolePermissions() {
       api<RolePermissionsView>(`${ST}/role-permissions/${role}`, { method: 'PUT', body: permissions }),
     onSuccess: invalidate,
   });
+}
+
+/** Superadmin only. Name taken or too short → 422 on `label`. */
+export function useCreateRole() {
+  const invalidate = useInvalidate(adminKeys.roles, adminKeys.activity);
+  return useMutation({ mutationFn: (input: NewRoleInput) => api<RolePermissionsView>(`${ST}/roles`, { method: 'POST', body: input }), onSuccess: invalidate });
+}
+
+/** Superadmin only; built-in roles keep their names. */
+export function useRenameRole() {
+  const invalidate = useInvalidate(adminKeys.roles, adminKeys.activity, adminKeys.users, ME_KEY);
+  return useMutation({
+    mutationFn: ({ role, label }: { role: RoleKey; label: string }) => api<RolePermissionsView>(`${ST}/roles/${role}`, { method: 'PATCH', body: { label } }),
+    onSuccess: invalidate,
+  });
+}
+
+/** Superadmin only; a role users still have → ApiError 'role_in_use'. */
+export function useDeleteRole() {
+  const invalidate = useInvalidate(adminKeys.roles, adminKeys.activity);
+  return useMutation({ mutationFn: (role: RoleKey) => api<void>(`${ST}/roles/${role}`, { method: 'DELETE' }), onSuccess: invalidate });
 }
 
 export function useResetRolePermissions() {

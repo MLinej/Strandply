@@ -106,10 +106,11 @@ export function createServices({ data, config, clock = systemClock, blobs = new 
   const crmRecords = new CrmRecordService(data, activity, clock);
   const crmFlow = new CrmWorkflowService(data, crmRecords, activity, clock);
   const freight = new FreightService(data, activity, clock);
+  const permissions = new PermissionService(data, activity, clock, config.permissionCacheMs);
   return {
     activity,
-    permissions: new PermissionService(data, activity, clock, config.permissionCacheMs),
-    users: new UserService(data, activity, clock, config.argon2),
+    permissions,
+    users: new UserService(data, activity, clock, config.argon2, permissions),
     auth: new AuthService(data, activity, clock, config),
     parties: new PartyService(data, activity, clock),
     couriers: new CourierService(data, activity, clock),

@@ -1,5 +1,5 @@
 // Sessions, role permissions, activity log, settings and document counters on PostgreSQL.
-import { ROLES, type Role } from '../../domain/access';
+import { BUILTIN_ROLES, type Role } from '../../domain/access';
 import type { Setting } from '../../contracts/sampletrack';
 import type { ActivityEntry, ActivityFilters, ActivityRepo } from '../activity';
 import type { RolePermissionRepo, RolePermissionsRow } from '../role-permissions';
@@ -44,14 +44,15 @@ export class PgSessionRepo implements SessionRepo {
   }
 }
 
-const RP_COLS = ['role', 'permissions', 'locked', 'created_at', 'updated_at', 'updated_by'];
+const RP_COLS = ['role', 'label', 'permissions', 'locked', 'created_at', 'updated_at', 'updated_by'];
 
 export class PgRolePermissionRepo implements RolePermissionRepo {
   constructor(private readonly db: Db) {}
 
   async listAll() {
     const sql = this.db();
-    return [...(await sql<RolePermissionsRow[]>`SELECT ${sql(RP_COLS)} FROM st_role_permissions WHERE deleted_at IS NULL ORDER BY array_position(${ROLES as unknown as string[]}::text[], role)`)];
+    return [...(await sql<RolePermissionsRow[]>`SELECT ${sql(RP_COLS)} FROM st_role_permissions WHERE deleted_at IS NULL
+      ORDER BY array_position(${BUILTIN_ROLES as unknown as string[]}::text[], role) NULLS LAST, lower(coalesce(label, role))`)];
   }
 
   async get(role: Role) {
@@ -64,12 +65,17 @@ export class PgRolePermissionRepo implements RolePermissionRepo {
   async upsert(row: RolePermissionsRow) {
     const sql = this.db();
     const [r] = await sql<RolePermissionsRow[]>`
-      INSERT INTO st_role_permissions (role, permissions, locked, created_at, updated_at, updated_by)
-      VALUES (${row.role}, ${sql.json(row.permissions as never)}, ${row.locked}, ${row.createdAt}, ${row.updatedAt}, ${row.updatedBy})
-      ON CONFLICT (role) DO UPDATE SET permissions = EXCLUDED.permissions, locked = EXCLUDED.locked, updated_at = EXCLUDED.updated_at,
-        updated_by = EXCLUDED.updated_by, deleted_at = NULL
+      INSERT INTO st_role_permissions (role, label, permissions, locked, created_at, updated_at, updated_by)
+      VALUES (${row.role}, ${row.label}, ${sql.json(row.permissions as never)}, ${row.locked}, ${row.createdAt}, ${row.updatedAt}, ${row.updatedBy})
+      ON CONFLICT (role) DO UPDATE SET label = EXCLUDED.label, permissions = EXCLUDED.permissions, locked = EXCLUDED.locked,
+        updated_at = EXCLUDED.updated_at, updated_by = EXCLUDED.updated_by, deleted_at = NULL
       RETURNING ${sql(RP_COLS)}`;
     return r!;
+  }
+
+  async remove(role: Role, at: string) {
+    const sql = this.db();
+    return (await sql`UPDATE st_role_permissions SET deleted_at = ${at}, updated_at = ${at} WHERE role = ${role} AND deleted_at IS NULL`).count > 0;
   }
 }
 

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ROLES } from '../../../domain/access';
+import { ROLE_KEY_RE } from '../../../domain/access';
 import { policy, requireAuthContext } from '../../../auth/guards';
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../../../auth/password';
 import { SecureRouter } from '../../../auth/secure-router';
@@ -31,7 +31,7 @@ const createBody = z.object({
   email,
   phone: optionalText(20),
   department: optionalText(100),
-  role: z.enum(ROLES),
+  role: z.string().regex(ROLE_KEY_RE),
   status: z.enum(USER_STATUSES).default('Active'),
   password,
 });
@@ -42,7 +42,7 @@ const updateBody = z.object({
   email: email.optional(),
   phone: optionalText(20).optional(),
   department: optionalText(100).optional(),
-  role: z.enum(ROLES).optional(),
+  role: z.string().regex(ROLE_KEY_RE).optional(),
   status: z.enum(USER_STATUSES).optional(),
   // Blank or missing keeps the current password.
   password: z.union([z.literal(''), password]).nullish(),
@@ -50,7 +50,7 @@ const updateBody = z.object({
 
 const listQuery = z.object({
   ...paging,
-  role: z.enum(ROLES).optional(),
+  role: z.string().regex(ROLE_KEY_RE).optional(),
   status: z.enum(USER_STATUSES).optional(),
   sort: z.string().max(30).optional(),
 });

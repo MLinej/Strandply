@@ -2,7 +2,7 @@
 // Decided 2026-12-07: real people only (generic shared accounts are skipped), passwords kept but argon2-hashed,
 // and old roles with no equivalent (production, stock, erp…) come in as Management, inactive, for the admin to set.
 import { hashPassword } from '../auth/password';
-import { ROLES, type Role } from '../domain/access';
+import { BUILTIN_ROLES, type Role } from '../domain/access';
 import { newId } from '../lib/crypto';
 import { listAll, type ImportContext } from './context';
 import type { LegacyRow } from './source';
@@ -59,7 +59,7 @@ export async function importUsers(ctx: ImportContext, hash: (pw: string) => Prom
     }
 
     const legacyRole = (text(u.role) ?? '').toLowerCase();
-    const known = (ROLES as readonly string[]).includes(legacyRole);
+    const known = (BUILTIN_ROLES as readonly string[]).includes(legacyRole);
     const role: Role = known ? (legacyRole as Role) : 'management';
     const active = known && (text(u.status) ?? 'Active').toLowerCase() !== 'inactive';
     const password = typeof u.password === 'string' && u.password.length > 0 ? u.password : null;

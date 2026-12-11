@@ -1,6 +1,6 @@
 import { Lock, Pencil, Plus, Search, Trash2, Unlock, Users } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
-import { ROLE_KEYS, type PublicUser, type RoleKey, type UserInput } from '@contracts/admin';
+import { BUILTIN_ROLE_KEYS, type BuiltinRoleKey, type PublicUser, type RoleKey, type UserInput } from '@contracts/admin';
 import { useSession } from '@/app/session';
 import { Button, DataTable, EmptyState, Input, KpiTile, MenuItem, MenuSeparator, Modal, Pagination, Select, StatusPill, useToast, type Column } from '@/components/ui';
 import { formatDate } from '@/lib/format';
@@ -10,22 +10,28 @@ import { useSearchParam, useUrlState } from '../samples/ui/list-state';
 import { PageHeader } from '../samples/ui/PageHeader';
 import { RowMenu, runAndClose } from '../samples/ui/RowMenu';
 import { sortMapping } from '../samples/ui/table-sort';
-import { useDeleteUser, useSaveUser, useToggleUserStatus, useUsers, useUserStats } from './api';
+import { useDeleteUser, useRolePermissions, useSaveUser, useToggleUserStatus, useUsers, useUserStats } from './api';
 
-export const ROLE_LABEL: Record<RoleKey, string> = {
+const ROLE_LABEL: Record<BuiltinRoleKey, string> = {
   superadmin: 'Super Admin',
   admin: 'Admin',
   dispatch: 'Dispatch Dept',
   marketing: 'Marketing',
   management: 'Management',
 };
-const ROLE_NOTE: Record<RoleKey, string> = {
+const ROLE_NOTE: Record<string, string> = {
   superadmin: 'Everything, including role permissions',
   admin: 'Manage all records and users',
   dispatch: 'Dispatches, tracking and couriers',
   marketing: 'Requests, parties and products',
   management: 'Dashboard and reports, read-only',
 };
+/** Built-in roles, then the ones a Super Admin added on Roles & permissions. */
+function useRoleOptions(): { value: RoleKey; label: string }[] {
+  const roles = useRolePermissions();
+  return roles.data ? roles.data.map((r) => ({ value: r.role, label: r.label })) : BUILTIN_ROLE_KEYS.map((r) => ({ value: r, label: ROLE_LABEL[r] }));
+}
+
 const PAGE_SIZE = 10;
 const SORT = sortMapping({ name: 'name', username: 'username', role: 'role', status: 'status', created: 'createdAt' });
 
@@ -45,7 +51,7 @@ function UserForm({ open, user, onClose }: { open: boolean; user: PublicUser | n
   }, [open, user]);
   const set = <K extends keyof Form>(k: K) => (v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
   // Only a Super Admin can give out the Super Admin role.
-  const roles = ROLE_KEYS.filter((r) => r !== 'superadmin' || me.isSuperadmin || user?.role === 'superadmin');
+  const roles = useRoleOptions().filter((r) => r.value !== 'superadmin' || me.isSuperadmin || user?.role === 'superadmin');
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -102,7 +108,7 @@ function UserForm({ open, user, onClose }: { open: boolean; user: PublicUser | n
         <Input label="Phone" value={f.phone} onChange={(e) => set('phone')(e.target.value)} />
         <Input label="Department" placeholder="Sales, Operations…" value={f.department} onChange={(e) => set('department')(e.target.value)} />
         <Select label="Status" options={[{ value: 'Active', label: 'Active' }, { value: 'Inactive', label: 'Inactive' }]} value={f.status} onChange={(e) => set('status')(e.target.value as Form['status'])} disabled={user?.id === me.id} hint={user?.id === me.id ? 'You can’t deactivate yourself.' : undefined} />
-        <Select label="Role" options={roles.map((r) => ({ value: r, label: ROLE_LABEL[r] }))} value={f.role} onChange={(e) => set('role')(e.target.value as RoleKey)} hint={ROLE_NOTE[f.role]} />
+        <Select label="Role" options={roles} value={f.role} onChange={(e) => set('role')(e.target.value)} hint={ROLE_NOTE[f.role] ?? 'Access set on Roles & permissions'} />
         <Input
           label="Password"
           type="password"
@@ -123,6 +129,7 @@ export function UsersPage() {
   const toast = useToast();
   const { user: me, canDo } = useSession();
   const url = useUrlState(['role', 'status'] as const);
+  const roleOptions = useRoleOptions();
   const [search, setSearch] = useSearchParam(url);
   const list = useUsers({
     q: url.q || undefined,
@@ -232,16 +239,16 @@ export function UsersPage() {
       {stats && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
           <KpiTile variant="compact" label="Users" value={stats.total} meta={`${stats.active} active · ${stats.inactive} inactive`} />
-          {ROLE_KEYS.map((r) => (
+          {roleOptions.map(({ value: r, label }) => (
             <button key={r} type="button" className="flex text-left [&>*]:flex-1" onClick={() => url.set({ role: url.values.role === r ? null : r })} aria-pressed={url.values.role === r}>
-              <KpiTile variant="compact" label={ROLE_LABEL[r]} value={stats.byRole[r]} className={url.values.role === r ? 'border-primary-border' : undefined} />
+              <KpiTile variant="compact" label={label} value={stats.byRole[r] ?? 0} className={url.values.role === r ? 'border-primary-border' : undefined} />
             </button>
           ))}
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2.5">
         <Input aria-label="Search users" icon={Search} placeholder="Name, username, email or phone" value={search} onChange={(e) => setSearch(e.target.value)} containerClassName="w-[300px]" />
-        <Select aria-label="Role" placeholder="All roles" options={ROLE_KEYS.map((r) => ({ value: r, label: ROLE_LABEL[r] }))} value={url.values.role} onChange={(e) => url.set({ role: e.target.value })} containerClassName="w-[180px]" />
+        <Select aria-label="Role" placeholder="All roles" options={roleOptions} value={url.values.role} onChange={(e) => url.set({ role: e.target.value })} containerClassName="w-[180px]" />
         <Select aria-label="Status" placeholder="Any status" options={[{ value: 'Active', label: 'Active' }, { value: 'Inactive', label: 'Inactive' }]} value={url.values.status} onChange={(e) => url.set({ status: e.target.value })} containerClassName="w-[150px]" />
       </div>
       <DataTable

@@ -156,6 +156,7 @@ export function runRepoContract(name: string, makeEmpty: DataLayerFactory) {
         const { repos } = await makeEmpty();
         const row = (role: 'admin' | 'dispatch', ts: string) => ({
           role,
+          label: null,
           permissions: DEFAULT_ROLE_PERMISSIONS[role],
           locked: false,
           createdAt: ts,
@@ -178,6 +179,22 @@ export function runRepoContract(name: string, makeEmpty: DataLayerFactory) {
           permissions: { pages: ['dashboard'], actions: [], widgets: [] },
         });
         expect(await repos.rolePermissions.get('marketing')).toBeNull();
+
+        // Added roles come after the built-in ones, by name, and can be removed.
+        await repos.rolePermissions.upsert({ ...row('admin', at(2)), role: 'stores_team', label: 'Stores Team' });
+        await repos.rolePermissions.upsert({ ...row('admin', at(2)), role: 'accounts', label: 'Accounts' });
+        expect((await repos.rolePermissions.listAll()).map((r) => [r.role, r.label])).toEqual([
+          ['admin', null],
+          ['dispatch', null],
+          ['accounts', 'Accounts'],
+          ['stores_team', 'Stores Team'],
+        ]);
+        expect(await repos.rolePermissions.remove('accounts', at(3))).toBe(true);
+        expect(await repos.rolePermissions.remove('accounts', at(4))).toBe(false);
+        expect(await repos.rolePermissions.get('accounts')).toBeNull();
+        // Re-adding a removed key brings it back.
+        await repos.rolePermissions.upsert({ ...row('admin', at(5)), role: 'accounts', label: 'Accounts' });
+        expect((await repos.rolePermissions.get('accounts'))?.label).toBe('Accounts');
       });
     });
 

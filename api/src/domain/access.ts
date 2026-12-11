@@ -9,10 +9,23 @@
 // complaints_* from Complaint Registration (docs/complaints-spec.md §2), dwpas_* from DWPAS (docs/dwpas-spec.md §2),
 // hub_* from the Reports Hub (docs/hub-spec.md §2).
 
-export const ROLES = ['superadmin', 'admin', 'dispatch', 'marketing', 'management'] as const;
-export type Role = (typeof ROLES)[number];
+/**
+ * The built-in roles. Their keys carry behaviour (superadmin is locked to everything, admin sees every ERP
+ * module, marketing can be assigned parties), so they can't be renamed or deleted.
+ */
+export const BUILTIN_ROLES = ['superadmin', 'admin', 'dispatch', 'marketing', 'management'] as const;
+export type BuiltinRole = (typeof BUILTIN_ROLES)[number];
 
-export const ROLE_LABELS: Record<Role, string> = {
+/**
+ * A role key: a built-in one or one a Super Admin added on Roles & permissions (stored in
+ * st_role_permissions with its label). A custom role's access comes only from its permission set.
+ */
+export type Role = string;
+
+/** Keys of roles a Super Admin adds: made from the name, lowercase letters, digits and _. */
+export const ROLE_KEY_RE = /^[a-z][a-z0-9_]{1,39}$/;
+
+export const ROLE_LABELS: Record<BuiltinRole, string> = {
   superadmin: 'Super Admin',
   admin: 'Admin',
   dispatch: 'Dispatch Dept',
@@ -142,7 +155,7 @@ export const FULL_PERMISSIONS: PermissionSet = {
   widgets: [...WIDGET_KEYS],
 };
 
-export const DEFAULT_ROLE_PERMISSIONS: Record<Role, PermissionSet> = {
+export const DEFAULT_ROLE_PERMISSIONS: Record<BuiltinRole, PermissionSet> = {
   superadmin: FULL_PERMISSIONS,
   admin: FULL_PERMISSIONS,
   dispatch: {
@@ -165,8 +178,23 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, PermissionSet> = {
 /** The superadmin row can't be edited, and superadmin always gets FULL_PERMISSIONS. */
 export const LOCKED_ROLES: readonly Role[] = ['superadmin'];
 
-export function isRole(value: unknown): value is Role {
-  return typeof value === 'string' && (ROLES as readonly string[]).includes(value);
+export function isBuiltinRole(value: unknown): value is BuiltinRole {
+  return typeof value === 'string' && (BUILTIN_ROLES as readonly string[]).includes(value);
+}
+
+/** A role a Super Admin added starts with no access until its permissions are ticked. */
+export const NO_PERMISSIONS: PermissionSet = { pages: [], actions: [], widgets: [] };
+
+// Labels of the roles a Super Admin added, kept current by the PermissionService whenever it loads or
+// changes the role list (every signed-in request resolves permissions through it first).
+let customLabels = new Map<string, string>();
+export function setCustomRoleLabels(labels: Map<string, string>): void {
+  customLabels = new Map(labels);
+}
+
+/** The name shown for a role: built-in, then added, then the key itself (a role that was deleted). */
+export function roleLabel(role: Role): string {
+  return isBuiltinRole(role) ? ROLE_LABELS[role] : (customLabels.get(role) ?? role);
 }
 
 /** Removes duplicates and sorts keys into canonical order, so stored sets compare equal. */

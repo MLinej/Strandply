@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { buildSeed } from '../src/seed';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_ROLE_PERMISSIONS, FULL_PERMISSIONS, LOCKED_ROLES, normalizePermissionSet, ROLES, type PermissionSet } from '../src/domain/access';
+import { DEFAULT_ROLE_PERMISSIONS, FULL_PERMISSIONS, LOCKED_ROLES, normalizePermissionSet, BUILTIN_ROLES, type PermissionSet } from '../src/domain/access';
 import { makeTestApp, testClock } from './helpers';
 
 const RP = '/api/sampletrack/role-permissions';
@@ -92,9 +92,88 @@ describe('role permissions', () => {
     const { rows } = await t.data.repos.activity.list({ filters: { action: 'PermissionChange' }, sort: 'createdAt' });
     expect(rows.map((r) => r.details)).toEqual([
       'Updated Dispatch Dept permissions: +pages: reports; -actions: print; -widgets: delivered, delayed',
-      'Reset all role permissions to defaults',
+      'Reset the built-in role permissions to defaults',
     ]);
     expect(rows[0]).toMatchObject({ userName: 'Superadmin User', userRole: 'Super Admin', entityId: 'dispatch' });
+  });
+});
+
+describe('custom roles', () => {
+  const R = '/api/sampletrack/roles';
+
+  it('a Super Admin adds a role (empty or copied), users can be given it, and it grants only its permissions', async () => {
+    const t = await makeTestApp();
+    const su = await t.login('superadmin');
+    const add = await t.request('POST', R, { cookie: su, body: { label: '  Stores   Team ' } });
+    expect(add.status).toBe(201);
+    expect(await add.json()).toMatchObject({ role: 'stores_team', label: 'Stores Team', builtIn: false, locked: false, userCount: 0, permissions: { pages: [], actions: [], widgets: [] } });
+
+    const copy = await (await t.request('POST', R, { cookie: su, body: { label: 'Dispatch Helpers', copyFrom: 'dispatch' } })).json();
+    expect(copy.permissions).toEqual(DEFAULT_ROLE_PERMISSIONS.dispatch);
+
+    const { rows } = await (await t.request('GET', RP, { cookie: su })).json();
+    expect(rows.map((r: { role: string }) => r.role)).toEqual(['superadmin', 'admin', 'dispatch', 'marketing', 'management', 'dispatch_helpers', 'stores_team']);
+
+    // Give it the reports page, create a user with it, and sign in as them.
+    await t.request('PUT', `${RP}/stores_team`, { cookie: su, body: { pages: ['dashboard', 'reports'], actions: [], widgets: [] } });
+    const user = await t.request('POST', '/api/sampletrack/users', {
+      cookie: su,
+      body: { username: 'storeguy', name: 'Store Guy', role: 'stores_team', password: 'pw-storeguy-123' },
+    });
+    expect(user.status).toBe(201);
+    expect((await user.json()).roleLabel).toBe('Stores Team');
+    const sg = await t.login('storeguy');
+    const me = await (await t.request('GET', '/api/me', { cookie: sg })).json();
+    expect(me).toMatchObject({ role: 'stores_team', roleLabel: 'Stores Team', isSuperadmin: false, permissions: { pages: ['dashboard', 'reports'] } });
+    expect(me.erp.permissions).not.toContain('*');
+    expect((await t.request('GET', '/api/sampletrack/reports/pending', { cookie: sg })).status).toBe(200);
+    expect((await t.request('GET', '/api/sampletrack/users', { cookie: sg })).status).toBe(403);
+    expect((await t.request('GET', '/api/sampletrack/users/stats', { cookie: su })).status).toBe(200);
+  });
+
+  it('names must be unique (case and spaces ignored) and 2–40 characters; unknown roles are refused', async () => {
+    const t = await makeTestApp();
+    const su = await t.login('superadmin');
+    expect((await t.request('POST', R, { cookie: su, body: { label: 'dispatch  dept' } })).status).toBe(422); // a built-in name
+    expect((await t.request('POST', R, { cookie: su, body: { label: 'X' } })).status).toBe(422);
+    expect((await t.request('POST', R, { cookie: su, body: { label: 'Accounts', copyFrom: 'ghost' } })).status).toBe(422);
+    // A name that slugs to a built-in key gets a different key.
+    const admin2 = await (await t.request('POST', R, { cookie: su, body: { label: 'Admin!' } })).json();
+    expect(admin2.role).toBe('admin_2');
+    const bad = await t.request('POST', '/api/sampletrack/users', { cookie: su, body: { username: 'x1', name: 'X One', role: 'ghost', password: 'pw-x1-12345' } });
+    expect(bad.status).toBe(422);
+  });
+
+  it('rename keeps the key; built-in roles cannot be renamed or deleted; a role in use cannot be deleted', async () => {
+    const t = await makeTestApp();
+    const su = await t.login('superadmin');
+    await t.request('POST', R, { cookie: su, body: { label: 'Accounts' } });
+    const renamed = await t.request('PATCH', `${R}/accounts`, { cookie: su, body: { label: 'Accounts Team' } });
+    expect(await renamed.json()).toMatchObject({ role: 'accounts', label: 'Accounts Team' });
+    expect((await t.request('PATCH', `${R}/dispatch`, { cookie: su, body: { label: 'Shipping' } })).status).toBe(403);
+    expect((await t.request('DELETE', `${R}/marketing`, { cookie: su })).status).toBe(403);
+
+    await t.request('POST', '/api/sampletrack/users', { cookie: su, body: { username: 'acc1', name: 'Acc One', role: 'accounts', password: 'pw-acc1-12345' } });
+    const inUse = await t.request('DELETE', `${R}/accounts`, { cookie: su });
+    expect(inUse.status).toBe(409);
+    expect((await inUse.json()).error.code).toBe('role_in_use');
+
+    const { rows: users } = await (await t.request('GET', '/api/sampletrack/users?role=accounts', { cookie: su })).json();
+    await t.request('PATCH', `/api/sampletrack/users/${users[0].id}`, { cookie: su, body: { role: 'dispatch' } });
+    expect((await t.request('DELETE', `${R}/accounts`, { cookie: su })).status).toBe(204);
+    const { rows } = await (await t.request('GET', RP, { cookie: su })).json();
+    expect(rows.map((r: { role: string }) => r.role)).not.toContain('accounts');
+    expect((await t.request('PUT', `${RP}/accounts`, { cookie: su, body: { pages: [], actions: [], widgets: [] } })).status).toBe(404);
+
+    const log = await t.data.repos.activity.list({ filters: { entityType: 'role_permissions' }, sort: 'createdAt' });
+    // Same timestamp (frozen test clock), so compare without order.
+    expect(log.rows.map((r) => r.details).sort()).toEqual(['Added role Accounts', 'Deleted role Accounts Team', 'Renamed role Accounts to Accounts Team']);
+  });
+
+  it('only a Super Admin can add, rename or delete roles', async () => {
+    const t = await makeTestApp();
+    const admin = await t.login('admin');
+    expect((await t.request('POST', R, { cookie: admin, body: { label: 'Accounts' } })).status).toBe(403);
   });
 });
 
@@ -108,7 +187,7 @@ describe('SQL seed stays in sync with the code defaults', () => {
     const rows = [...referenceSql().matchAll(/^\s+\('(\w+)', '(\{.*\})', (true|false), NULL, NULL, NULL\)[,;]$/gm)].map(
       (m) => [m[1]!, normalizePermissionSet(JSON.parse(sqlString(m[2]!)) as PermissionSet), m[3] === 'true'] as const,
     );
-    expect(rows).toEqual(ROLES.map((r) => [r, DEFAULT_ROLE_PERMISSIONS[r], LOCKED_ROLES.includes(r)]));
+    expect(rows).toEqual(BUILTIN_ROLES.map((r) => [r, DEFAULT_ROLE_PERMISSIONS[r], LOCKED_ROLES.includes(r)]));
   });
 });
 

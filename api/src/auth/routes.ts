@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ROLE_LABELS } from '../domain/access';
+import { roleLabel } from '../domain/access';
 import { erpPermissions, FIRMS } from './erp-permissions';
 import type { AuthContext } from '../env';
 import { parseJson } from '../lib/validate';
@@ -20,7 +20,7 @@ export function mePayload(auth: AuthContext) {
   return {
     user: toPublicUser(auth.user),
     role: auth.user.role,
-    roleLabel: ROLE_LABELS[auth.user.role],
+    roleLabel: roleLabel(auth.user.role),
     isSuperadmin: auth.user.role === 'superadmin',
     permissions: { pages, actions, widgets },
     /** ERP-wide permission strings for the web shell (sidebar, routes). */

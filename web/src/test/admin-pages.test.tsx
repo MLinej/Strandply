@@ -45,6 +45,8 @@ const perms = (role: RolePermissionsView['role'], pages: string[], locked = fals
   role,
   label: role,
   locked,
+  builtIn: true,
+  userCount: 0,
   permissions: { pages, actions: [], widgets: [] },
   updatedAt: null,
   updatedBy: null,

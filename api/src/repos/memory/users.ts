@@ -1,4 +1,4 @@
-import { ROLES, type Role } from '../../domain/access';
+import type { Role } from '../../domain/access';
 import { UniqueViolationError, type ListQuery } from '../types';
 import { USER_STATUSES, type NewUser, type User, type UserFilters, type UserPatch, type UserRepo } from '../users';
 import { listRows } from './list';
@@ -81,7 +81,7 @@ export class MemoryUserRepo implements UserRepo {
 
   async countByRoleAndStatus() {
     const live = this.live();
-    return ROLES.flatMap((role) =>
+    return [...new Set(live.map((u) => u.role))].flatMap((role) =>
       USER_STATUSES.map((status) => ({
         role,
         status,

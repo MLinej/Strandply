@@ -1,8 +1,11 @@
 // Admin wire types (users, roles, activity), shared with the web app. Import type only.
 import type { PermissionSetView } from './session';
 
-export const ROLE_KEYS = ['superadmin', 'admin', 'dispatch', 'marketing', 'management'] as const;
-export type RoleKey = (typeof ROLE_KEYS)[number];
+/** The built-in roles; a Super Admin can add more on Roles & permissions. */
+export const BUILTIN_ROLE_KEYS = ['superadmin', 'admin', 'dispatch', 'marketing', 'management'] as const;
+export type BuiltinRoleKey = (typeof BUILTIN_ROLE_KEYS)[number];
+/** A built-in role key or the key of an added role (lowercase letters, digits and _). */
+export type RoleKey = string;
 
 export const PAGE_KEYS = [
   'dashboard',
@@ -124,10 +127,20 @@ export interface UserFilters {
   status: 'Active' | 'Inactive';
 }
 
+export interface NewRoleInput {
+  label: string;
+  /** Start from this role's permissions (none when left out). */
+  copyFrom?: RoleKey | null;
+}
+
 export interface RolePermissionsView {
   role: RoleKey;
   label: string;
   locked: boolean;
+  /** Built-in roles can't be renamed or deleted. */
+  builtIn: boolean;
+  /** Users (active or not) with this role; a role in use can't be deleted. */
+  userCount: number;
   permissions: PermissionSetView;
   updatedAt: string | null;
   updatedBy: string | null;

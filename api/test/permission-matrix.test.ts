@@ -2,10 +2,10 @@
 // The table below is written out by hand on purpose. A coverage test checks that it lists
 // every registered route, so a new endpoint can't ship without a matrix row.
 import { describe, expect, it } from 'vitest';
-import { ROLES, type Role } from '../src/domain/access';
+import { BUILTIN_ROLES, type Role } from '../src/domain/access';
 import { makeTestApp } from './helpers';
 
-const ALL: Role[] = [...ROLES];
+const ALL: Role[] = [...BUILTIN_ROLES];
 const ADMINS: Role[] = ['superadmin', 'admin'];
 const SUPER: Role[] = ['superadmin'];
 const PARTY_ROLES: Role[] = ['superadmin', 'admin', 'marketing']; // parties/products page (+edit)
@@ -74,6 +74,9 @@ const CASES: Case[] = [
     ok: 200,
   },
   { method: 'POST', route: '/api/sampletrack/role-permissions/reset', path: '/api/sampletrack/role-permissions/reset', allowed: SUPER, ok: 200 },
+  { method: 'POST', route: '/api/sampletrack/roles', path: '/api/sampletrack/roles', body: { label: 'Accounts Team' }, allowed: SUPER, ok: 201 },
+  { method: 'PATCH', route: '/api/sampletrack/roles/:role', path: '/api/sampletrack/roles/no_such_role', body: { label: 'Stores Crew' }, allowed: SUPER, ok: 404 }, // past the guard; role-permissions.test.ts covers the rest
+  { method: 'DELETE', route: '/api/sampletrack/roles/:role', path: '/api/sampletrack/roles/no_such_role', allowed: SUPER, ok: 404 },
 
   { method: 'GET', route: '/api/sampletrack/activity', path: '/api/sampletrack/activity', allowed: ADMINS, ok: 200 },
   {
@@ -841,7 +844,7 @@ const PUBLIC_ROUTES = new Set(['POST /api/auth/login']);
 describe('permission matrix: default role permissions × every endpoint', () => {
   for (const c of CASES) {
     describe(`${c.method} ${c.route}`, () => {
-      for (const role of ROLES) {
+      for (const role of BUILTIN_ROLES) {
         const allowed = c.allowed.includes(role);
         it(`${role} → ${allowed ? c.ok : 403}`, async () => {
           const t = await makeTestApp(); // fresh state per case, so mutations don't leak

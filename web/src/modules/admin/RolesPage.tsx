@@ -1,14 +1,14 @@
-import { Lock, RotateCcw, Save } from 'lucide-react';
-import { Fragment, useEffect, useMemo, useState } from 'react';
-import { ACTION_KEYS, PAGE_KEYS, WIDGET_KEYS, type RoleKey } from '@contracts/admin';
+import { Lock, Pencil, Plus, RotateCcw, Save, Trash2 } from 'lucide-react';
+import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { ACTION_KEYS, PAGE_KEYS, WIDGET_KEYS, type RoleKey, type RolePermissionsView } from '@contracts/admin';
 import type { PermissionSetView } from '@contracts/session';
 import { useSession } from '@/app/session';
-import { Button, Card, Skeleton, useToast } from '@/components/ui';
+import { Button, Card, Input, Modal, Select, Skeleton, useToast } from '@/components/ui';
 import { timeAgo } from '@/lib/format';
 import { ConfirmDialog } from '../samples/ui/ConfirmDialog';
-import { errorMessage } from '../samples/ui/errors';
+import { errorMessage, fieldErrors } from '../samples/ui/errors';
 import { PageHeader } from '../samples/ui/PageHeader';
-import { useResetRolePermissions, useRolePermissions, useSaveRolePermissions } from './api';
+import { useCreateRole, useDeleteRole, useRenameRole, useResetRolePermissions, useRolePermissions, useSaveRolePermissions } from './api';
 
 type Section = keyof PermissionSetView;
 const SECTIONS: { key: Section; title: string; items: readonly string[]; label: Record<string, string> }[] = [
@@ -200,7 +200,71 @@ type Matrix = Record<RoleKey, PermissionSetView>;
 const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
 const samePerms = (a: PermissionSetView, b: PermissionSetView) => (['pages', 'actions', 'widgets'] as const).every((k) => sameSet(a[k], b[k]));
 
-/** Role permissions matrix (legacy renderPermMatrix / savePerms / resetPerms). Only a Super Admin edits it. */
+/** Add a role (name + optional permissions to start from), or rename an added one. */
+function RoleDialog({ open, role, roles, onClose }: { open: boolean; role: RolePermissionsView | null; roles: RolePermissionsView[]; onClose: () => void }) {
+  const toast = useToast();
+  const create = useCreateRole();
+  const rename = useRenameRole();
+  const [label, setLabel] = useState('');
+  const [copyFrom, setCopyFrom] = useState('');
+  const [error, setError] = useState<string | undefined>();
+  useEffect(() => {
+    if (!open) return;
+    setLabel(role?.label ?? '');
+    setCopyFrom('');
+    setError(undefined);
+  }, [open, role]);
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    const name = label.trim().replace(/\s+/g, ' ');
+    if (name.length < 2 || name.length > 40) return setError('Use 2 to 40 characters');
+    try {
+      const saved = role ? await rename.mutateAsync({ role: role.role, label: name }) : await create.mutateAsync({ label: name, copyFrom: copyFrom || null });
+      toast({
+        tone: 'success',
+        title: role ? `Renamed to ${saved.label}` : `${saved.label} added`,
+        description: role ? undefined : 'Tick what it can see and do, then save. You can now give it to users.',
+      });
+      onClose();
+    } catch (err) {
+      setError(fieldErrors(err).label ?? errorMessage(err));
+    }
+  }
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      size="sm"
+      title={role ? `Rename ${role.label}` : 'Add role'}
+      description={role ? 'Users with this role keep it.' : 'A new role can see nothing until you tick its permissions.'}
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="primary" type="submit" form="role-form" loading={create.isPending || rename.isPending}>
+            {role ? 'Rename' : 'Add role'}
+          </Button>
+        </>
+      }
+    >
+      <form id="role-form" noValidate onSubmit={onSubmit} className="flex flex-col gap-3">
+        <Input label="Role name" placeholder="Accounts, Stores team…" maxLength={40} autoFocus value={label} onChange={(e) => setLabel(e.target.value)} error={error} />
+        {!role && (
+          <Select
+            label="Start with the permissions of"
+            placeholder="Nothing (tick them yourself)"
+            options={roles.filter((r) => !r.locked).map((r) => ({ value: r.role, label: r.label }))}
+            value={copyFrom}
+            onChange={(e) => setCopyFrom(e.target.value)}
+          />
+        )}
+      </form>
+    </Modal>
+  );
+}
+
+/** Role permissions matrix (legacy renderPermMatrix / savePerms / resetPerms). Only a Super Admin edits it, and adds, renames or deletes roles. */
 export function RolesPage() {
   const toast = useToast();
   const { user } = useSession();
@@ -209,29 +273,55 @@ export function RolesPage() {
   const reset = useResetRolePermissions();
   const [draft, setDraft] = useState<Matrix | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [roleDialog, setRoleDialog] = useState<RolePermissionsView | 'new' | null>(null);
+  const [deleting, setDeleting] = useState<RolePermissionsView | null>(null);
+  const del = useDeleteRole();
   const editable = !!user.isSuperadmin;
 
   const saved = useMemo(() => (roles.data ? (Object.fromEntries(roles.data.map((r) => [r.role, r.permissions])) as Matrix) : null), [roles.data]);
-  useEffect(() => setDraft(saved), [saved]);
-  const changed = saved && draft ? (roles.data ?? []).map((r) => r.role).filter((r) => !samePerms(saved[r], draft[r])) : [];
+  // When the saved matrix reloads (a role added, renamed or deleted), unsaved ticks on the other roles are kept.
+  const prevSaved = useRef<Matrix | null>(null);
+  useEffect(() => {
+    const prev = prevSaved.current;
+    prevSaved.current = saved;
+    setDraft((d) => {
+      if (!saved || !d || !prev) return saved;
+      return Object.fromEntries(Object.entries(saved).map(([role, perms]) => [role, d[role] && prev[role] && samePerms(prev[role], perms) ? d[role] : perms]));
+    });
+  }, [saved]);
+  // The draft catches up with a reloaded list one render later, so a role it doesn't have yet shows as saved.
+  const current: Matrix | null = saved && draft ? Object.fromEntries(Object.entries(saved).map(([r, p]) => [r, draft[r] ?? p])) : null;
+  const changed = saved && current ? Object.keys(saved).filter((r) => !samePerms(saved[r]!, current[r]!)) : [];
 
   function toggle(role: RoleKey, section: Section, item: string) {
     setDraft((d) => {
       if (!d) return d;
-      const list = d[role][section];
+      const perms = d[role] ?? saved?.[role];
+      if (!perms) return d;
+      const list = perms[section];
       const next = list.includes(item) ? list.filter((x) => x !== item) : [...list, item];
-      return { ...d, [role]: { ...d[role], [section]: next } };
+      return { ...d, [role]: { ...perms, [section]: next } };
     });
   }
 
   async function onSave() {
-    if (!draft) return;
+    if (!current) return;
     try {
-      for (const role of changed) await save.mutateAsync({ role, permissions: draft[role] });
+      for (const role of changed) await save.mutateAsync({ role, permissions: current[role]! });
       toast({ tone: 'success', title: 'Permissions saved', description: 'They apply on each user’s next click.' });
     } catch (err) {
       toast({ tone: 'error', title: 'Couldn’t save permissions', description: errorMessage(err) });
     }
+  }
+  async function onDelete() {
+    if (!deleting) return;
+    try {
+      await del.mutateAsync(deleting.role);
+      toast({ tone: 'success', title: `${deleting.label} deleted` });
+    } catch (err) {
+      toast({ tone: 'error', title: 'Couldn’t delete the role', description: errorMessage(err) });
+    }
+    setDeleting(null);
   }
   async function onReset() {
     try {
@@ -255,6 +345,9 @@ export function RolesPage() {
               <Button icon={RotateCcw} onClick={() => setConfirmReset(true)}>
                 Reset to defaults
               </Button>
+              <Button icon={Plus} onClick={() => setRoleDialog('new')}>
+                Add role
+              </Button>
               {changed.length > 0 && <Button onClick={() => setDraft(saved)}>Discard</Button>}
               <Button variant="primary" icon={Save} disabled={changed.length === 0} loading={save.isPending} onClick={onSave}>
                 Save{changed.length > 0 ? ` (${changed.length})` : ''}
@@ -263,7 +356,7 @@ export function RolesPage() {
           )
         }
       />
-      {!draft ? (
+      {!current ? (
         <Skeleton className="h-96 w-full" />
       ) : (
         <Card flush>
@@ -279,7 +372,19 @@ export function RolesPage() {
                           {r.locked && <Lock className="h-3.5 w-3.5 text-faint" aria-hidden />}
                           {r.label}
                         </span>
-                        <span className="text-caption font-normal text-faint">{r.updatedAt ? `Changed ${timeAgo(r.updatedAt)}` : 'Default'}</span>
+                        <span className="text-caption font-normal text-faint">
+                          {r.builtIn ? (r.updatedAt ? `Changed ${timeAgo(r.updatedAt)}` : 'Default') : `Added · ${r.userCount} user${r.userCount === 1 ? '' : 's'}`}
+                        </span>
+                        {editable && !r.builtIn && (
+                          <span className="flex gap-0.5">
+                            <button type="button" aria-label={`Rename ${r.label}`} title="Rename" onClick={() => setRoleDialog(r)} className="rounded p-1 text-faint hover:bg-page hover:text-ink">
+                              <Pencil className="h-3.5 w-3.5" aria-hidden />
+                            </button>
+                            <button type="button" aria-label={`Delete ${r.label}`} title="Delete" onClick={() => setDeleting(r)} className="rounded p-1 text-faint hover:bg-primary-light hover:text-primary">
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                            </button>
+                          </span>
+                        )}
                       </span>
                     </th>
                   ))}
@@ -299,8 +404,8 @@ export function RolesPage() {
                           {s.label[item] ?? item}
                         </th>
                         {rows.map((r) => {
-                          const on = r.locked || draft[r.role][s.key].includes(item);
-                          const dirty = !r.locked && saved![r.role][s.key].includes(item) !== on;
+                          const on = r.locked || !!current?.[r.role]?.[s.key].includes(item);
+                          const dirty = !r.locked && !!saved?.[r.role]?.[s.key].includes(item) !== on;
                           return (
                             <td key={r.role} className="px-3 text-center">
                               <input
@@ -325,7 +430,21 @@ export function RolesPage() {
         </Card>
       )}
       <ConfirmDialog open={confirmReset} title="Reset all roles to the defaults?" confirmLabel="Reset" danger busy={reset.isPending} onConfirm={onReset} onClose={() => setConfirmReset(false)}>
-        Every custom change to Admin, Dispatch, Marketing and Management is lost. Users see the new menus on their next click.
+        Every custom change to Admin, Dispatch, Marketing and Management is lost. Roles you added keep their permissions. Users see the new menus on their next click.
+      </ConfirmDialog>
+      <RoleDialog open={roleDialog !== null} role={roleDialog === 'new' ? null : roleDialog} roles={rows} onClose={() => setRoleDialog(null)} />
+      <ConfirmDialog
+        open={!!deleting}
+        title={`Delete ${deleting?.label ?? 'role'}?`}
+        confirmLabel={deleting?.userCount ? 'OK' : 'Delete'}
+        danger={!deleting?.userCount}
+        busy={del.isPending}
+        onConfirm={deleting?.userCount ? () => setDeleting(null) : onDelete}
+        onClose={() => setDeleting(null)}
+      >
+        {deleting?.userCount
+          ? `${deleting.userCount} user${deleting.userCount === 1 ? ' has' : 's have'} this role. Give them another role on the Users page first.`
+          : 'The role and its permissions are removed. This can’t be undone.'}
       </ConfirmDialog>
     </div>
   );

@@ -94,7 +94,9 @@ describe('user CRUD', () => {
     const page2 = await (await t.request('GET', `${U}?pageSize=4&page=2&sort=username`, { cookie: su })).json();
     expect(page2.total).toBe(6);
     expect(page2.rows.map((u: { username: string }) => u.username)).toEqual(['superadmin', 'victim']);
-    expect((await t.request('GET', `${U}?role=nope`, { cookie: su })).status).toBe(422);
+    expect((await t.request('GET', `${U}?role=Not%20a%20role`, { cookie: su })).status).toBe(422);
+    // A well-formed key that isn't a role just matches nobody.
+    expect((await (await t.request('GET', `${U}?role=nope`, { cookie: su })).json()).total).toBe(0);
   });
 
   it('stats: total, active and a count per role', async () => {
