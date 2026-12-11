@@ -7,12 +7,16 @@ import { useDebounced } from './list-state';
 
 export interface PickedParty {
   id: string;
+  /** PTY-0001; left out where only the id and name are at hand. */
+  code?: string;
   name: string;
   city: string | null;
+  mobile?: string | null;
 }
 
 /**
- * Searchable party picker (combobox) for the dispatch and request forms. Searches the server as you type
+ * Searchable party picker (combobox) for the dispatch and request forms. Searches the server as you type, by party
+ * code (PTY-0012, or just 12), name, either mobile, city or GST
  * (GET /dispatches/party-options), so it works for any number of parties and for the
  * dispatch and marketing roles, which can't open both the Parties and Dispatch pages.
  */
@@ -22,7 +26,7 @@ export function PartyPicker({
   onChange,
   error,
   disabled,
-  placeholder = 'Search party name',
+  placeholder = 'Party code, name or mobile',
   className,
 }: {
   /** null: no visible label (the input is still named "Party" for screen readers). */
@@ -71,6 +75,7 @@ export function PartyPicker({
       <Field id={id} label={label} error={error} className={className}>
         <div className={controlBoxClass({ invalid: !!error, disabled })}>
           <span id={id} className="min-w-0 flex-1 truncate">
+            {value.code && <span className="mr-1.5 font-mono text-sm text-muted">{value.code}</span>}
             <span className="font-medium text-ink">{value.name}</span>
             {value.city && <span className="text-muted"> · {value.city}</span>}
           </span>
@@ -137,8 +142,10 @@ export function PartyPicker({
                   onMouseEnter={() => setActive(i)}
                   className={clsx('cursor-pointer px-3 py-1.5 text-base', i === active && 'bg-page')}
                 >
+                  <span className="mr-1.5 font-mono text-sm text-muted">{p.code}</span>
                   <span className="font-medium">{p.name}</span>
                   {p.city && <span className="text-muted"> · {p.city}</span>}
+                  {p.mobile && <span className="text-faint"> · {p.mobile}</span>}
                 </li>
               ))
             )}

@@ -303,6 +303,26 @@ UPGRADES.push({
   },
 });
 
+UPGRADES.push({
+  // Same as db/migrations/0009_party_codes.sql: codes for existing parties (oldest first) and a second mobile.
+  name: '0020_party_codes',
+  apply(data, seed) {
+    const parties = [...(data.parties ?? [])].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+    parties.forEach((p, i) => {
+      p.code ??= `PTY-${String(i + 1).padStart(4, '0')}`;
+      p.mobile2 ??= null;
+    });
+    const counters = data.counters ?? [];
+    const pty = counters.find((c) => c.name === 'PTY');
+    if (pty) pty.lastValue = Math.max(pty.lastValue, parties.length);
+    else {
+      const base = seed.counters.find((c) => c.name === 'REQ')!;
+      counters.push({ ...base, name: 'PTY', lastValue: parties.length });
+    }
+    data.counters = counters;
+  },
+});
+
 /** Applies the upgrades `data` hasn't had yet. An old snapshot has no `upgrades` table, so all of them run. */
 export function upgradeSnapshot(data: Partial<MemoryData>, seed: MemoryData, at: string): Partial<MemoryData> {
   const done = new Set((data.upgrades ?? []).map((u) => u.name));

@@ -346,6 +346,8 @@ export function runMasterRepoContract(name: string, makeWith: (seed: MasterSeed)
   const audit = { createdBy: null, createdAt: at(0), updatedAt: at(0) };
   const party = (id: string, over: Partial<Party> = {}): Omit<Party, 'deletedAt'> => ({
     id,
+    code: `PTY-${id}`,
+    mobile2: null,
     name: `Party ${id}`,
     contact: null,
     mobile: null,
@@ -565,6 +567,8 @@ export function runWorkflowRepoContract(name: string, makeEmpty: DataLayerFactor
   const audit = { createdBy: null, createdAt: at(0), updatedAt: at(0) };
   const party = (id: string, partyName: string): Omit<Party, 'deletedAt'> => ({
     id,
+    code: `PTY-${id}`,
+    mobile2: null,
     name: partyName,
     contact: null,
     mobile: null,

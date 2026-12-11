@@ -16,6 +16,10 @@ import type { Actor } from '../actor';
 import { assertNotInUse, changedKeys, collectAll } from './common';
 import type { PartyCreate, PartyUpdate } from './validation';
 
+/** st_counters name for party codes. */
+export const PARTY_COUNTER = 'PTY';
+export const formatPartyCode = (n: number) => `PTY-${String(n).padStart(4, '0')}`;
+
 /** Roles a party can be assigned to. */
 export const ASSIGNEE_ROLES: Role[] = ['marketing', 'admin', 'superadmin'];
 
@@ -52,13 +56,17 @@ export class PartyService {
   async create(actor: Actor, input: PartyCreate, { force = false } = {}): Promise<PartyView> {
     return this.data.uow.run(async (tx) => {
       const fields = await this.checkRefs(tx, input);
+      assertTwoMobiles(input.mobile, input.mobile2);
       if (!force) await this.assertNoDuplicate(tx, input.name);
       const at = isoNow(this.clock);
       const party = await tx.parties.create({
         id: newId(),
+        // Same unit of work as the insert, so a failed insert doesn't use up a code.
+        code: formatPartyCode(await tx.counters.next(PARTY_COUNTER, at)),
         name: input.name,
         contact: input.contact ?? null,
         mobile: input.mobile ?? null,
+        mobile2: input.mobile2 ?? null,
         email: input.email ?? null,
         gst: input.gst ?? null,
         address: input.address ?? null,
@@ -77,7 +85,7 @@ export class PartyService {
         action: 'Create',
         entityType: 'party',
         entityId: party.id,
-        details: `Created party ${party.name}${force ? ' (saved despite a similar name)' : ''}`,
+        details: `Created party ${party.code} ${party.name}${force ? ' (saved despite a similar name)' : ''}`,
       });
       return (await this.withAssigneeNames([party]))[0]!;
     });
@@ -88,6 +96,7 @@ export class PartyService {
       const before = await tx.parties.getById(id);
       if (!before) throw notFound('Party');
       const fields = await this.checkRefs(tx, input);
+      assertTwoMobiles(input.mobile !== undefined ? input.mobile : before.mobile, input.mobile2 !== undefined ? input.mobile2 : before.mobile2);
       const patch: Partial<Party> = { ...input, ...(input.state !== undefined ? { state: fields.state } : {}) };
       const changed = changedKeys(before, patch);
       if (!changed.length) return (await this.withAssigneeNames([before]))[0]!;
@@ -127,9 +136,11 @@ export class PartyService {
         name: 'Parties',
         rows,
         columns: [
+          { header: 'Party Code', value: (p: PartyView) => p.code },
           { header: 'Party Name', value: (p: PartyView) => p.name },
           { header: 'Contact Person', value: (p: PartyView) => p.contact },
           { header: 'Mobile', value: (p: PartyView) => p.mobile },
+          { header: 'Mobile 2', value: (p: PartyView) => p.mobile2 },
           { header: 'Email', value: (p: PartyView) => p.email },
           { header: 'GST Number', value: (p: PartyView) => p.gst },
           { header: 'Full Address', value: (p: PartyView) => p.address },
@@ -174,10 +185,14 @@ export class PartyService {
     const similar = await tx.parties.findByName(name, excludeId);
     if (!similar.length) return;
     const details: DuplicatePartyDetails = {
-      similar: similar.map(({ id, name, city, state, mobile, gst }) => ({ id, name, city, state, mobile, gst })),
+      similar: similar.map(({ id, code, name, city, state, mobile, gst }) => ({ id, code, name, city, state, mobile, gst })),
     };
     throw new HttpError(409, 'possible_duplicate', `A party named "${similar[0]!.name}" already exists. Save anyway with force=true.`, details);
   }
+}
+
+function assertTwoMobiles(mobile: string | null | undefined, mobile2: string | null | undefined) {
+  if (mobile2 && mobile2 === mobile) throw validationFailed('Invalid input', [{ path: 'mobile2', message: 'Same as the first mobile' }]);
 }
 
 function pick<T extends object, K extends keyof T>(obj: T, keys: K[]): Pick<T, K> {

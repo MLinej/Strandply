@@ -66,10 +66,14 @@ interface Audit {
 
 export interface Party extends Audit {
   id: string;
+  /** PTY-0001: given when the party is added, never changed or reused. Searchable wherever parties are picked. */
+  code: string;
   name: string;
   contact: string | null;
   /** Indian mobile, stored as 10 digits. */
   mobile: string | null;
+  /** A second Indian mobile, 10 digits. */
+  mobile2: string | null;
   email: string | null;
   /** 15-character GSTIN, upper case. */
   gst: string | null;
@@ -94,6 +98,7 @@ export interface PartyInput {
   name: string;
   contact?: string | null;
   mobile?: string | null;
+  mobile2?: string | null;
   email?: string | null;
   gst?: string | null;
   address?: string | null;
@@ -115,7 +120,7 @@ export interface PartyFilters {
 
 /** Details of the 409 `possible_duplicate` error. Send again with ?force=true to save anyway. */
 export interface DuplicatePartyDetails {
-  similar: Pick<Party, 'id' | 'name' | 'city' | 'state' | 'mobile' | 'gst'>[];
+  similar: Pick<Party, 'id' | 'code' | 'name' | 'city' | 'state' | 'mobile' | 'gst'>[];
 }
 
 /** Someone a party can be assigned to: an active marketing/admin/superadmin user. */
@@ -543,8 +548,11 @@ export interface LinkableRequest {
 
 export interface PartyPick {
   id: string;
+  /** PTY-0001 */
+  code: string;
   name: string;
   city: string | null;
+  mobile: string | null;
 }
 
 // ── Settings (st_settings) ───────────────────────────────────────────

@@ -60,6 +60,7 @@ export function buildSeed({ devUsers, at = new Date().toISOString() }: SeedOptio
     counters: [
       { name: 'REQ', lastValue: devUsers ? DEMO_REQUESTS.length : 0, ...audit },
       { name: 'DSP', lastValue: devUsers ? DEMO_DISPATCHES.length : 0, ...audit },
+      { name: 'PTY', lastValue: devUsers ? DEMO_PARTIES.length : 0, ...audit },
       { ...VENDOR_PRODUCT_COUNTER, ...audit },
       ...devAudit(DEMO_SALES_COUNTERS),
       ...devAudit(DEMO_CRM_COUNTERS),

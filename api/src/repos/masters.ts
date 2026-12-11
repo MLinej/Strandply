@@ -24,6 +24,7 @@ export type PartyPatch = Patch<
   | 'name'
   | 'contact'
   | 'mobile'
+  | 'mobile2'
   | 'email'
   | 'gst'
   | 'address'
@@ -38,7 +39,7 @@ export type PartyPatch = Patch<
 
 export interface PartyRepo {
   getById(id: string): Promise<Party | null>;
-  /** Searches name, contact, mobile, email, gst, city and state. Sortable: name (default), city, state, type, createdAt. */
+  /** Searches code, name, contact, both mobiles, email, gst, city and state. Sortable: code, name (default), city, state, type, createdAt. */
   list(query: ListQuery<PartyFilters>): Promise<ListResult<Party>>;
   /** Live parties whose name equals `name` ignoring case and repeated spaces. */
   findByName(name: string, excludeId?: string): Promise<Party[]>;

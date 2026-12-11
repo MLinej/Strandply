@@ -6,7 +6,7 @@ import type { ListQuery } from '../types';
 import { listPage, PgSoftTable, type Db } from './db';
 
 const AUDIT = ['created_by', 'created_at', 'updated_at', 'deleted_at'];
-const PARTY_COLS = ['id', 'name', 'contact', 'mobile', 'email', 'gst', 'address', 'city', 'state', 'pin', 'industry', 'type', 'assigned_user_id', 'remarks', ...AUDIT];
+const PARTY_COLS = ['id', 'code', 'name', 'contact', 'mobile', 'mobile2', 'email', 'gst', 'address', 'city', 'state', 'pin', 'industry', 'type', 'assigned_user_id', 'remarks', ...AUDIT];
 const COURIER_COLS = ['id', 'name', 'type', 'contact', 'mobile', 'email', 'coverage', 'tracking_url_template', 'rating', 'status', 'remarks', ...AUDIT];
 const PRODUCT_COLS = ['id', 'code', 'name', 'board_type', 'thickness_mm', 'size', 'category', 'unit_price_paise', 'stock_status', 'description', ...AUDIT];
 const CITY_COLS = ['id', 'city', 'state_id', 'is_custom', 'pincodes', ...AUDIT];
@@ -21,8 +21,8 @@ export class PgPartyRepo extends PgSoftTable<Party> implements PartyRepo {
       from: this.table,
       columns: this.cols,
       where: (sql) => [sql`deleted_at IS NULL`],
-      search: ['name', 'contact', 'mobile', 'email', 'gst', 'city', 'state'],
-      sortable: { name: { col: 'name', text: true }, city: { col: 'city', text: true }, state: { col: 'state', text: true }, type: { col: 'type', text: true }, createdAt: { col: 'created_at' } },
+      search: ['code', 'name', 'contact', 'mobile', 'mobile2', 'email', 'gst', 'city', 'state'],
+      sortable: { code: { col: 'code' }, name: { col: 'name', text: true }, city: { col: 'city', text: true }, state: { col: 'state', text: true }, type: { col: 'type', text: true }, createdAt: { col: 'created_at' } },
       defaultSort: 'name',
       filters: {
         type: 'type',

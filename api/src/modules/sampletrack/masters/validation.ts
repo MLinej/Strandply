@@ -67,6 +67,7 @@ const partyFields = {
   name: z.string().trim().min(1, 'Party name is required').max(200),
   contact: optionalText(120),
   mobile,
+  mobile2: mobile,
   email,
   gst,
   address: optionalText(500),

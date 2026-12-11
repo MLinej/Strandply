@@ -25,8 +25,8 @@ export class MemoryPartyRepo extends SoftTable<Party> implements PartyRepo {
 
   async list(query: ListQuery<PartyFilters>) {
     return listRows(this.live(), query, {
-      searchFields: ['name', 'contact', 'mobile', 'email', 'gst', 'city', 'state'],
-      sortable: ['name', 'city', 'state', 'type', 'createdAt'],
+      searchFields: ['code', 'name', 'contact', 'mobile', 'mobile2', 'email', 'gst', 'city', 'state'],
+      sortable: ['code', 'name', 'city', 'state', 'type', 'createdAt'],
       defaultSort: 'name',
       customFilters: {
         city: (r, v) => !!r.city && normName(r.city) === normName(String(v)),

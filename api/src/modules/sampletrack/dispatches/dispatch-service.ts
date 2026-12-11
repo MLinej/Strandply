@@ -105,9 +105,13 @@ export class DispatchService {
   }
 
   /** Party search for the dispatch and request forms (the dispatch role has no Parties page). */
+  /** Search by code (PTY-0012 or just 0012), name, mobile, city and the rest of the party's details. */
   async partyOptions(q?: string): Promise<PartyPick[]> {
     const { rows } = await this.data.repos.parties.list({ q, sort: 'name', pageSize: 20 });
-    return rows.map(({ id, name, city }) => ({ id, name, city }));
+    // An exact code match goes first.
+    const code = q?.trim().toUpperCase();
+    rows.sort((a, b) => Number(isCode(b.code, code)) - Number(isCode(a.code, code)));
+    return rows.map(({ id, code, name, city, mobile }) => ({ id, code, name, city, mobile }));
   }
 
   /** Requests a dispatch can link to (newest first): Pending, Approved or already Dispatched (a partial shipment). Optionally only one party's. */
@@ -348,4 +352,12 @@ export function isOverdue(d: Pick<Dispatch, 'expectedDeliveryDate' | 'status'>, 
 
 function assertDates(date: string, expected: string | null) {
   if (expected && expected < date) throw issue('expectedDeliveryDate', 'Expected delivery cannot be before the dispatch date');
+}
+
+/** "PTY-0012", "pty-0012", "0012" and "12" all name PTY-0012. */
+function isCode(code: string, q: string | undefined): boolean {
+  if (!q) return false;
+  if (code === q) return true;
+  const n = /^\d+$/.test(q) ? Number(q) : NaN;
+  return Number.isFinite(n) && code === `PTY-${String(n).padStart(4, '0')}`;
 }

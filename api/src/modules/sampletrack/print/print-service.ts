@@ -60,7 +60,7 @@ export class PrintService {
       to: {
         name: party.name,
         contact: party.contact,
-        mobile: party.mobile,
+        mobile: phones(party),
         address: party.address,
         city: party.city,
         state: party.state,
@@ -99,7 +99,7 @@ export class PrintService {
       party: {
         name: party.name,
         contact: party.contact,
-        mobile: party.mobile,
+        mobile: phones(party),
         email: party.email,
         address: party.address,
         city: party.city,
@@ -147,4 +147,9 @@ export class PrintService {
   private log(actor: Actor, input: ActivityInput) {
     return this.data.uow.run((tx) => this.activity.record(tx, actor, input));
   }
+}
+
+/** Both of a party's mobiles for slips and labels: "9876543210 / 9123456789". */
+function phones(p: { mobile: string | null; mobile2: string | null }): string | null {
+  return [p.mobile, p.mobile2].filter(Boolean).join(' / ') || null;
 }

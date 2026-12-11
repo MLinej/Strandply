@@ -1,6 +1,8 @@
 import * as XLSX from 'xlsx';
 import { describe, expect, it } from 'vitest';
-import { makeTestApp } from './helpers';
+import { buildSeed } from '../src/seed';
+import { upgradeSnapshot } from '../src/seed/upgrades';
+import { makeTestApp, party } from './helpers';
 
 const P = '/api/sampletrack/parties';
 
@@ -25,8 +27,10 @@ describe('parties', () => {
     expect(res.status).toBe(201);
     const p = await res.json();
     expect(p).toMatchObject({
+      code: 'PTY-0003',
       name: 'Sharma Interiors',
       mobile: '9876543210',
+      mobile2: null,
       email: 'ravi@sharma.in',
       gst: '24AAACS1234F1Z5',
       state: 'Gujarat',
@@ -35,7 +39,7 @@ describe('parties', () => {
       createdBy: 'u-marketing',
     });
     const log = await t.data.repos.activity.list({ filters: { entityType: 'party' } });
-    expect(log.rows[0]).toMatchObject({ action: 'Create', details: 'Created party Sharma Interiors', userRole: 'Marketing' });
+    expect(log.rows[0]).toMatchObject({ action: 'Create', details: 'Created party PTY-0003 Sharma Interiors', userRole: 'Marketing' });
   });
 
   it('validates GST, mobile, pincode, email and the name', async () => {
@@ -70,7 +74,7 @@ describe('parties', () => {
     expect(dup.status).toBe(409);
     const err = (await dup.json()).error;
     expect(err.code).toBe('possible_duplicate');
-    expect(err.details.similar).toEqual([{ id: 'p-free', name: 'Free Party', city: 'Rajkot', state: 'Gujarat', mobile: null, gst: null }]);
+    expect(err.details.similar).toEqual([{ id: 'p-free', code: 'PTY-0001', name: 'Free Party', city: 'Rajkot', state: 'Gujarat', mobile: null, gst: null }]);
 
     const forced = await t.request('POST', `${P}?force=true`, { cookie, body: { name: 'free party' } });
     expect(forced.status).toBe(201);
@@ -151,8 +155,48 @@ describe('parties', () => {
     const wb = XLSX.read(new Uint8Array(await res.arrayBuffer()), { type: 'array' });
     const rows = XLSX.utils.sheet_to_json<Record<string, string>>(wb.Sheets['Parties']!, { defval: '' });
     expect(rows.map((r) => r['Party Name']).sort()).toEqual(['Free Party', 'Used Party']);
-    expect(Object.keys(rows[0]!)).toEqual(expect.arrayContaining(['Mobile', 'GST Number', 'Full Address', 'Pincode', 'Assigned To', 'Remarks']));
+    expect(Object.keys(rows[0]!)).toEqual(expect.arrayContaining(['Party Code', 'Mobile', 'Mobile 2', 'GST Number', 'Full Address', 'Pincode', 'Assigned To', 'Remarks']));
     const log = await t.data.repos.activity.list({ filters: { action: 'Export' } });
     expect(log.rows[0]!.details).toBe('Exported 2 parties');
+  });
+
+  it('codes count up and are never reused; a second mobile is validated and can be searched', async () => {
+    const t = await makeTestApp();
+    const mk = await t.login('marketing');
+    const a = await (await t.request('POST', P, { cookie: mk, body: { name: 'Alpha Boards', mobile: '9876500001', mobile2: '+91 91234 56789' } })).json();
+    expect(a).toMatchObject({ code: 'PTY-0003', mobile: '9876500001', mobile2: '9123456789' });
+    await t.request('DELETE', `${P}/${a.id}`, { cookie: await t.login('admin') });
+    const b = await (await t.request('POST', P, { cookie: mk, body: { name: 'Beta Boards' } })).json();
+    expect(b.code).toBe('PTY-0004');
+    // A failed save doesn't use up a code.
+    expect((await t.request('POST', P, { cookie: mk, body: { name: 'Gamma', mobile2: '12345' } })).status).toBe(422);
+    const same = await t.request('POST', P, { cookie: mk, body: { name: 'Gamma', mobile: '9876500003', mobile2: '9876500003' } });
+    expect((await same.json()).error.details[0].path).toBe('mobile2');
+    const c = await (await t.request('POST', P, { cookie: mk, body: { name: 'Gamma', mobile2: '9000000003' } })).json();
+    expect(c.code).toBe('PTY-0005');
+    // Editing can't change the code, and the same-number check uses the saved first mobile.
+    const edited = await (await t.request('PATCH', `${P}/${c.id}`, { cookie: mk, body: { code: 'PTY-9999', contact: 'Gita' } })).json();
+    expect(edited.code).toBe('PTY-0005');
+    expect((await t.request('PATCH', `${P}/${c.id}`, { cookie: mk, body: { mobile: '9000000003' } })).status).toBe(422);
+
+    const search = async (q: string) => (await (await t.request('GET', `${P}?q=${encodeURIComponent(q)}`, { cookie: mk })).json()).rows.map((r: { name: string }) => r.name);
+    expect(await search('PTY-0005')).toEqual(['Gamma']);
+    expect(await search('9000000003')).toEqual(['Gamma']);
+
+    // The picker on requests and dispatches: by code (also just the number), by second mobile; exact code first.
+    const pick = async (q: string) => (await t.request('GET', `/api/sampletrack/dispatches/party-options?q=${encodeURIComponent(q)}`, { cookie: mk })).json();
+    expect((await pick('pty-0004')).map((p: { code: string }) => p.code)).toEqual(['PTY-0004']);
+    expect((await pick('5'))[0]).toMatchObject({ code: 'PTY-0005', name: 'Gamma', mobile: null });
+    expect((await pick('9000000003'))[0].name).toBe('Gamma');
+  });
+
+  it('a saved dev snapshot from before codes gets them oldest first, and the counter continues', () => {
+    const seed = buildSeed({ devUsers: false });
+    const old = [party('b', { createdAt: '2026-02-01T00:00:00Z' }), party('a', { createdAt: '2026-01-01T00:00:00Z' })].map(
+      ({ code: _c, mobile2: _m, ...rest }) => rest,
+    );
+    const up = upgradeSnapshot({ parties: old as never, counters: seed.counters.filter((c) => c.name !== 'PTY') }, seed, '2026-10-01T00:00:00Z');
+    expect(up.parties!.map((p) => [p.id, p.code, p.mobile2])).toEqual([['b', 'PTY-0002', null], ['a', 'PTY-0001', null]]);
+    expect(up.counters!.find((c) => c.name === 'PTY')!.lastValue).toBe(2);
   });
 });

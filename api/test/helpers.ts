@@ -112,9 +112,11 @@ const audit = { createdBy: null, createdAt: T0.toISOString(), updatedAt: T0.toIS
 
 export const party = (id: string, over: Partial<Party> = {}): Party => ({
   id,
+  code: `PTY-${id}`,
   name: `Party ${id}`,
   contact: null,
   mobile: null,
+  mobile2: null,
   email: null,
   gst: null,
   address: null,
@@ -904,8 +906,8 @@ export function dwpasFixtures() {
 export function fixtures() {
   return {
     parties: [
-      party('p-free', { name: 'Free Party', city: 'Rajkot', state: 'Gujarat' }),
-      party('p-used', { name: 'Used Party', city: 'Halvad', state: 'Gujarat' }),
+      party('p-free', { code: 'PTY-0001', name: 'Free Party', city: 'Rajkot', state: 'Gujarat' }),
+      party('p-used', { code: 'PTY-0002', name: 'Used Party', city: 'Halvad', state: 'Gujarat' }),
     ],
     couriers: [courier('c-free', { name: 'Free Courier' }), courier('c-used', { name: 'Used Transport', type: 'Transport' })],
     products: [] as Product[],
@@ -1048,7 +1050,7 @@ export function testData(users: User[]) {
     vnCategories: [...seed.vnCategories, ...extraCategories],
     users,
     counters: [
-      ...seed.counters.map((c) => ({ ...c, lastValue: c.name === 'REQ' ? 2 : 1 })), // fixtures use REQ-0001..2, DSP-0001
+      ...seed.counters.map((c) => ({ ...c, lastValue: c.name === 'REQ' || c.name === 'PTY' ? 2 : 1 })), // fixtures use REQ-0001..2, DSP-0001, PTY-0001..2
       { name: 'MRN-2026-27', lastValue: 5, createdBy: null, createdAt: T0.toISOString(), updatedAt: T0.toISOString(), deletedAt: null },
       { name: 'GRN-2026-27', lastValue: 4, createdBy: null, createdAt: T0.toISOString(), updatedAt: T0.toISOString(), deletedAt: null },
       { name: 'ISS-2026', lastValue: 1, createdBy: null, createdAt: T0.toISOString(), updatedAt: T0.toISOString(), deletedAt: null },

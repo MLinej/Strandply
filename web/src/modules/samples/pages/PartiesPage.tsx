@@ -26,9 +26,9 @@ import { RowMenu, runAndClose } from '../ui/RowMenu';
 import { sortMapping } from '../ui/table-sort';
 
 const PAGE_SIZE = 10;
-const SORT = sortMapping({ name: 'name', city: 'city', type: 'type' });
+const SORT = sortMapping({ code: 'code', name: 'name', city: 'city', type: 'type' });
 type Form = Required<{ [K in keyof PartyInput]: string }>;
-const EMPTY: Form = { name: '', contact: '', mobile: '', email: '', gst: '', address: '', city: '', state: '', pin: '', industry: 'Furniture', type: 'Existing Customer', assignedUserId: '', remarks: '' };
+const EMPTY: Form = { name: '', contact: '', mobile: '', mobile2: '', email: '', gst: '', address: '', city: '', state: '', pin: '', industry: 'Furniture', type: 'Existing Customer', assignedUserId: '', remarks: '' };
 
 const typeTone = (t: PartyType) => (t === 'New Lead' ? <span className="rounded-full bg-purple-light px-2 text-label font-semibold text-purple">New lead</span> : <span className="rounded-full bg-green-light px-2 text-label font-semibold text-green">Customer</span>);
 
@@ -92,6 +92,7 @@ function PartyForm({ open, party, onClose, onSaved }: { open: boolean; party: Pa
         size="lg"
         closeOnBackdrop={false}
         title={party ? `Edit ${party.name}` : 'Add party'}
+        description={party ? `Party code ${party.code}` : 'A party code (PTY-0001…) is given when you save.'}
         footer={
           <>
             <Button onClick={onClose}>Cancel</Button>
@@ -112,8 +113,9 @@ function PartyForm({ open, party, onClose, onSaved }: { open: boolean; party: Pa
         >
           <Input label="Company / party name" value={f.name} onChange={(e) => set('name')(e.target.value)} error={errors.name} containerClassName="sm:col-span-2" />
           <Input label="Contact person" value={f.contact} onChange={(e) => set('contact')(e.target.value)} />
-          <Input label="Mobile" inputMode="tel" placeholder="98765 43210" value={f.mobile} onChange={(e) => set('mobile')(e.target.value)} error={errors.mobile} />
           <Input label="Email" type="email" value={f.email} onChange={(e) => set('email')(e.target.value)} error={errors.email} />
+          <Input label="Mobile" inputMode="tel" placeholder="98765 43210" value={f.mobile} onChange={(e) => set('mobile')(e.target.value)} error={errors.mobile} />
+          <Input label="Mobile 2" inputMode="tel" placeholder="Optional" value={f.mobile2} onChange={(e) => set('mobile2')(e.target.value)} error={errors.mobile2} />
           <Input label="GST number" placeholder="24AAACG1234F1Z5" value={f.gst} onChange={(e) => set('gst')(e.target.value.toUpperCase())} error={errors.gst} />
           <Input label="Address" placeholder="Plot / building, street, area" value={f.address} onChange={(e) => set('address')(e.target.value)} containerClassName="sm:col-span-2" />
           <div>
@@ -154,6 +156,7 @@ function PartyForm({ open, party, onClose, onSaved }: { open: boolean; party: Pa
       >
         {duplicate?.similar.map((s) => (
           <p key={s.id}>
+            <span className="mr-1.5 font-mono text-sm">{s.code}</span>
             <strong className="text-ink">{s.name}</strong>
             {[s.city, s.state].filter(Boolean).length ? ` · ${[s.city, s.state].filter(Boolean).join(', ')}` : ''}
             {s.mobile ? ` · ${s.mobile}` : ''}
@@ -197,9 +200,16 @@ export function PartiesPage() {
   }
 
   const columns: Column<PartyView>[] = [
+    { id: 'code', header: 'Code', width: '96px', sortValue: (p) => p.code, className: 'font-mono text-sm text-muted', cell: (p) => p.code },
     { id: 'name', header: 'Party', sortValue: (p) => p.name, cell: (p) => <span className="font-semibold">{p.name}</span> },
     { id: 'contact', header: 'Contact', width: '150px', cell: (p) => p.contact ?? '—' },
-    { id: 'mobile', header: 'Mobile', width: '118px', className: 'font-mono text-sm', cell: (p) => p.mobile ?? '—' },
+    {
+      id: 'mobile',
+      header: 'Mobile',
+      width: '118px',
+      className: 'font-mono text-sm',
+      cell: (p) => (p.mobile || p.mobile2 ? [p.mobile, p.mobile2].filter(Boolean).map((m) => <div key={m}>{m}</div>) : '—'),
+    },
     { id: 'city', header: 'City', width: '170px', sortValue: (p) => p.city, cell: (p) => [p.city, p.state].filter(Boolean).join(', ') || '—' },
     { id: 'industry', header: 'Industry', width: '130px', className: 'text-muted', cell: (p) => p.industry ?? '—' },
     { id: 'type', header: 'Type', width: '96px', sortValue: (p) => p.type, cell: (p) => typeTone(p.type) },
@@ -260,7 +270,7 @@ export function PartiesPage() {
         }
       />
       <div className="flex flex-wrap items-center gap-2.5">
-        <Input aria-label="Search parties" icon={Search} placeholder="Name, contact, mobile, GST or city" value={search} onChange={(e) => setSearch(e.target.value)} containerClassName="w-[320px]" />
+        <Input aria-label="Search parties" icon={Search} placeholder="Code, name, contact, mobile, GST or city" value={search} onChange={(e) => setSearch(e.target.value)} containerClassName="w-[320px]" />
         <Select aria-label="Type" placeholder="All types" options={PARTY_TYPES.map((t) => ({ value: t, label: t }))} value={url.values.type} onChange={(e) => url.set({ type: e.target.value })} containerClassName="w-[200px]" />
       </div>
       <DataTable
@@ -299,7 +309,7 @@ export function PartiesPage() {
         open={!!url.open}
         onClose={() => url.set({ open: null, page: url.page })}
         title={p?.name ?? 'Party'}
-        description={p ? `${p.type}${p.industry ? ` · ${p.industry}` : ''}` : undefined}
+        description={p ? `${p.code} · ${p.type}${p.industry ? ` · ${p.industry}` : ''}` : undefined}
         footer={
           p &&
           canEdit && (
@@ -314,6 +324,7 @@ export function PartiesPage() {
             items={[
               { label: 'Contact', value: p.contact },
               { label: 'Mobile', value: p.mobile },
+              { label: 'Mobile 2', value: p.mobile2 },
               { label: 'Email', value: p.email },
               { label: 'GST', value: p.gst },
               { label: 'Address', value: [p.address, p.city, p.state].filter(Boolean).join(', ') + (p.pin ? ` — ${p.pin}` : '') || '—', wide: true },

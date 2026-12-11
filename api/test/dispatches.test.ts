@@ -347,7 +347,7 @@ describe('form pickers', () => {
   it('party options and linkable requests (not Delivered) for the dispatch role', async () => {
     const t = await makeTestApp();
     const cookie = await t.login('dispatch');
-    expect(await (await t.request('GET', `${D}/party-options?q=free`, { cookie })).json()).toEqual([{ id: 'p-free', name: 'Free Party', city: 'Rajkot' }]);
+    expect(await (await t.request('GET', `${D}/party-options?q=free`, { cookie })).json()).toEqual([{ id: 'p-free', code: 'PTY-0001', name: 'Free Party', city: 'Rajkot', mobile: null }]);
     const reqs = await (await t.request('GET', `${D}/request-options?partyId=p-used`, { cookie })).json();
     expect(reqs.map((r: { reqNo: string; productSummary: string }) => [r.reqNo, r.productSummary])).toEqual([
       ['REQ-0002', 'Custom Laminate 3 sheets'],

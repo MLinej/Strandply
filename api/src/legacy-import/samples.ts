@@ -14,6 +14,7 @@ import {
 import { newId } from '../lib/crypto';
 import { DSP_COUNTER } from '../modules/sampletrack/dispatches/dispatch-service';
 import { REQ_COUNTER } from '../modules/sampletrack/requests/request-service';
+import { formatPartyCode, PARTY_COUNTER } from '../modules/sampletrack/masters/party-service';
 import { listAll, raiseCounter, userIdFor, type ImportContext } from './context';
 import { email, gstin, json, legacyDate, legacyTime, longText, mobile10, nameKey, num, oneOf, paise, pin6, text } from './util';
 
@@ -123,16 +124,20 @@ async function importParties(ctx: ImportContext): Promise<PartyIndex> {
       longText(p.remarks),
       !assignedUserId && text(p.mkt) ? `Marketing person: ${text(p.mkt)}` : null,
       stateRaw && !state ? `State: ${stateRaw}` : null,
-      text(p.mobile) && !mobile10(p.mobile) ? `Phone: ${text(p.mobile)}` : null,
+      text(p.mobile) && !mobilesIn(p.mobile).length ? `Phone: ${text(p.mobile)}` : null,
       text(p.gst) && !gstin(p.gst) ? `GST: ${text(p.gst)}` : null,
       text(p.pin) && !pin6(p.pin) ? `PIN: ${text(p.pin)}` : null,
       text(p.email) && !email(p.email) ? `Email: ${text(p.email)}` : null,
     ].filter(Boolean);
+    // The old system had one phone field; two numbers in it ("98765 43210 / 91234 56789") go in the two mobiles.
+    const phones = mobilesIn(p.mobile);
     const row = await ctx.tx.parties.create({
       id: newId(),
+      code: formatPartyCode(await ctx.tx.counters.next(PARTY_COUNTER, ctx.now)),
       name,
       contact: text(p.contact, 100),
-      mobile: mobile10(p.mobile),
+      mobile: phones[0] ?? null,
+      mobile2: phones[1] ?? null,
       email: email(p.email),
       gst: gstin(p.gst),
       address: longText(p.address, 500),
@@ -156,9 +161,11 @@ async function importParties(ctx: ImportContext): Promise<PartyIndex> {
     async create(name, why) {
       const row = await ctx.tx.parties.create({
         id: newId(),
+        code: formatPartyCode(await ctx.tx.counters.next(PARTY_COUNTER, ctx.now)),
         name,
         contact: null,
         mobile: null,
+        mobile2: null,
         email: null,
         gst: null,
         address: null,
@@ -355,4 +362,16 @@ async function importDispatches(ctx: ImportContext, parties: PartyIndex, courier
     r.imported++;
   }
   await raiseCounter(ctx.tx, DSP_COUNTER, maxNo, ctx.now);
+}
+
+/** Up to two valid 10-digit mobiles from the old free-text phone field (split on / , ; or "and"). */
+function mobilesIn(value: unknown): string[] {
+  if (value == null) return [];
+  const whole = mobile10(value);
+  if (whole) return [whole];
+  const found = String(value)
+    .split(/[\/,;&]|\band\b/i)
+    .map((part) => mobile10(part))
+    .filter((m): m is string => !!m);
+  return [...new Set(found)].slice(0, 2);
 }
