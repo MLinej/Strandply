@@ -41,6 +41,8 @@ export interface PartyRepo {
   getById(id: string): Promise<Party | null>;
   /** Searches code, name, contact, both mobiles, email, gst, city and state. Sortable: code, name (default), city, state, type, createdAt. */
   list(query: ListQuery<PartyFilters>): Promise<ListResult<Party>>;
+  /** The live party with this code (PTY-0012), if any. */
+  getByCode(code: string): Promise<Party | null>;
   /** Live parties whose name equals `name` ignoring case and repeated spaces. */
   findByName(name: string, excludeId?: string): Promise<Party[]>;
   create(row: NewRow<Party>): Promise<Party>;

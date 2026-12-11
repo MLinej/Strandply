@@ -35,6 +35,11 @@ export class MemoryPartyRepo extends SoftTable<Party> implements PartyRepo {
     });
   }
 
+  async getByCode(code: string) {
+    const p = this.live().find((r) => r.code === code);
+    return p ? structuredClone(p) : null;
+  }
+
   async findByName(name: string, excludeId?: string) {
     const n = normName(name);
     return structuredClone(this.live().filter((p) => p.id !== excludeId && normName(p.name) === n));

@@ -33,6 +33,12 @@ export class PgPartyRepo extends PgSoftTable<Party> implements PartyRepo {
     });
   }
 
+  async getByCode(code: string) {
+    const sql = this.db();
+    const [r] = await sql<Party[]>`SELECT ${sql(this.cols)} FROM st_parties WHERE code = ${code} AND deleted_at IS NULL`;
+    return r ?? null;
+  }
+
   async findByName(name: string, excludeId?: string) {
     const sql = this.db();
     return [...(await sql<Party[]>`SELECT ${sql(this.cols)} FROM st_parties WHERE deleted_at IS NULL AND norm_name(name) = norm_name(${name}) AND id <> ${excludeId ?? ''} ORDER BY created_at, id`)];

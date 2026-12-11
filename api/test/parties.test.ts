@@ -188,6 +188,15 @@ describe('parties', () => {
     expect((await pick('pty-0004')).map((p: { code: string }) => p.code)).toEqual(['PTY-0004']);
     expect((await pick('5'))[0]).toMatchObject({ code: 'PTY-0005', name: 'Gamma', mobile: null });
     expect((await pick('9000000003'))[0].name).toBe('Gamma');
+
+    // More than 20 other parties contain "12" (here in their mobile): PTY-0012 still comes first for "12".
+    for (let i = 6; i <= 40; i++) {
+      await t.request('POST', P, { cookie: mk, body: { name: `Aaa ${99 - i}`, mobile: `91200000${String(i).padStart(2, '0')}` } });
+    }
+    const twelve = await pick('12');
+    expect(twelve).toHaveLength(20);
+    expect(twelve[0]).toMatchObject({ code: 'PTY-0012', name: 'Aaa 87' }); // by name alone it would be 29th
+    expect((await pick('PTY 12'))[0].code).toBe('PTY-0012');
   });
 
   it('a saved dev snapshot from before codes gets them oldest first, and the counter continues', () => {

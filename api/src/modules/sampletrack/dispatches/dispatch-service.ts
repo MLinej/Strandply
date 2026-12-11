@@ -1,3 +1,4 @@
+import { formatPartyCode } from '../masters/party-service';
 import type {
   Dispatch,
   DispatchFilters,
@@ -108,10 +109,11 @@ export class DispatchService {
   /** Search by code (PTY-0012 or just 0012), name, mobile, city and the rest of the party's details. */
   async partyOptions(q?: string): Promise<PartyPick[]> {
     const { rows } = await this.data.repos.parties.list({ q, sort: 'name', pageSize: 20 });
-    // An exact code match goes first.
-    const code = q?.trim().toUpperCase();
-    rows.sort((a, b) => Number(isCode(b.code, code)) - Number(isCode(a.code, code)));
-    return rows.map(({ id, code, name, city, mobile }) => ({ id, code, name, city, mobile }));
+    // A party whose code was typed always comes first, even when many others also contain those digits.
+    const code = codeIn(q);
+    const exact = code ? await this.data.repos.parties.getByCode(code) : null;
+    const picked = exact ? [exact, ...rows.filter((r) => r.id !== exact.id)].slice(0, 20) : rows;
+    return picked.map(({ id, code, name, city, mobile }) => ({ id, code, name, city, mobile }));
   }
 
   /** Requests a dispatch can link to (newest first): Pending, Approved or already Dispatched (a partial shipment). Optionally only one party's. */
@@ -354,10 +356,8 @@ function assertDates(date: string, expected: string | null) {
   if (expected && expected < date) throw issue('expectedDeliveryDate', 'Expected delivery cannot be before the dispatch date');
 }
 
-/** "PTY-0012", "pty-0012", "0012" and "12" all name PTY-0012. */
-function isCode(code: string, q: string | undefined): boolean {
-  if (!q) return false;
-  if (code === q) return true;
-  const n = /^\d+$/.test(q) ? Number(q) : NaN;
-  return Number.isFinite(n) && code === `PTY-${String(n).padStart(4, '0')}`;
+/** The party code a search names: "PTY-0012", "pty 12", "0012" and "12" all give PTY-0012. */
+function codeIn(q: string | undefined): string | null {
+  const m = q?.trim().match(/^(?:pty[-\s]?)?0*(\d{1,9})$/i);
+  return m ? formatPartyCode(Number(m[1])) : null;
 }
