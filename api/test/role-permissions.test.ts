@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { buildSeed } from '../src/seed';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_ROLE_PERMISSIONS, FULL_PERMISSIONS, LOCKED_ROLES, normalizePermissionSet, BUILTIN_ROLES, type PermissionSet } from '../src/domain/access';
-import { makeTestApp, testClock } from './helpers';
+import { makeTestApp, passwordFor, testClock } from './helpers';
 
 const RP = '/api/sampletrack/role-permissions';
 
@@ -118,7 +118,7 @@ describe('custom roles', () => {
     await t.request('PUT', `${RP}/stores_team`, { cookie: su, body: { pages: ['dashboard', 'reports'], actions: [], widgets: [] } });
     const user = await t.request('POST', '/api/sampletrack/users', {
       cookie: su,
-      body: { username: 'storeguy', name: 'Store Guy', role: 'stores_team', password: 'pw-storeguy-123' },
+      body: { username: 'storeguy', name: 'Store Guy', role: 'stores_team', password: passwordFor('storeguy') },
     });
     expect(user.status).toBe(201);
     expect((await user.json()).roleLabel).toBe('Stores Team');
@@ -140,7 +140,7 @@ describe('custom roles', () => {
     // A name that slugs to a built-in key gets a different key.
     const admin2 = await (await t.request('POST', R, { cookie: su, body: { label: 'Admin!' } })).json();
     expect(admin2.role).toBe('admin_2');
-    const bad = await t.request('POST', '/api/sampletrack/users', { cookie: su, body: { username: 'x1', name: 'X One', role: 'ghost', password: 'pw-x1-12345' } });
+    const bad = await t.request('POST', '/api/sampletrack/users', { cookie: su, body: { username: 'x1', name: 'X One', role: 'ghost', password: passwordFor('x1') } });
     expect(bad.status).toBe(422);
   });
 
@@ -153,7 +153,7 @@ describe('custom roles', () => {
     expect((await t.request('PATCH', `${R}/dispatch`, { cookie: su, body: { label: 'Shipping' } })).status).toBe(403);
     expect((await t.request('DELETE', `${R}/marketing`, { cookie: su })).status).toBe(403);
 
-    await t.request('POST', '/api/sampletrack/users', { cookie: su, body: { username: 'acc1', name: 'Acc One', role: 'accounts', password: 'pw-acc1-12345' } });
+    await t.request('POST', '/api/sampletrack/users', { cookie: su, body: { username: 'acc1', name: 'Acc One', role: 'accounts', password: passwordFor('acc1') } });
     const inUse = await t.request('DELETE', `${R}/accounts`, { cookie: su });
     expect(inUse.status).toBe(409);
     expect((await inUse.json()).error.code).toBe('role_in_use');
