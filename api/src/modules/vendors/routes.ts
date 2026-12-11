@@ -14,7 +14,7 @@ import { policy, requireAuthContext } from '../../auth/guards';
 import { SecureRouter } from '../../auth/secure-router';
 import { notFound, validationFailed } from '../../lib/errors';
 import { fileResponse, MAX_UPLOAD_BYTES, xlsxResponse } from '../../lib/spreadsheet';
-import { paging, parseJson, parseQuery } from '../../lib/validate';
+import { paging, parseJson, parseQuery, queryList } from '../../lib/validate';
 import { actorOf, type Actor } from '../sampletrack/actor';
 import { idParam } from '../sampletrack/routes/params';
 import { importTemplate } from './import-service';
@@ -163,12 +163,12 @@ export function vendorRoutes(): SecureRouter {
   r.get('/stats', policy.page('vendors'), async (c) => c.json(await s(c).vendors.stats()));
   r.get('/options', policy.page('vendors'), async (c) => {
     const { q, status } = parseQuery(c, z.object({ q: z.string().trim().max(100).optional(), status: z.string().max(100).optional() }));
-    const statuses = status?.split(',').filter((x) => (VENDOR_STATUSES as readonly string[]).includes(x)) as (typeof VENDOR_STATUSES)[number][] | undefined;
+    const statuses = (status === undefined ? undefined : queryList(status))?.filter((x) => (VENDOR_STATUSES as readonly string[]).includes(x)) as (typeof VENDOR_STATUSES)[number][] | undefined;
     return c.json(await s(c).vendors.options(q, statuses));
   });
   r.get('/compare', policy.page('vendors'), async (c) => {
     const { ids } = parseQuery(c, z.object({ ids: z.string().max(400) }));
-    const list = [...new Set(ids.split(',').map((x) => x.trim()).filter(Boolean))];
+    const list = queryList(ids);
     if (list.length < 2 || list.length > 4) throw validationFailed('Compare 2 to 4 vendors');
     return c.json(await s(c).vendors.getMany(list));
   });

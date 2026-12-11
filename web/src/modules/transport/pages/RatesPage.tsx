@@ -3,10 +3,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { rcCheck, RC_STATUSES, RC_STATUS_LABEL, routeOf, TRANSIT_TIMES, type InquiryView, type RateComparisonView, type RcStatus } from '@contracts/transport';
 import { useSession } from '@/app/session';
-import { Button, Card, Combo, DataTable, EmptyState, Input, Modal, Pagination, Pill, Select, Skeleton, Tabs, Textarea, useToast, type Column } from '@/components/ui';
+import { Button, Card, Combo, DataTable, EmptyState, Input, Modal, MultiSelect, Pagination, Pill, Select, Skeleton, Tabs, Textarea, type Column, useToast } from '@/components/ui';
 import { DetailList } from '../../samples/ui/DetailList';
 import { errorMessage } from '../../samples/ui/errors';
-import { useSearchParam, useUrlState } from '../../samples/ui/list-state';
+import { multiParam, useSearchParam, useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
 import { useCreateOrder, useDecideRc, useInquiry, usePastQuotes, useRc, useRcs, useSaveRc, useSubmitRc, useTransportMeta } from '../api';
 import { printOrder } from '../print';
@@ -425,7 +425,7 @@ function RcList({ title, description, tabs }: { title: string; description: stri
       {tabs && <Tabs<RcStatus> aria-label="Approval status" items={(['pending', 'approved', 'rejected'] as const).map((s) => ({ value: s, label: RC_STATUS_LABEL[s] }))} value={status as RcStatus} onChange={(s) => url.set({ status: s })} />}
       <div className="flex flex-wrap items-center gap-2.5">
         <Input aria-label="Search" icon={Search} placeholder="RC or FRA number" value={search} onChange={(e) => setSearch(e.target.value)} containerClassName="w-[240px]" />
-        {!tabs && <Select aria-label="Status" placeholder="All statuses" options={RC_STATUSES.map((s) => ({ value: s, label: RC_STATUS_LABEL[s] }))} value={status} onChange={(e) => url.set({ status: e.target.value })} containerClassName="w-[180px]" />}
+        {!tabs && <MultiSelect aria-label="Status" placeholder="All statuses" options={RC_STATUSES.map((s) => ({ value: s, label: RC_STATUS_LABEL[s] }))} {...multiParam(url, 'status')} containerClassName="w-[180px]" />}
       </div>
       <DataTable
         label={title}

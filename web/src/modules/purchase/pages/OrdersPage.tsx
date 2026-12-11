@@ -16,12 +16,12 @@ import {
   type TaxType,
 } from '@contracts/purchase';
 import { useSession } from '@/app/session';
-import { Button, Combo, DataTable, EmptyState, Input, KpiTile, MenuItem, MenuSeparator, Modal, Pagination, Pill, Select, Textarea, useToast, type Column } from '@/components/ui';
+import { Button, Combo, DataTable, EmptyState, Input, KpiTile, MenuItem, MenuSeparator, Modal, MultiSelect, Pagination, Pill, Select, Textarea, type Column, useToast } from '@/components/ui';
 import { formatDate } from '@/lib/format';
 import type { Tone } from '@/lib/status';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { errorMessage, fieldErrors } from '../../samples/ui/errors';
-import { useDebounced, useSearchParam, useUrlState } from '../../samples/ui/list-state';
+import { multiParam, useDebounced, useSearchParam, useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
 import { RowMenu, runAndClose } from '../../samples/ui/RowMenu';
 import { exportPos, rupeesToPaise, useApprovePo, useDeletePo, usePurchaseOrders, usePurchaseProducts, usePurchaseVendors, useReviewPo, useSavePo, useTncOptions } from '../api';
@@ -406,8 +406,8 @@ export function OrdersPage() {
       )}
       <div className="flex flex-wrap items-center gap-2.5">
         <Input aria-label="Search POs" icon={Search} placeholder="PO no. or vendor" value={search} onChange={(e) => setSearch(e.target.value)} containerClassName="w-[240px]" />
-        <Select aria-label="Material" placeholder="All materials" options={MATERIALS.map((m) => ({ value: m.id, label: m.label }))} value={url.values.material} onChange={(e) => url.set({ material: e.target.value })} containerClassName="w-[170px]" />
-        <Select aria-label="Progress" placeholder="Any progress" options={(['Open', 'Partial', 'Closed'] as const).map((p) => ({ value: p, label: p }))} value={url.values.progress} onChange={(e) => url.set({ progress: e.target.value })} containerClassName="w-[150px]" />
+        <MultiSelect aria-label="Material" placeholder="All materials" options={MATERIALS.map((m) => ({ value: m.id, label: m.label }))} {...multiParam(url, 'material')} containerClassName="w-[170px]" />
+        <MultiSelect aria-label="Progress" placeholder="Any progress" options={(['Open', 'Partial', 'Closed'] as const).map((p) => ({ value: p, label: p }))} {...multiParam(url, 'progress')} containerClassName="w-[150px]" />
         <Select aria-label="Financial year" placeholder="All years" options={fys.map((x) => ({ value: x, label: `FY ${x}` }))} value={url.values.fy} onChange={(e) => url.set({ fy: e.target.value })} containerClassName="w-[130px]" />
       </div>
       <DataTable

@@ -2,9 +2,9 @@ import { Database, Download } from 'lucide-react';
 import { Link } from 'react-router';
 import { MATERIALS } from '@contracts/purchase';
 import { useSession } from '@/app/session';
-import { Button, Card, KpiTile, Pill, Select, Skeleton, useToast } from '@/components/ui';
+import { Button, Card, KpiTile, MultiSelect, Pill, Select, Skeleton, useToast } from '@/components/ui';
 import { errorMessage } from '../../samples/ui/errors';
-import { useUrlState } from '../../samples/ui/list-state';
+import { multiParam, useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
 import { exportHub, useAnalytics, useElectricity, useMaintenance, useOverview, useProduction, usePurchase, useSales, useSources, useStock, useYears, type Range } from '../api';
 import { BarList, d, inr, inrShort, MonthChart, monthLabel, num, SimpleTable, useRangeFilter } from '../ui';
@@ -83,7 +83,7 @@ export function PurchasePage() {
       <PageHeader title="Purchase report" description="Purchase entries submitted or approved (drafts left out), valued at the SPL total with tax and other charges." />
       <div className="flex flex-wrap items-center gap-2.5">
         {picker}
-        <Select aria-label="Material" placeholder="All materials" options={MATERIALS.map((m) => ({ value: m.id, label: m.label }))} value={url.values.material} onChange={(e) => url.set({ material: e.target.value })} containerClassName="w-[170px]" />
+        <MultiSelect aria-label="Material" placeholder="All materials" options={MATERIALS.map((m) => ({ value: m.id, label: m.label }))} {...multiParam(url, 'material')} containerClassName="w-[170px]" />
       </div>
       {!p ? (
         <Skeleton className="h-96" />

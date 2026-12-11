@@ -4,7 +4,8 @@
 export interface ListQuery<F extends object = Record<string, never>> {
   /** Case-insensitive substring search over the resource's search fields. */
   q?: string;
-  filters?: Partial<F>;
+  /** A filter given several values (status=Open,Closed on the wire) matches rows with any of them. */
+  filters?: { [K in keyof F]?: F[K] | NonNullable<F[K]>[] };
   /** 'field' ascending, '-field' descending. An unknown field falls back to the default. */
   sort?: string;
   /** 1-based. */

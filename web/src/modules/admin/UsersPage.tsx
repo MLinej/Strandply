@@ -2,11 +2,11 @@ import { Lock, Pencil, Plus, Search, Trash2, Unlock, Users } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react';
 import { BUILTIN_ROLE_KEYS, type BuiltinRoleKey, type PublicUser, type RoleKey, type UserInput } from '@contracts/admin';
 import { useSession } from '@/app/session';
-import { Button, DataTable, EmptyState, Input, KpiTile, MenuItem, MenuSeparator, Modal, Pagination, Select, StatusPill, useToast, type Column } from '@/components/ui';
+import { Button, DataTable, EmptyState, Input, KpiTile, MenuItem, MenuSeparator, Modal, MultiSelect, Pagination, Select, StatusPill, type Column, useToast } from '@/components/ui';
 import { formatDate } from '@/lib/format';
 import { ConfirmDialog } from '../samples/ui/ConfirmDialog';
 import { errorMessage, fieldErrors } from '../samples/ui/errors';
-import { useSearchParam, useUrlState } from '../samples/ui/list-state';
+import { multiParam, useSearchParam, useUrlState } from '../samples/ui/list-state';
 import { PageHeader } from '../samples/ui/PageHeader';
 import { RowMenu, runAndClose } from '../samples/ui/RowMenu';
 import { sortMapping } from '../samples/ui/table-sort';
@@ -248,7 +248,7 @@ export function UsersPage() {
       )}
       <div className="flex flex-wrap items-center gap-2.5">
         <Input aria-label="Search users" icon={Search} placeholder="Name, username, email or phone" value={search} onChange={(e) => setSearch(e.target.value)} containerClassName="w-[300px]" />
-        <Select aria-label="Role" placeholder="All roles" options={roleOptions} value={url.values.role} onChange={(e) => url.set({ role: e.target.value })} containerClassName="w-[180px]" />
+        <MultiSelect aria-label="Role" placeholder="All roles" options={roleOptions} {...multiParam(url, 'role')} containerClassName="w-[180px]" />
         <Select aria-label="Status" placeholder="Any status" options={[{ value: 'Active', label: 'Active' }, { value: 'Inactive', label: 'Inactive' }]} value={url.values.status} onChange={(e) => url.set({ status: e.target.value })} containerClassName="w-[150px]" />
       </div>
       <DataTable

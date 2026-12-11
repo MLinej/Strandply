@@ -1,3 +1,4 @@
+import { matches } from '../../lib/validate';
 import {
   ALERT_DEPTS,
   DEPARTMENTS,
@@ -254,13 +255,13 @@ export class StockService {
   // ── Live stock, ledgers, dashboard ─────────────────────────────────
 
   /** Every SKU with a non-zero balance, in master order (legacy renderSkuStock / renderDeptStock). */
-  async liveStock(f: { family?: Family; dept?: Department; q?: string } = {}): Promise<LiveStock> {
+  async liveStock(f: { family?: Family | Family[]; dept?: Department | Department[]; q?: string } = {}): Promise<LiveStock> {
     const { repos } = this.data;
     const [groups, bal] = await Promise.all([repos.skuGroups.listAll(), balances(repos)]);
     const q = f.q?.trim().toLowerCase();
     const rows: SkuInfo[] = [];
     for (const g of groups) {
-      if ((f.family && g.family !== f.family) || (f.dept && g.dept !== f.dept)) continue;
+      if (!matches(f.family, g.family) || !matches(f.dept, g.dept)) continue;
       for (const t of g.thicknesses.length ? g.thicknesses : [null]) {
         const qty = bal.get(skuCode(g, t)) ?? 0;
         if (qty === 0) continue;

@@ -1,9 +1,9 @@
 import { Boxes, Download, MessageCircle, Printer, Search } from 'lucide-react';
 import { DEPARTMENTS, FAMILIES, type Department, type Family, type SkuInfo } from '@contracts/stock';
 import { useSession } from '@/app/session';
-import { Button, Card, DataTable, EmptyState, Input, KpiTile, Pill, SegmentedControl, Select, useToast, type Column } from '@/components/ui';
+import { Button, Card, DataTable, EmptyState, Input, KpiTile, MultiSelect, Pill, SegmentedControl, type Column, useToast } from '@/components/ui';
 import { errorMessage } from '../../samples/ui/errors';
-import { useSearchParam, useUrlState } from '../../samples/ui/list-state';
+import { multiParam, useSearchParam, useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
 import { exportStock, useLiveStock, useStockMeta } from '../api';
 import { printTableReport, shareTableReport, type TableReport } from '../print';
@@ -109,8 +109,8 @@ export function LivePage() {
           onChange={(v) => url.set({ view: v === 'sku' ? null : v })}
         />
         <Input aria-label="Search stock" icon={Search} placeholder="SKU, description, department" value={search} onChange={(e) => setSearch(e.target.value)} containerClassName="w-[240px]" />
-        <Select aria-label="Family" placeholder="All families" options={FAMILIES.map((f) => ({ value: f.id, label: f.label }))} value={url.values.family} onChange={(e) => url.set({ family: e.target.value })} containerClassName="w-[150px]" />
-        <Select aria-label="Department" placeholder="All departments" options={DEPARTMENTS.map((x) => ({ value: x, label: x }))} value={url.values.dept} onChange={(e) => url.set({ dept: e.target.value })} containerClassName="w-[220px]" />
+        <MultiSelect aria-label="Family" placeholder="All families" options={FAMILIES.map((f) => ({ value: f.id, label: f.label }))} {...multiParam(url, 'family')} containerClassName="w-[150px]" />
+        <MultiSelect aria-label="Department" placeholder="All departments" options={DEPARTMENTS.map((x) => ({ value: x, label: x }))} {...multiParam(url, 'dept')} containerClassName="w-[220px]" />
       </div>
       {view === 'sku' ? (
         <DataTable label="Live stock" columns={columns} rows={d?.rows ?? []} getRowId={(r) => r.sku} minWidth={1080} loading={live.isLoading} empty={<EmptyState icon={Boxes} title="No stock" description="Enter opening stock or record slips." />} />

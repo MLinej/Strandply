@@ -38,7 +38,16 @@ export function listRows<T extends object, F extends object>(
   for (const [key, value] of Object.entries(query.filters ?? {})) {
     if (value === undefined || value === null || value === '') continue;
     const custom = spec.customFilters?.[key];
-    rows = custom ? rows.filter((r) => custom(r, value)) : rows.filter((r) => (r as Record<string, unknown>)[key] === value);
+    // Several values: a row passes if it matches any of them. A filter named …Ids takes its whole list as one value.
+    if (custom && key.endsWith('Ids')) {
+      rows = rows.filter((r) => custom(r, value));
+      continue;
+    }
+    const values: unknown[] = Array.isArray(value) ? value : [value];
+    if (!values.length) continue;
+    rows = custom
+      ? rows.filter((r) => values.some((v) => custom(r, v)))
+      : rows.filter((r) => values.includes((r as Record<string, unknown>)[key]));
   }
 
   const parse = (s: string) => (s.startsWith('-') ? { field: s.slice(1), dir: -1 } : { field: s, dir: 1 });

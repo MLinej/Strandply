@@ -73,8 +73,11 @@ describe('Module reports', () => {
     renderAt('/reports/purchase');
     const table = await screen.findByRole('table', { name: 'By material' });
     for (const m of hub.purchase.byMaterial) expect(within(table).getByText(m.label)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Material'), { target: { value: 'resin' } });
-    await waitFor(() => expect(hubCalls(fetchFn).some((u) => u.includes('purchase') && u.includes('material=resin'))).toBe(true));
+    // Several materials can be ticked; they go as one comma list.
+    fireEvent.click(screen.getByRole('button', { name: 'Material: All materials' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Resin' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Kraft Paper' }));
+    await waitFor(() => expect(hubCalls(fetchFn).some((u) => u.includes('purchase') && u.includes('material=resin%2Ckraft'))).toBe(true));
   });
 
   it('production: boards by product with a total row', async () => {

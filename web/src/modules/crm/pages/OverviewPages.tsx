@@ -4,9 +4,9 @@ import { Link } from 'react-router';
 import type { ActivityEntryView } from '@contracts/admin';
 import type { CampaignView, CrmProduct, Salesperson, SalespersonView } from '@contracts/crm';
 import { useSession } from '@/app/session';
-import { Button, Card, DataTable, EmptyState, Input, KpiTile, Pagination, Pill, Select, Skeleton, useToast, type Column } from '@/components/ui';
+import { Button, Card, DataTable, EmptyState, Input, KpiTile, MultiSelect, Pagination, Pill, Skeleton, type Column, useToast } from '@/components/ui';
 import { errorMessage } from '../../samples/ui/errors';
-import { useSearchParam, useUrlState } from '../../samples/ui/list-state';
+import { multiParam, useSearchParam, useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
 import { BarList } from '../../purchase/ui';
 import { useCrmAudit, useCrmDashboard, useCrmMeta, useCrmReports, useSalespersonStats, useSaveCrmSettings, useSources } from '../api';
@@ -262,7 +262,7 @@ export function ReportsPage() {
         <Input aria-label="From date" type="date" value={v.from} onChange={(e) => url.set({ from: e.target.value })} containerClassName="w-[150px]" />
         <span className="text-sm text-muted">to</span>
         <Input aria-label="To date" type="date" value={v.to} onChange={(e) => url.set({ to: e.target.value })} containerClassName="w-[150px]" />
-        <Select aria-label="Salesperson" placeholder="All salespersons" options={(meta?.salespersons ?? []).map((s) => ({ value: s, label: s }))} value={v.sp} onChange={(e) => url.set({ sp: e.target.value })} containerClassName="w-[180px]" />
+        <MultiSelect aria-label="Salesperson" placeholder="All salespersons" options={(meta?.salespersons ?? []).map((s) => ({ value: s, label: s }))} {...multiParam(url, 'sp')} containerClassName="w-[180px]" />
       </div>
       {!r ? (
         <Skeleton className="h-96" />

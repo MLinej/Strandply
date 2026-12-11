@@ -3,11 +3,11 @@ import { FileText, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { TNC_APPLIES, TNC_CATEGORIES, type MasterStatus, type TncApplies, type TncCategory, type TncClause, type TncInput } from '@contracts/vendors';
 import { useSession } from '@/app/session';
-import { Button, Card, EmptyState, Input, KpiTile, Modal, Pagination, Pill, Select, Skeleton, Textarea, useToast } from '@/components/ui';
+import { Button, Card, EmptyState, Input, KpiTile, Modal, MultiSelect, Pagination, Pill, Select, Skeleton, Textarea, useToast } from '@/components/ui';
 import type { Tone } from '@/lib/status';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { errorMessage, fieldErrors } from '../../samples/ui/errors';
-import { useSearchParam, useUrlState } from '../../samples/ui/list-state';
+import { multiParam, useSearchParam, useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
 import { useDeleteTnc, useSaveTnc, useTnc, useTncStats } from '../api';
 
@@ -146,8 +146,8 @@ export function TncPage() {
       )}
       <div className="flex flex-wrap items-center gap-2.5">
         <Input aria-label="Search clauses" icon={Search} placeholder="Search terms…" value={search} onChange={(e) => setSearch(e.target.value)} containerClassName="w-[280px]" />
-        <Select aria-label="Category" placeholder="All categories" options={TNC_CATEGORIES.map((c) => ({ value: c, label: c }))} value={url.values.category} onChange={(e) => url.set({ category: e.target.value })} containerClassName="w-[180px]" />
-        <Select aria-label="Applies to" placeholder="Any document" options={TNC_APPLIES.map((a) => ({ value: a, label: APPLIES_LABEL[a] }))} value={url.values.appliesTo} onChange={(e) => url.set({ appliesTo: e.target.value })} containerClassName="w-[190px]" />
+        <MultiSelect aria-label="Category" placeholder="All categories" options={TNC_CATEGORIES.map((c) => ({ value: c, label: c }))} {...multiParam(url, 'category')} containerClassName="w-[180px]" />
+        <MultiSelect aria-label="Applies to" placeholder="Any document" options={TNC_APPLIES.map((a) => ({ value: a, label: APPLIES_LABEL[a] }))} {...multiParam(url, 'appliesTo')} containerClassName="w-[190px]" />
       </div>
       {list.isLoading ? (
         <Skeleton className="h-60 w-full" />

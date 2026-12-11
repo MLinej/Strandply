@@ -1,3 +1,4 @@
+import { matches } from '../../lib/validate';
 import { achievementPct, lightOf, type DeptVariance, type DwpasMeta, type ManpowerRow, type PlanView, type VarianceReport, type VarianceRow } from '../../contracts/dwpas';
 import { isoNow, type Clock } from '../../lib/clock';
 import { businessToday } from '../../lib/dates';
@@ -11,7 +12,8 @@ import { planView, type DwpasService } from './dwpas-service';
 export interface Range {
   from?: string;
   to?: string;
-  department?: string;
+  /** One department or several. */
+  department?: string | string[];
 }
 
 /** Meta, the day dashboard, variance, manpower, Excel export and print data. */
@@ -47,7 +49,7 @@ export class DwpasReportService {
   /** Lines with an achievement in the range (legacy Variance Analysis), plus a department summary. */
   async variance(r: Range): Promise<VarianceReport> {
     const plans = (await this.data.repos.dwPlans.listAll()).filter((p) => (!r.from || p.date >= r.from) && (!r.to || p.date <= r.to)).sort((a, b) => b.date.localeCompare(a.date));
-    const lines = plans.flatMap((p) => p.lines.map((l) => ({ date: p.date, l }))).filter(({ l }) => !r.department || l.department === r.department);
+    const lines = plans.flatMap((p) => p.lines.map((l) => ({ date: p.date, l }))).filter(({ l }) => matches(r.department, l.department));
     const rows: VarianceRow[] = lines
       .filter(({ l }) => l.actualQty !== null)
       .map(({ date, l }) => {
@@ -67,7 +69,7 @@ export class DwpasReportService {
 
   async exportXlsx(actor: Actor, r: Range): Promise<Uint8Array> {
     const plans = (await this.data.repos.dwPlans.listAll()).filter((p) => (!r.from || p.date >= r.from) && (!r.to || p.date <= r.to)).sort((a, b) => a.date.localeCompare(b.date));
-    const rows = plans.flatMap((p) => p.lines.filter((l) => !r.department || l.department === r.department).map((l) => ({ p, l, pct: achievementPct(l.qty, l.actualQty) })));
+    const rows = plans.flatMap((p) => p.lines.filter((l) => matches(r.department, l.department)).map((l) => ({ p, l, pct: achievementPct(l.qty, l.actualQty) })));
     const bytes = writeXlsx([
       {
         name: 'Plan and achievement',

@@ -669,7 +669,7 @@ export interface RateVarianceRow {
 export interface PurchaseReports {
   fy: string;
   month: string | null;
-  material: MaterialId | null;
+  material: MaterialId | MaterialId[] | null;
   /** Every posted entry in range, oldest first (day-wise detail). */
   daywise: PurchaseEntryView[];
   /** Grouped by date × material. */

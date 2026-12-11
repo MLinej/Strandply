@@ -1,3 +1,4 @@
+import { matches } from '../../lib/validate';
 import { fyOf } from '../../contracts/purchase';
 import {
   QUALITY_STATUSES,
@@ -27,7 +28,7 @@ import type { MrnService } from './mrn-service';
 
 export interface PendingFilters {
   vendor?: string;
-  material?: StoreMaterial;
+  material?: StoreMaterial | StoreMaterial[];
   minDays?: number;
 }
 
@@ -118,7 +119,7 @@ export class StoresReportService {
           daysPending,
         }));
       })
-      .filter((r) => !f.material || r.material === f.material)
+      .filter((r) => matches(f.material, r.material))
       .filter((r) => !f.minDays || r.daysPending >= f.minDays)
       .sort((a, b) => b.daysPending - a.daysPending || a.mrnNo.localeCompare(b.mrnNo));
     const total = rows.reduce((s, r) => s + r.daysPending, 0);

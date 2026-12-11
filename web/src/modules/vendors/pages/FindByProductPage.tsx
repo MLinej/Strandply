@@ -1,8 +1,8 @@
 import { PackageSearch, Search } from 'lucide-react';
 import { Link } from 'react-router';
 import type { ProductSourceRow, ProductSourceSort } from '@contracts/vendors';
-import { DataTable, EmptyState, Input, Select, type Column } from '@/components/ui';
-import { useSearchParam, useUrlState } from '../../samples/ui/list-state';
+import { DataTable, EmptyState, Input, MultiSelect, Select, type Column } from '@/components/ui';
+import { multiParam, useSearchParam, useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
 import { useVendorCategories, useVendorsByProduct } from '../api';
 import { Stars, VendorStatusPill } from '../ui';
@@ -62,7 +62,7 @@ export function FindByProductPage() {
       <PageHeader title="Find vendors by product" description="Approved and active vendors for a material. Pending and blacklisted vendors are left out." />
       <div className="flex flex-wrap items-center gap-2.5">
         <Input aria-label="Product or vendor" icon={Search} placeholder="e.g. MDI Resin, strands…" value={search} onChange={(e) => setSearch(e.target.value)} containerClassName="w-[300px]" />
-        <Select aria-label="Category" placeholder="All categories" options={categories.map((c) => ({ value: c.id, label: c.name }))} value={url.values.categoryId} onChange={(e) => url.set({ categoryId: e.target.value })} containerClassName="w-[210px]" />
+        <MultiSelect aria-label="Category" placeholder="All categories" options={categories.map((c) => ({ value: c.id, label: c.name }))} {...multiParam(url, 'categoryId')} containerClassName="w-[210px]" />
         <Select aria-label="Sort" options={SORTS} value={sort} onChange={(e) => url.set({ by: e.target.value === 'rating' ? null : e.target.value })} containerClassName="w-[190px]" />
         {res.data && (
           <span className="text-sm text-muted">

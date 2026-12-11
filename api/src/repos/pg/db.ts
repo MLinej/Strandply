@@ -72,7 +72,16 @@ export function listWhere(sql: Sql, query: Pick<ListQuery<object>, 'q' | 'filter
   for (const [key, value] of Object.entries(query.filters ?? {})) {
     if (value === undefined || value === null || value === '') continue;
     const f = spec.filters[key];
-    if (f) conds.push(typeof f === 'string' ? sql`${sql(f)} = ${value as string}` : f(sql, value));
+    if (!f) continue;
+    // Several values: a row passes if it matches any of them. A filter named …Ids takes its whole list as one value.
+    if (typeof f !== 'string' && key.endsWith('Ids')) {
+      conds.push(f(sql, value));
+      continue;
+    }
+    const values: unknown[] = Array.isArray(value) ? value : [value];
+    if (!values.length) continue;
+    const one = (v: unknown) => (typeof f === 'string' ? sql`${sql(f)} = ${v as string}` : f(sql, v));
+    conds.push(values.length === 1 ? one(values[0]) : or(sql, values.map(one)));
   }
   return and(sql, conds);
 }

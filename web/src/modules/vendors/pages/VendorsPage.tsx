@@ -3,12 +3,12 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { VENDOR_STATUSES, type VendorAction, type VendorFilters, type VendorStatus, type VendorView } from '@contracts/vendors';
 import { useSession } from '@/app/session';
-import { Button, DataTable, EmptyState, Input, MenuItem, MenuSeparator, Pagination, Popover, Select, Tabs, useToast, type Column } from '@/components/ui';
+import { Button, DataTable, EmptyState, Input, MenuItem, MenuSeparator, MultiSelect, Pagination, Popover, Select, Tabs, type Column, useToast } from '@/components/ui';
 import { formatDate } from '@/lib/format';
 import { useStates } from '../../samples/api';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { errorMessage } from '../../samples/ui/errors';
-import { useSearchParam, useUrlState } from '../../samples/ui/list-state';
+import { multiParam, useSearchParam, useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
 import { RowMenu, runAndClose } from '../../samples/ui/RowMenu';
 import { sortMapping } from '../../samples/ui/table-sort';
@@ -253,8 +253,8 @@ export function VendorsPage() {
 
       <div className="flex flex-wrap items-center gap-2.5">
         <Input aria-label="Search vendors" icon={Search} placeholder="Name, code, city, GST, contact or phone" value={search} onChange={(e) => setSearch(e.target.value)} containerClassName="w-[320px]" />
-        <Select aria-label="Category" placeholder="All categories" options={categories.map((c) => ({ value: c.id, label: `${c.icon ?? ''} ${c.name}`.trim() }))} value={url.values.categoryId} onChange={(e) => url.set({ categoryId: e.target.value })} containerClassName="w-[210px]" />
-        <Select aria-label="State" placeholder="All states" options={states.map((s) => ({ value: s.name, label: s.name }))} value={url.values.state} onChange={(e) => url.set({ state: e.target.value })} containerClassName="w-[180px]" />
+        <MultiSelect aria-label="Category" placeholder="All categories" options={categories.map((c) => ({ value: c.id, label: `${c.icon ?? ''} ${c.name}`.trim() }))} {...multiParam(url, 'categoryId')} containerClassName="w-[210px]" />
+        <MultiSelect aria-label="State" placeholder="All states" options={states.map((s) => ({ value: s.name, label: s.name }))} {...multiParam(url, 'state')} containerClassName="w-[180px]" />
         <Select aria-label="Sort" options={SORT_OPTIONS} value={url.sort || 'name'} onChange={(e) => url.set({ sort: e.target.value === 'name' ? null : e.target.value })} containerClassName="w-[160px]" />
         {filtered && (
           <Button

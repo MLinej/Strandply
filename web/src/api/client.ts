@@ -16,15 +16,17 @@ export class ApiError extends Error {
 export const isApiError = (err: unknown, code?: string): err is ApiError =>
   err instanceof ApiError && (code === undefined || err.code === code);
 
-type QueryValue = string | number | boolean | null | undefined;
+type QueryValue = string | number | boolean | null | undefined | readonly (string | number)[];
 
 /** Turns a ListQuery into URL params: filters are flattened next to q/sort/page/pageSize, and empty values dropped. */
 export function toSearchParams(query: Record<string, QueryValue> | ListQuery<object> = {}): URLSearchParams {
   const { filters, ...rest } = query as ListQuery<Record<string, QueryValue>> & Record<string, QueryValue>;
   const params = new URLSearchParams();
   for (const [k, v] of Object.entries({ ...rest, ...(filters ?? {}) })) {
-    if (v === undefined || v === null || v === '') continue;
-    params.set(k, String(v));
+    // Several values of one filter go as a comma list (status=Open,Closed).
+    const value = Array.isArray(v) ? v.join(',') : v;
+    if (value === undefined || value === null || value === '') continue;
+    params.set(k, String(value));
   }
   return params;
 }

@@ -1,10 +1,10 @@
 import { Download } from 'lucide-react';
 import { MATERIAL_BY_ID, MATERIAL_IDS, MATERIALS, type MaterialId } from '@contracts/purchase';
 import { useSession } from '@/app/session';
-import { Button, Card, KpiTile, Select, Skeleton, Tabs, useToast } from '@/components/ui';
+import { Button, Card, KpiTile, MultiSelect, Skeleton, Tabs, useToast } from '@/components/ui';
 import { formatDate } from '@/lib/format';
 import { errorMessage } from '../../samples/ui/errors';
-import { useUrlState } from '../../samples/ui/list-state';
+import { listParam, multiParam, useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
 import { exportReport, usePurchaseReports } from '../api';
 import { BarList, FySelect, inr, inrShort, materialLabel, monthLabel, MonthSelect, qtyFmt, qtyWithUnit, useFy } from '../ui';
@@ -52,7 +52,8 @@ export function ReportsPage() {
   const url = useUrlState(['tab', 'fy', 'month', 'material'] as const);
   const { fy, fys } = useFy(url.values.fy);
   const tab = (TABS.find((t) => t.value === url.values.tab)?.value ?? 'daywise') as Tab;
-  const material = (MATERIAL_IDS as readonly string[]).includes(url.values.material) ? (url.values.material as MaterialId) : undefined;
+  const materials = listParam(url.values.material).filter((m): m is MaterialId => (MATERIAL_IDS as readonly string[]).includes(m));
+  const material = materials.length ? materials : undefined;
   const scope = { fy: fy || undefined, month: url.values.month || undefined, material };
   const q = usePurchaseReports(scope);
   const r = q.data;
@@ -79,7 +80,7 @@ export function ReportsPage() {
       <div className="flex flex-wrap items-center gap-2.5">
         <FySelect value={fy} fys={fys} onChange={(v) => url.set({ fy: v, month: null })} />
         <MonthSelect fy={fy} value={url.values.month} onChange={(m) => url.set({ month: m })} />
-        <Select aria-label="Material" placeholder="All materials" options={MATERIALS.map((m) => ({ value: m.id, label: m.label }))} value={url.values.material} onChange={(e) => url.set({ material: e.target.value })} containerClassName="w-[170px]" />
+        <MultiSelect aria-label="Material" placeholder="All materials" options={MATERIALS.map((m) => ({ value: m.id, label: m.label }))} {...multiParam(url, 'material')} containerClassName="w-[170px]" />
       </div>
       <Tabs aria-label="Report" value={tab} onChange={(t) => url.set({ tab: t })} items={TABS} />
       {!r ? (
@@ -153,7 +154,7 @@ export function ReportsPage() {
               </Card>
               <Card title="Average rate by month">
                 <BarList rows={r.monthly.map((m) => ({ label: monthLabel(m.month), value: m.avgRatePaise }))} format={inr} />
-                {!material && r.monthly.length > 0 && <p className="mt-2 text-caption text-muted">Mixes per-ton and per-piece rates. Pick a material for a meaningful trend.</p>}
+                {material?.length !== 1 && r.monthly.length > 0 && <p className="mt-2 text-caption text-muted">Mixes per-ton and per-piece rates. Pick a material for a meaningful trend.</p>}
               </Card>
             </div>
           )}

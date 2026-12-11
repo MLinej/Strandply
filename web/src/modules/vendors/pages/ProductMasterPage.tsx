@@ -2,10 +2,10 @@ import { Download, Package, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { GST_RATES, PRODUCT_UNITS, type ProductUnit, type VendorProductInput, type VendorProductView } from '@contracts/vendors';
 import { useSession } from '@/app/session';
-import { Button, DataTable, EmptyState, Input, KpiTile, MenuItem, MenuSeparator, Modal, Pagination, Select, Textarea, useToast, type Column } from '@/components/ui';
+import { Button, DataTable, EmptyState, Input, KpiTile, MenuItem, MenuSeparator, Modal, MultiSelect, Pagination, Select, Textarea, type Column, useToast } from '@/components/ui';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { errorMessage, fieldErrors } from '../../samples/ui/errors';
-import { useSearchParam, useUrlState } from '../../samples/ui/list-state';
+import { multiParam, useSearchParam, useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
 import { RowMenu, runAndClose } from '../../samples/ui/RowMenu';
 import { sortMapping } from '../../samples/ui/table-sort';
@@ -211,7 +211,7 @@ export function ProductMasterPage() {
       )}
       <div className="flex flex-wrap items-center gap-2.5">
         <Input aria-label="Search products" icon={Search} placeholder="Name, code, HSN, unit…" value={search} onChange={(e) => setSearch(e.target.value)} containerClassName="w-[300px]" />
-        <Select aria-label="Category" placeholder="All categories" options={categories.map((c) => ({ value: c.id, label: c.name }))} value={url.values.categoryId} onChange={(e) => url.set({ categoryId: e.target.value })} containerClassName="w-[210px]" />
+        <MultiSelect aria-label="Category" placeholder="All categories" options={categories.map((c) => ({ value: c.id, label: c.name }))} {...multiParam(url, 'categoryId')} containerClassName="w-[210px]" />
       </div>
       <DataTable
         label="Vendor products"

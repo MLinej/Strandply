@@ -2,7 +2,7 @@ import { Building2, Download, Eye, Pencil, Plus, Search, Trash2 } from 'lucide-r
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { INDUSTRIES, PARTY_TYPES, type DuplicatePartyDetails, type PartyInput, type PartyType, type PartyView } from '@contracts/sampletrack';
 import { useSession } from '@/app/session';
-import { Button, DataTable, EmptyState, Input, MenuItem, MenuSeparator, Modal, Pagination, Select, useToast, type Column } from '@/components/ui';
+import { Button, DataTable, EmptyState, Input, MenuItem, MenuSeparator, Modal, MultiSelect, Pagination, Select, type Column, useToast } from '@/components/ui';
 import {
   duplicateOf,
   exportParties,
@@ -20,7 +20,7 @@ import {
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { DetailList } from '../ui/DetailList';
 import { errorMessage, fieldErrors } from '../ui/errors';
-import { useSearchParam, useUrlState } from '../ui/list-state';
+import { multiParam, useSearchParam, useUrlState } from '../ui/list-state';
 import { PageHeader } from '../ui/PageHeader';
 import { RowMenu, runAndClose } from '../ui/RowMenu';
 import { sortMapping } from '../ui/table-sort';
@@ -271,7 +271,7 @@ export function PartiesPage() {
       />
       <div className="flex flex-wrap items-center gap-2.5">
         <Input aria-label="Search parties" icon={Search} placeholder="Code, name, contact, mobile, GST or city" value={search} onChange={(e) => setSearch(e.target.value)} containerClassName="w-[320px]" />
-        <Select aria-label="Type" placeholder="All types" options={PARTY_TYPES.map((t) => ({ value: t, label: t }))} value={url.values.type} onChange={(e) => url.set({ type: e.target.value })} containerClassName="w-[200px]" />
+        <MultiSelect aria-label="Type" placeholder="All types" options={PARTY_TYPES.map((t) => ({ value: t, label: t }))} {...multiParam(url, 'type')} containerClassName="w-[200px]" />
       </div>
       <DataTable
         label="Parties"

@@ -24,7 +24,7 @@ import { exportReport, useCouriers, useReport } from '../api';
 import { printReport } from '../print/documents';
 import { errorMessage } from '../ui/errors';
 import { PartyFilter } from '../ui/PartyFilter';
-import { useUrlState } from '../ui/list-state';
+import { listParam, multiParam, useUrlState } from '../ui/list-state';
 import { PageHeader } from '../ui/PageHeader';
 
 const ABOUT: Record<ReportKey, { title: string; note: string }> = {
@@ -147,16 +147,17 @@ export function ReportsPage() {
   const fromRequests = NO_COURIER.includes(key);
   const type = key === 'pending' && (REPORT_ROW_TYPES as readonly string[]).includes(url.values.type) ? (url.values.type as ReportRowType) : undefined;
   const statuses = statusOptions(key, type ?? '');
-  const pickedStatuses = (url.values.status ?? '').split(',').filter((s) => statuses.includes(s));
+  const pickedStatuses = listParam(url.values.status).filter((s) => statuses.includes(s));
+  const pickedModes = listParam(url.values.mode).filter((m): m is DispatchMode => (DISPATCH_MODES as readonly string[]).includes(m));
   const filters: ReportFilters = {
     dateFrom: url.values.dateFrom || undefined,
     dateTo: url.values.dateTo || undefined,
     partyId: url.values.partyId || undefined,
-    courierId: fromRequests || type === 'Request' ? undefined : url.values.courierId || undefined,
+    courierId: fromRequests || type === 'Request' || !url.values.courierId ? undefined : listParam(url.values.courierId),
     type,
     // Several statuses as a comma list in the URL (?status=Pending,Delayed); any that don't fit this report are dropped.
     status: pickedStatuses.length ? (pickedStatuses as ReportFilters['status']) : undefined,
-    mode: fromRequests || type === 'Request' || !(DISPATCH_MODES as readonly string[]).includes(url.values.mode) ? undefined : (url.values.mode as DispatchMode),
+    mode: fromRequests || type === 'Request' || !pickedModes.length ? undefined : pickedModes,
     overdue: fromRequests || type === 'Request' ? undefined : url.values.overdue === '1' || undefined,
   };
   // Courier, mode and overdue only apply to dispatches.
@@ -251,10 +252,10 @@ export function ReportsPage() {
           containerClassName="w-[170px]"
         />
         {can('samples.couriers') && dispatchFilters && (
-          <Select label="Courier" placeholder="All couriers" options={(couriers.data?.rows ?? []).map((c) => ({ value: c.id, label: c.name }))} value={url.values.courierId} onChange={(e) => url.set({ courierId: e.target.value })} containerClassName="w-[200px]" />
+          <MultiSelect label="Courier" placeholder="All couriers" options={(couriers.data?.rows ?? []).map((c) => ({ value: c.id, label: c.name }))} {...multiParam(url, 'courierId')} containerClassName="w-[200px]" />
         )}
         {dispatchFilters && (
-          <Select label="Mode" placeholder="All modes" options={DISPATCH_MODES.map((m) => ({ value: m, label: m }))} value={filters.mode ?? ''} onChange={(e) => url.set({ mode: e.target.value || null })} containerClassName="w-[170px]" />
+          <MultiSelect label="Mode" placeholder="All modes" options={DISPATCH_MODES.map((m) => ({ value: m, label: m }))} value={pickedModes} onChange={(v) => url.set({ mode: v.join(',') || null })} containerClassName="w-[170px]" />
         )}
         {dispatchFilters && (
           <Select

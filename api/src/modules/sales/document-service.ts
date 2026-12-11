@@ -1,3 +1,4 @@
+import { matches } from '../../lib/validate';
 import {
   APPROVAL_LABEL,
   boardTons,
@@ -59,8 +60,8 @@ async function invoicedBySo(repos: Repos, exceptInvoiceId?: string) {
 }
 
 /** KPI figures over all of a firm's documents. */
-function summarize(rows: { firm: string; totalPaise: number; status?: string; approval?: string; lines: { amountPaise: number }[]; freightPaise: number }[], firm: string | undefined): DocSummary {
-  const mine = rows.filter((r) => !firm || r.firm === firm);
+function summarize(rows: { firm: string; totalPaise: number; status?: string; approval?: string; lines: { amountPaise: number }[]; freightPaise: number }[], firm: string | string[] | undefined): DocSummary {
+  const mine = rows.filter((r) => matches(firm, r.firm));
   const byStatus: Record<string, number> = {};
   for (const r of mine) {
     const k = r.status ?? r.approval ?? '';

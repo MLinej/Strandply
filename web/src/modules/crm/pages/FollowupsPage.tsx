@@ -3,9 +3,9 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { FOLLOWUP_STATUSES, FOLLOWUP_TYPES, type FollowupView } from '@contracts/crm';
 import { useSession } from '@/app/session';
-import { Button, Card, DataTable, EmptyState, Input, Pagination, Select, Tabs, useToast, type Column } from '@/components/ui';
+import { Button, Card, DataTable, EmptyState, Input, MultiSelect, Pagination, Select, Tabs, type Column, useToast } from '@/components/ui';
 import { errorMessage } from '../../samples/ui/errors';
-import { useUrlState } from '../../samples/ui/list-state';
+import { multiParam, useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
 import { BarList } from '../../purchase/ui';
 import { exportCrm, useBoard, useCrmMeta, useCrmReports, useRecords, useSaveRecord } from '../api';
@@ -137,10 +137,10 @@ function Report() {
         <Input aria-label="From date" type="date" value={v.from} onChange={(e) => url.set({ from: e.target.value })} containerClassName="w-[150px]" />
         <span className="text-sm text-muted">to</span>
         <Input aria-label="To date" type="date" value={v.to} onChange={(e) => url.set({ to: e.target.value })} containerClassName="w-[150px]" />
-        <Select aria-label="City" placeholder="All cities" options={cities.map((c) => ({ value: c, label: c }))} value={v.city} onChange={(e) => url.set({ city: e.target.value })} containerClassName="w-[150px]" />
-        <Select aria-label="Salesperson" placeholder="All salespersons" options={(meta?.salespersons ?? []).map((s) => ({ value: s, label: s }))} value={v.sp} onChange={(e) => url.set({ sp: e.target.value })} containerClassName="w-[170px]" />
-        <Select aria-label="Type" placeholder="All types" options={FOLLOWUP_TYPES.map((s) => ({ value: s, label: s }))} value={v.type} onChange={(e) => url.set({ type: e.target.value })} containerClassName="w-[150px]" />
-        <Select aria-label="Status" placeholder="All statuses" options={FOLLOWUP_STATUSES.map((s) => ({ value: s, label: s }))} value={v.status} onChange={(e) => url.set({ status: e.target.value })} containerClassName="w-[170px]" />
+        <MultiSelect aria-label="City" placeholder="All cities" options={cities.map((c) => ({ value: c, label: c }))} {...multiParam(url, 'city')} containerClassName="w-[150px]" />
+        <MultiSelect aria-label="Salesperson" placeholder="All salespersons" options={(meta?.salespersons ?? []).map((s) => ({ value: s, label: s }))} {...multiParam(url, 'sp')} containerClassName="w-[170px]" />
+        <MultiSelect aria-label="Type" placeholder="All types" options={FOLLOWUP_TYPES.map((s) => ({ value: s, label: s }))} {...multiParam(url, 'type')} containerClassName="w-[150px]" />
+        <MultiSelect aria-label="Status" placeholder="All statuses" options={FOLLOWUP_STATUSES.map((s) => ({ value: s, label: s }))} {...multiParam(url, 'status')} containerClassName="w-[170px]" />
         {any && (
           <Button variant="ghost" size="sm" icon={X} onClick={() => url.set({ from: null, to: null, city: null, sp: null, type: null, status: null })}>
             Clear

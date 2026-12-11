@@ -1,10 +1,10 @@
 import { FileMinus, Search } from 'lucide-react';
 import { MATERIALS, NOTE_STATUSES, type MaterialId, type NoteRow, type NoteStatus } from '@contracts/purchase';
 import { useSession } from '@/app/session';
-import { DataTable, EmptyState, Input, KpiTile, Pill, Select, Tabs, useToast, type Column } from '@/components/ui';
+import { DataTable, EmptyState, Input, KpiTile, MultiSelect, Pill, Select, Tabs, type Column, useToast } from '@/components/ui';
 import { formatDate } from '@/lib/format';
 import { errorMessage } from '../../samples/ui/errors';
-import { useSearchParam, useUrlState } from '../../samples/ui/list-state';
+import { multiParam, useSearchParam, useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
 import { useNotes, useSetNoteStatus } from '../api';
 import { FySelect, inr, inrShort, materialLabel, NOTE_STATUS_TONE, NotePill, qtyFmt, useFy } from '../ui';
@@ -123,8 +123,8 @@ export function NotesPage() {
       <div className="flex flex-wrap items-center gap-2.5">
         <Input aria-label="Search notes" icon={Search} placeholder="Vendor, invoice or lot" value={search} onChange={(e) => setSearch(e.target.value)} containerClassName="w-[240px]" />
         <FySelect value={fy} fys={fys} onChange={(v) => url.set({ fy: v })} />
-        <Select aria-label="Material" placeholder="All materials" options={MATERIALS.map((m) => ({ value: m.id, label: m.label }))} value={url.values.material} onChange={(e) => url.set({ material: e.target.value })} containerClassName="w-[170px]" />
-        <Select aria-label="Status filter" placeholder="Any status" options={NOTE_STATUSES.map((s) => ({ value: s, label: s }))} value={url.values.status} onChange={(e) => url.set({ status: e.target.value })} containerClassName="w-[160px]" />
+        <MultiSelect aria-label="Material" placeholder="All materials" options={MATERIALS.map((m) => ({ value: m.id, label: m.label }))} {...multiParam(url, 'material')} containerClassName="w-[170px]" />
+        <MultiSelect aria-label="Status filter" placeholder="Any status" options={NOTE_STATUSES.map((s) => ({ value: s, label: s }))} {...multiParam(url, 'status')} containerClassName="w-[160px]" />
       </div>
       <DataTable label="Debit and credit notes" columns={columns} rows={notes.data?.rows ?? []} getRowId={(n) => n.id} minWidth={1160} loading={notes.isLoading} empty={<EmptyState icon={FileMinus} title="No notes" />} />
     </div>

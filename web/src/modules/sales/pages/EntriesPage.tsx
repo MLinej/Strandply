@@ -2,11 +2,11 @@ import { Download, Pencil, Plus, Tags, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { rateSqftOf } from '@contracts/sales';
 import { useSession } from '@/app/session';
-import { Button, DataTable, EmptyState, Input, MenuItem, MenuSeparator, Modal, Select, useToast, type Column } from '@/components/ui';
+import { Button, DataTable, EmptyState, Input, MenuItem, MenuSeparator, Modal, MultiSelect, type Column, useToast } from '@/components/ui';
 import { formatDate } from '@/lib/format';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { errorMessage, fieldErrors } from '../../samples/ui/errors';
-import { useUrlState } from '../../samples/ui/list-state';
+import { multiParam, useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
 import { RowMenu, runAndClose } from '../../samples/ui/RowMenu';
 import { exportSales, useDeleteRecord, usePrices, useSalesMeta, useSalesOptions, useSavePrice, type PriceRow } from '../api';
@@ -153,7 +153,7 @@ export function PriceListPage() {
           </>
         }
       />
-      <Select aria-label="Item" placeholder="All items" options={items.map((i) => ({ value: i.id, label: i.name }))} value={url.values.item} onChange={(e) => url.set({ item: e.target.value })} containerClassName="w-[380px] max-w-full" />
+      <MultiSelect aria-label="Item" placeholder="All items" options={items.map((i) => ({ value: i.id, label: i.name }))} {...multiParam(url, 'item')} containerClassName="w-[380px] max-w-full" />
       <DataTable label="Price list" columns={columns} rows={rows} getRowId={(r) => r.id} minWidth={760} empty={<EmptyState icon={Tags} title="No prices yet. Until there are, forms use the item’s default rate." />} />
       <PriceForm open={form !== null} row={form === 'new' ? null : form} onClose={() => setForm(null)} />
       <ConfirmDialog

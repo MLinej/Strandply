@@ -292,7 +292,8 @@ export class CrmRecordService {
     // Follow-ups by the customer's city (legacy follow-up report filter).
     if (kind === 'followups' && query.filters?.city) {
       const { city, ...rest } = query.filters;
-      const ids = (await this.data.repos.crmCustomers.listAll()).filter((c) => c.city?.toLowerCase() === String(city).toLowerCase()).map((c) => c.id);
+      const cities = (Array.isArray(city) ? city : [city]).map((x) => String(x).toLowerCase());
+      const ids = (await this.data.repos.crmCustomers.listAll()).filter((c) => !!c.city && cities.includes(c.city.toLowerCase())).map((c) => c.id);
       query = { ...query, filters: { ...rest, customerIds: ids } };
     }
     const res = await s.repo(this.data.repos).list(query);

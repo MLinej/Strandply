@@ -172,4 +172,18 @@ describe('reports API', () => {
     expect((await t.request('GET', `${REP}/pending/export`, { cookie: mgmt })).status).toBe(403);
     expect((await t.request('GET', `${REP}/pending/print`, { cookie: mgmt })).status).toBe(403);
   });
+
+  it('several couriers or modes at once', async () => {
+    const { t, mgmt } = await withData();
+    const reg = async (q: string) => get(t, mgmt, `${REP}/dispatch-register?${q}`);
+    const total = async (q: string) => (await reg(q)).summary[0].value;
+    expect(await total('courierId=c-free')).toBe(2);
+    expect(await total('courierId=c-used')).toBe(1);
+    const both = await reg('courierId=c-free,c-used');
+    expect(both.summary[0].value).toBe(3);
+    expect(both.filters.courierName).toBe('Free Courier, Used Transport');
+    expect(await total('mode=Courier,Hand%20Delivery')).toBe(3);
+    expect((await t.request('GET', `${REP}/dispatch-register?courierId=c-free,nope`, { cookie: mgmt })).status).toBe(422);
+    expect((await t.request('GET', `${REP}/dispatch-register?mode=Courier,Plane`, { cookie: mgmt })).status).toBe(422);
+  });
 });

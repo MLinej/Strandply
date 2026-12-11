@@ -304,7 +304,8 @@ export const exportInventory = (fy: string) => downloadFile(`${PU}/inventory/exp
 export interface Scope {
   fy?: string;
   month?: string;
-  material?: MaterialId;
+  /** One material or several. */
+  material?: MaterialId | MaterialId[];
 }
 
 export function usePurchaseDashboard(scope: Scope) {

@@ -1,3 +1,4 @@
+import { matches } from '../../lib/validate';
 import {
   DISPATCH_STATUSES,
   REQUEST_STATUSES,
@@ -96,8 +97,8 @@ export class MemoryRequestRepo implements RequestRepo {
       .filter(
         (r) =>
           (!needle || r._search.includes(needle)) &&
-          (!filters.partyId || r.partyId === filters.partyId) &&
-          (!filters.requestedByUserId || r.requestedByUserId === filters.requestedByUserId) &&
+          matches(filters.partyId, r.partyId) &&
+          matches(filters.requestedByUserId, r.requestedByUserId) &&
           (!filters.dateFrom || r.date >= filters.dateFrom) &&
           (!filters.dateTo || r.date <= filters.dateTo),
       );
@@ -328,7 +329,7 @@ export class MemoryDispatchRepo implements DispatchRepo {
           (!dateTo || d.date <= dateTo) &&
           (!overdueBefore ||
             (d.expectedDeliveryDate !== null && d.expectedDeliveryDate < overdueBefore && d.status !== 'Delivered' && d.status !== 'Returned')) &&
-          Object.entries(exact).every(([k, v]) => v === undefined || v === null || v === '' || (d as Record<string, unknown>)[k] === v),
+          Object.entries(exact).every(([k, v]) => v === undefined || v === null || v === '' || matches(v, (d as Record<string, unknown>)[k])),
       );
   }
 

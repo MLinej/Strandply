@@ -769,8 +769,8 @@ export interface ReportFilters {
   dateFrom?: string;
   dateTo?: string;
   partyId?: string;
-  /** Dispatch-based reports only. On the pending report it limits the list to dispatches. */
-  courierId?: string;
+  /** Any of these couriers. Dispatch-based reports only. On the pending report it limits the list to dispatches. */
+  courierId?: string[];
   /** Pending report only: just requests or just dispatches. */
   type?: ReportRowType;
   /**
@@ -779,7 +779,7 @@ export interface ReportFilters {
    */
   status?: (DispatchStatus | RequestStatus)[];
   /** Dispatch-based reports only (on the pending report it limits the list to dispatches). */
-  mode?: DispatchMode;
+  mode?: DispatchMode[];
   /** Only overdue dispatches. Dispatch-based reports only (on the pending report it limits the list to dispatches). */
   overdue?: boolean;
 }

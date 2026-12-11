@@ -38,7 +38,7 @@ export function hubRoutes(): SecureRouter {
   // ── Module reports ─────────────────────────────────────────────────
   r.get('/purchase', policy.page('hub_modules'), async (c) => {
     const { rg, q } = range(c, { material: z.enum(MATERIAL_IDS).optional() });
-    return c.json(await s(c).purchase(rg, q.material as string | undefined));
+    return c.json(await s(c).purchase(rg, q.material as string | string[] | undefined));
   });
   r.get('/production', policy.page('hub_modules'), async (c) => c.json(await s(c).production(range(c).rg)));
   r.get('/stock', policy.page('hub_modules'), async (c) => c.json(await s(c).stockView(parseQuery(c, z.object({ fy })).fy)));

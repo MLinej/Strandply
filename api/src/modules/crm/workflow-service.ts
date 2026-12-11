@@ -1,3 +1,4 @@
+import { matches } from '../../lib/validate';
 import {
   CUSTOMER_TYPES,
   duplicateHits,
@@ -302,10 +303,10 @@ export class CrmWorkflowService {
   }
 
   /** Open follow-ups by when they're due: overdue, today, tomorrow, later (legacy followupBuckets). */
-  async board(salesperson?: string): Promise<FollowupBoard> {
+  async board(salesperson?: string | string[]): Promise<FollowupBoard> {
     const now = today(this.clock);
     const tomorrow = addDays(now, 1);
-    const open = (await this.data.repos.crmFollowups.listAll()).filter((f) => isOpenFollowup(f) && (!salesperson || f.salesperson === salesperson));
+    const open = (await this.data.repos.crmFollowups.listAll()).filter((f) => isOpenFollowup(f) && matches(salesperson, f.salesperson));
     const views = (await followupViews(this.data.repos, open)).sort((a, b) => a.due.localeCompare(b.due) || a.customerName.localeCompare(b.customerName));
     return {
       overdue: views.filter((f) => f.due < now),

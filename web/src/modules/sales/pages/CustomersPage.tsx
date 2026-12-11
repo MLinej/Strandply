@@ -3,11 +3,11 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { DEALER_TYPES, FIRM_LABEL, gstinStateCode, SALES_TAX_TYPES, taxTypeFor, type Customer, type DealerType, type SalesTaxType } from '@contracts/sales';
 import { useSession } from '@/app/session';
-import { Button, DataTable, EmptyState, Input, MenuItem, MenuSeparator, Modal, Pagination, Pill, Select, Textarea, useToast, type Column } from '@/components/ui';
+import { Button, DataTable, EmptyState, Input, MenuItem, MenuSeparator, Modal, MultiSelect, Pagination, Pill, Select, Textarea, type Column, useToast } from '@/components/ui';
 import { formatDate } from '@/lib/format';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { errorMessage, fieldErrors } from '../../samples/ui/errors';
-import { useSearchParam, useUrlState } from '../../samples/ui/list-state';
+import { listParam, multiParam, useSearchParam, useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
 import { RowMenu, runAndClose } from '../../samples/ui/RowMenu';
 import { exportSales, useCustomers, useDeleteRecord, useFirmFilter, useLedger, useSalesMeta, useSalesOptions, useSaveCustomer } from '../api';
@@ -197,7 +197,7 @@ export function CustomersPage() {
   const list = useCustomers({ q: url.q || undefined, page: url.page, pageSize: PAGE_SIZE, filters: { state: v.state || undefined, city: v.city || undefined, dealerType: (v.type || undefined) as DealerType | undefined, active: v.active === 'no' ? false : v.active === 'all' ? undefined : true } });
   const all = useSalesOptions().data?.customers ?? [];
   const states = useMemo(() => [...new Set(all.map((c) => c.state).filter((s): s is string => !!s))].sort(), [all]);
-  const cities = useMemo(() => [...new Set(all.filter((c) => !v.state || c.state === v.state).map((c) => c.city).filter((s): s is string => !!s))].sort(), [all, v.state]);
+  const cities = useMemo(() => [...new Set(all.filter((c) => !v.state || listParam(v.state).includes(c.state ?? '')).map((c) => c.city).filter((s): s is string => !!s))].sort(), [all, v.state]);
   const remove = useDeleteRecord('customers');
   const [form, setForm] = useState<Customer | 'new' | null>(null);
   const [ledger, setLedger] = useState<Customer | null>(null);
@@ -278,9 +278,9 @@ export function CustomersPage() {
       />
       <div className="flex flex-wrap items-center gap-2.5">
         <Input aria-label="Search" icon={Search} placeholder="Name, GSTIN, city, mobile" value={search} onChange={(e) => setSearch(e.target.value)} containerClassName="w-[260px]" />
-        <Select aria-label="State" placeholder="All states" options={states.map((s) => ({ value: s, label: s }))} value={v.state} onChange={(e) => url.set({ state: e.target.value, city: null })} containerClassName="w-[160px]" />
-        <Select aria-label="City" placeholder="All cities" options={cities.map((s) => ({ value: s, label: s }))} value={v.city} onChange={(e) => url.set({ city: e.target.value })} containerClassName="w-[160px]" />
-        <Select aria-label="Type" placeholder="All types" options={DEALER_TYPES.map((d) => ({ value: d, label: d }))} value={v.type} onChange={(e) => url.set({ type: e.target.value })} containerClassName="w-[160px]" />
+        <MultiSelect aria-label="State" placeholder="All states" options={states.map((s) => ({ value: s, label: s }))} value={listParam(v.state)} onChange={(next) => url.set({ state: next.join(',') || null, city: null })} containerClassName="w-[160px]" />
+        <MultiSelect aria-label="City" placeholder="All cities" options={cities.map((s) => ({ value: s, label: s }))} {...multiParam(url, 'city')} containerClassName="w-[160px]" />
+        <MultiSelect aria-label="Type" placeholder="All types" options={DEALER_TYPES.map((d) => ({ value: d, label: d }))} {...multiParam(url, 'type')} containerClassName="w-[160px]" />
         <Select
           aria-label="Active"
           options={[

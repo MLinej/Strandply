@@ -3,11 +3,11 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { CP_CATEGORIES, CP_MATERIALS, CP_PRIORITIES, CP_STATUSES, type ComplaintView, type CpStatus } from '@contracts/complaints';
 import { useSession } from '@/app/session';
-import { Button, Card, DataTable, EmptyState, Input, Pagination, Select, Skeleton, Tabs, Textarea, useToast, type Column } from '@/components/ui';
+import { Button, Card, DataTable, EmptyState, Input, MultiSelect, Pagination, Select, Skeleton, Tabs, Textarea, type Column, useToast } from '@/components/ui';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { DetailList } from '../../samples/ui/DetailList';
 import { errorMessage } from '../../samples/ui/errors';
-import { useSearchParam, useUrlState } from '../../samples/ui/list-state';
+import { listParam, multiParam, useSearchParam, useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
 import { exportComplaints, fileUrl, useComment, useComplaint, useComplaints, useDeleteComplaint, useRemovePhoto, useSetStatus } from '../api';
 import { printComplaint } from '../print';
@@ -272,10 +272,11 @@ export function RegisterPage() {
       />
       <div className="flex flex-wrap items-center gap-2.5">
         <Input aria-label="Search" icon={Search} placeholder="Number, customer, salesman" value={search} onChange={(e) => setSearch(e.target.value)} containerClassName="w-[230px]" />
-        <Select aria-label="Status" placeholder="All statuses" options={[{ value: 'active', label: 'Open + In progress' }, ...CP_STATUSES.map((x) => ({ value: x, label: x }))]} value={v.active === 'true' ? 'active' : v.status} onChange={(e) => (e.target.value === 'active' ? url.set({ active: 'true', status: null }) : url.set({ status: e.target.value, active: null }))} containerClassName="w-[170px]" />
-        <Select aria-label="Priority" placeholder="All priorities" options={CP_PRIORITIES.map((x) => ({ value: x, label: x }))} value={v.priority} onChange={(e) => url.set({ priority: e.target.value })} containerClassName="w-[140px]" />
-        <Select aria-label="Category" placeholder="All categories" options={CP_CATEGORIES.map((x) => ({ value: x, label: x }))} value={v.category} onChange={(e) => url.set({ category: e.target.value })} containerClassName="w-[190px]" />
-        <Select aria-label="Material" placeholder="All materials" options={CP_MATERIALS.map((x) => ({ value: x, label: x }))} value={v.material} onChange={(e) => url.set({ material: e.target.value })} containerClassName="w-[150px]" />
+        {/* Links from Home still send ?active=true; it shows as Open + In Progress ticked. */}
+        <MultiSelect aria-label="Status" placeholder="All statuses" options={CP_STATUSES.map((x) => ({ value: x, label: x }))} value={v.active === 'true' ? ['Open', 'In Progress'] : listParam(v.status)} onChange={(next) => url.set({ status: next.join(',') || null, active: null })} containerClassName="w-[170px]" />
+        <MultiSelect aria-label="Priority" placeholder="All priorities" options={CP_PRIORITIES.map((x) => ({ value: x, label: x }))} {...multiParam(url, 'priority')} containerClassName="w-[140px]" />
+        <MultiSelect aria-label="Category" placeholder="All categories" options={CP_CATEGORIES.map((x) => ({ value: x, label: x }))} {...multiParam(url, 'category')} containerClassName="w-[190px]" />
+        <MultiSelect aria-label="Material" placeholder="All materials" options={CP_MATERIALS.map((x) => ({ value: x, label: x }))} {...multiParam(url, 'material')} containerClassName="w-[150px]" />
         <Input aria-label="From date" type="date" value={v.from} onChange={(e) => url.set({ from: e.target.value })} containerClassName="w-[150px]" />
         <span className="text-sm text-muted">to</span>
         <Input aria-label="To date" type="date" value={v.to} onChange={(e) => url.set({ to: e.target.value })} containerClassName="w-[150px]" />

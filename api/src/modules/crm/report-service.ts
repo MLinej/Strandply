@@ -1,3 +1,4 @@
+import { matches } from '../../lib/validate';
 import {
   AGEING_BUCKETS,
   daysBetween,
@@ -30,7 +31,8 @@ import type { CrmRecordService } from './record-service';
 export interface Range {
   from?: string;
   to?: string;
-  salesperson?: string;
+  /** One salesperson or several. */
+  salesperson?: string | string[];
 }
 const inRange = (d: string | null, r: Range) => !!d && (!r.from || d >= r.from) && (!r.to || d <= r.to);
 const rupees = (p: number | null) => (p === null ? null : Math.round(p) / 100);
@@ -188,7 +190,7 @@ export class CrmReportService {
   async reports(r: Range): Promise<CrmReports> {
     const now = today(this.clock);
     const { leads, customers, followups, won, lost } = await this.load();
-    const sp = <T extends { salesperson: string | null }>(xs: T[]) => (r.salesperson ? xs.filter((x) => x.salesperson === r.salesperson) : xs);
+    const sp = <T extends { salesperson: string | null }>(xs: T[]) => xs.filter((x) => matches(r.salesperson, x.salesperson));
     const L = sp(leads).filter((l) => (!r.from && !r.to) || inRange(l.dateAdded, r));
     const F = sp(followups).filter((f) => (!r.from && !r.to) || inRange(f.date, r));
     const W = sp(won).filter((o) => (!r.from && !r.to) || inRange(o.orderDate, r));
@@ -199,7 +201,7 @@ export class CrmReportService {
       products: count(L, (l) => l.product ?? 'Other'),
       cities: count(L, (l) => l.city ?? 'Unknown').slice(0, 10),
       salespeople: people
-        .filter((n) => !r.salesperson || n === r.salesperson)
+        .filter((n) => matches(r.salesperson, n))
         .map((name) => ({ name, won: W.filter((o) => o.salesperson === name).length, lost: X.filter((o) => o.salesperson === name).length, wonPaise: W.filter((o) => o.salesperson === name).reduce((s, o) => s + o.orderValuePaise, 0) })),
       ageing: AGEING_BUCKETS.map(([name, max], i) => {
         const min = i ? AGEING_BUCKETS[i - 1]![1] : -1;
@@ -218,7 +220,7 @@ export class CrmReportService {
 
   // ── Exports and print ─────────────────────────────────────────────
 
-  async exportXlsx(actor: Actor, kind: string, r: Range & { city?: string; status?: string; type?: string }): Promise<Uint8Array> {
+  async exportXlsx(actor: Actor, kind: string, r: Range & { city?: string | string[]; status?: string | string[]; type?: string | string[] }): Promise<Uint8Array> {
     const repos = this.data.repos;
     let sheets: SheetSpec<any>[];
     switch (kind) {
@@ -279,7 +281,7 @@ export class CrmReportService {
         break;
       case 'followups': {
         const rows = (await followupViews(repos, await repos.crmFollowups.listAll()))
-          .filter((f) => inRange(f.date, { from: r.from ?? '0000', to: r.to ?? '9999' }) && (!r.salesperson || f.salesperson === r.salesperson) && (!r.city || f.city === r.city) && (!r.status || f.status === r.status) && (!r.type || f.type === r.type))
+          .filter((f) => inRange(f.date, { from: r.from ?? '0000', to: r.to ?? '9999' }) && matches(r.salesperson, f.salesperson) && matches(r.city, f.city) && matches(r.status, f.status) && matches(r.type, f.type))
           .sort((a, b) => b.date.localeCompare(a.date));
         sheets = [
           sheet({

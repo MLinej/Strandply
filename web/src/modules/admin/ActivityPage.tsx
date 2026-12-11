@@ -2,10 +2,10 @@ import { History, Search, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { ACTIVITY_ACTION_KEYS, type ActivityEntryView } from '@contracts/admin';
 import { useSession } from '@/app/session';
-import { Button, DataTable, EmptyState, Input, Modal, Pagination, Pill, Select, useToast, type Column } from '@/components/ui';
+import { Button, DataTable, EmptyState, Input, Modal, MultiSelect, Pagination, Pill, type Column, useToast } from '@/components/ui';
 import type { Tone } from '@/lib/status';
 import { errorMessage } from '../samples/ui/errors';
-import { useSearchParam, useUrlState } from '../samples/ui/list-state';
+import { multiParam, useSearchParam, useUrlState } from '../samples/ui/list-state';
 import { PageHeader } from '../samples/ui/PageHeader';
 import { useActivity, usePurgeActivity } from './api';
 
@@ -137,7 +137,7 @@ export function ActivityPage() {
       />
       <div className="flex flex-wrap items-end gap-2.5">
         <Input aria-label="Search activity" icon={Search} placeholder="User or details" value={search} onChange={(e) => setSearch(e.target.value)} containerClassName="w-[280px]" />
-        <Select aria-label="Action" placeholder="All actions" options={ACTIVITY_ACTION_KEYS.map((k) => ({ value: k, label: ACTION_LABEL[k] }))} value={url.values.action} onChange={(e) => url.set({ action: e.target.value })} containerClassName="w-[170px]" />
+        <MultiSelect aria-label="Action" placeholder="All actions" options={ACTIVITY_ACTION_KEYS.map((k) => ({ value: k, label: ACTION_LABEL[k] }))} {...multiParam(url, 'action')} containerClassName="w-[170px]" />
         <Input aria-label="From" type="date" value={url.values.from} max={url.values.to || undefined} onChange={(e) => url.set({ from: e.target.value })} containerClassName="w-[160px]" />
         <Input aria-label="To" type="date" value={url.values.to} min={url.values.from || undefined} onChange={(e) => url.set({ to: e.target.value })} containerClassName="w-[160px]" />
         {filtered && (

@@ -2,10 +2,10 @@ import { Download, Pencil, Plus, Printer, Search, Trash2, Truck, Upload, X } fro
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { CREDIT_TERMS, type Place, type Transporter, type TransporterImportResult, type VehicleType } from '@contracts/transport';
 import { useSession } from '@/app/session';
-import { Button, Combo, DataTable, EmptyState, Input, MenuItem, MenuSeparator, Modal, Pagination, Pill, Select, Textarea, useToast, type Column } from '@/components/ui';
+import { Button, Combo, DataTable, EmptyState, Input, MenuItem, MenuSeparator, Modal, MultiSelect, Pagination, Pill, Select, Textarea, type Column, useToast } from '@/components/ui';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { errorMessage, fieldErrors } from '../../samples/ui/errors';
-import { useSearchParam, useUrlState } from '../../samples/ui/list-state';
+import { multiParam, useSearchParam, useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
 import { RowMenu, runAndClose } from '../../samples/ui/RowMenu';
 import { exportTransport, useDeleteTransporter, useDeleteVehicle, useImportTransporters, useSaveTransporter, useSaveVehicle, useTransportMeta, useTransporters, useVehicles } from '../api';
@@ -362,8 +362,8 @@ export function TransportersPage() {
       <div className="flex flex-wrap items-center gap-2.5">
         <Input aria-label="Search" icon={Search} placeholder="Name, code, phone, city, GST" value={search} onChange={(e) => setSearch(e.target.value)} containerClassName="w-[260px]" />
         <Input aria-label="Operating city" placeholder="Operates in (city)" value={v.city} onChange={(e) => url.set({ city: e.target.value })} containerClassName="w-[180px]" />
-        <Select aria-label="State" placeholder="All states" options={states.map((s) => ({ value: s, label: s }))} value={v.state} onChange={(e) => url.set({ state: e.target.value })} containerClassName="w-[170px]" />
-        <Select aria-label="Vehicle" placeholder="All vehicles" options={(meta?.vehicles ?? []).map((x) => ({ value: x, label: x }))} value={v.vehicle} onChange={(e) => url.set({ vehicle: e.target.value })} containerClassName="w-[170px]" />
+        <MultiSelect aria-label="State" placeholder="All states" options={states.map((s) => ({ value: s, label: s }))} {...multiParam(url, 'state')} containerClassName="w-[170px]" />
+        <MultiSelect aria-label="Vehicle" placeholder="All vehicles" options={(meta?.vehicles ?? []).map((x) => ({ value: x, label: x }))} {...multiParam(url, 'vehicle')} containerClassName="w-[170px]" />
         <Select
           aria-label="Active"
           placeholder="Active and inactive"

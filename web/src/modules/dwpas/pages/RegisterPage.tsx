@@ -3,10 +3,10 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { PLAN_STATUSES, type PlanView } from '@contracts/dwpas';
 import { useSession } from '@/app/session';
-import { Button, Card, DataTable, EmptyState, Input, Pagination, Pill, Select, Textarea, useToast, type Column } from '@/components/ui';
+import { Button, Card, DataTable, EmptyState, Input, MultiSelect, Pagination, Pill, Textarea, type Column, useToast } from '@/components/ui';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { errorMessage } from '../../samples/ui/errors';
-import { useSearchParam, useUrlState } from '../../samples/ui/list-state';
+import { multiParam, useSearchParam, useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
 import { exportPlans, useDeletePlan, usePlans, usePlanStep } from '../api';
 import { printPlan } from '../print';
@@ -196,7 +196,7 @@ export function RegisterPage() {
       />
       <div className="flex flex-wrap items-center gap-2.5">
         <Input aria-label="Search" icon={Search} placeholder="Prepared by, type" value={search} onChange={(e) => setSearch(e.target.value)} containerClassName="w-[220px]" />
-        <Select aria-label="Status" placeholder="All statuses" options={PLAN_STATUSES.map((x) => ({ value: x, label: x }))} value={v.status} onChange={(e) => url.set({ status: e.target.value })} containerClassName="w-[150px]" />
+        <MultiSelect aria-label="Status" placeholder="All statuses" options={PLAN_STATUSES.map((x) => ({ value: x, label: x }))} {...multiParam(url, 'status')} containerClassName="w-[150px]" />
         <Input aria-label="From date" type="date" value={v.from} onChange={(e) => url.set({ from: e.target.value })} containerClassName="w-[150px]" />
         <span className="text-sm text-muted">to</span>
         <Input aria-label="To date" type="date" value={v.to} onChange={(e) => url.set({ to: e.target.value })} containerClassName="w-[150px]" />

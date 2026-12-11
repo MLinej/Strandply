@@ -30,6 +30,17 @@ export function useUrlState<K extends string>(keys: readonly K[]) {
   return { values, q: get('q'), sort: get('sort'), page, open: params.get('open'), set };
 }
 
+/** A filter that can hold several values: kept in the URL as a comma list (?status=Open,Closed). */
+export const listParam = (v: string | null | undefined): string[] => (v ? v.split(',').filter(Boolean) : []);
+
+/** value / onChange for a MultiSelect bound to one URL key. */
+export function multiParam<K extends string>(url: { values: Record<K, string>; set: (patch: Partial<Record<K, string | null>>) => void }, key: K) {
+  return {
+    value: listParam(url.values[key]),
+    onChange: (next: string[]) => url.set({ [key]: next.join(',') || null } as Partial<Record<K, string | null>>),
+  };
+}
+
 /** The value after it has stopped changing for `ms` (for search boxes). */
 export function useDebounced<T>(value: T, ms = 300): T {
   const [v, setV] = useState(value);

@@ -2,11 +2,11 @@ import { FileText, Search, Trash2, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { DOCUMENT_TYPES, type DocumentType, type PurchaseDocumentView } from '@contracts/purchase';
 import { useSession } from '@/app/session';
-import { Button, Card, DataTable, EmptyState, Input, Pagination, Select, useToast, type Column } from '@/components/ui';
+import { Button, Card, DataTable, EmptyState, Input, MultiSelect, Pagination, Select, type Column, useToast } from '@/components/ui';
 import { formatDate } from '@/lib/format';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { errorMessage } from '../../samples/ui/errors';
-import { useSearchParam, useUrlState } from '../../samples/ui/list-state';
+import { multiParam, useSearchParam, useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
 import { documentUrl, useDeleteDocument, useDocuments, useUploadDocument } from '../api';
 
@@ -95,12 +95,10 @@ export function DocumentsPage() {
       )}
       <div className="flex flex-wrap items-center gap-2.5">
         <Input aria-label="Search documents" icon={Search} placeholder="File name" value={search} onChange={(e) => setSearch(e.target.value)} containerClassName="w-[240px]" />
-        <Select
+        <MultiSelect
           aria-label="Type"
           placeholder="All types"
-          options={DOCUMENT_TYPES.map((t) => ({ value: t, label: `${t}${list.data?.byType[t] ? ` (${list.data.byType[t]})` : ''}` }))}
-          value={url.values.type}
-          onChange={(e) => url.set({ type: e.target.value })}
+          options={DOCUMENT_TYPES.map((t) => ({ value: t, label: `${t}${list.data?.byType[t] ? ` (${list.data.byType[t]})` : ''}` }))} {...multiParam(url, 'type')}
           containerClassName="w-[200px]"
         />
       </div>

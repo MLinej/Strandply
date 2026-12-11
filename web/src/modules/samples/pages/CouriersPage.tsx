@@ -2,11 +2,11 @@ import { Pencil, Plus, Search, Star, Trash2, Truck } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { COURIER_STATUSES, COURIER_TYPES, type Courier, type CourierInput, type CourierStatus, type CourierType } from '@contracts/sampletrack';
 import { useSession } from '@/app/session';
-import { Button, DataTable, EmptyState, Input, MenuItem, MenuSeparator, Modal, Pagination, Select, StatusPill, useToast, type Column } from '@/components/ui';
+import { Button, DataTable, EmptyState, Input, MenuItem, MenuSeparator, Modal, MultiSelect, Pagination, Select, StatusPill, type Column, useToast } from '@/components/ui';
 import { inUseOf, useCouriers, useCreateCourier, useDeleteCourier, useUpdateCourier } from '../api';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { errorMessage, fieldErrors } from '../ui/errors';
-import { useSearchParam, useUrlState } from '../ui/list-state';
+import { multiParam, useSearchParam, useUrlState } from '../ui/list-state';
 import { PageHeader } from '../ui/PageHeader';
 import { RowMenu, runAndClose } from '../ui/RowMenu';
 import { sortMapping } from '../ui/table-sort';
@@ -214,8 +214,8 @@ export function CouriersPage() {
       />
       <div className="flex flex-wrap items-center gap-2.5">
         <Input aria-label="Search couriers" icon={Search} placeholder="Name, contact, phone or coverage" value={search} onChange={(e) => setSearch(e.target.value)} containerClassName="w-[300px]" />
-        <Select aria-label="Type" placeholder="All types" options={COURIER_TYPES.map((t) => ({ value: t, label: t }))} value={url.values.type} onChange={(e) => url.set({ type: e.target.value })} containerClassName="w-[160px]" />
-        <Select aria-label="Status" placeholder="Any status" options={COURIER_STATUSES.map((s) => ({ value: s, label: s }))} value={url.values.status} onChange={(e) => url.set({ status: e.target.value })} containerClassName="w-[160px]" />
+        <MultiSelect aria-label="Type" placeholder="All types" options={COURIER_TYPES.map((t) => ({ value: t, label: t }))} {...multiParam(url, 'type')} containerClassName="w-[160px]" />
+        <MultiSelect aria-label="Status" placeholder="Any status" options={COURIER_STATUSES.map((s) => ({ value: s, label: s }))} {...multiParam(url, 'status')} containerClassName="w-[160px]" />
       </div>
       <DataTable
         label="Couriers"

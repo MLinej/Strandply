@@ -1,10 +1,10 @@
 import { Download, Printer, Search, Truck } from 'lucide-react';
 import { MATERIAL_IDS, MATERIALS, type MaterialId, type PurchaseEntryView } from '@contracts/purchase';
 import { useSession } from '@/app/session';
-import { Button, DataTable, EmptyState, Input, Pagination, Pill, Select, useToast, type Column } from '@/components/ui';
+import { Button, DataTable, EmptyState, Input, MultiSelect, Pagination, Pill, type Column, useToast } from '@/components/ui';
 import { formatDate } from '@/lib/format';
 import { errorMessage } from '../../samples/ui/errors';
-import { useSearchParam, useUrlState } from '../../samples/ui/list-state';
+import { listParam, multiParam, useSearchParam, useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
 import { exportEntries, useEntries, useEntry, useEntryStats } from '../api';
 import { EntryDetail } from '../components/EntryDetail';
@@ -20,7 +20,8 @@ export function TrucksPage() {
   const url = useUrlState(['material', 'fy', 'month'] as const);
   const [search, setSearch] = useSearchParam(url);
   const { fy, fys } = useFy(url.values.fy);
-  const material = (MATERIAL_IDS as readonly string[]).includes(url.values.material) ? (url.values.material as MaterialId) : undefined;
+  const materials = listParam(url.values.material).filter((m): m is MaterialId => (MATERIAL_IDS as readonly string[]).includes(m));
+  const material = materials.length ? materials : undefined;
   const filters = { material, fy: url.values.month ? undefined : fy || undefined, month: url.values.month || undefined, posted: true };
   const list = useEntries({ q: url.q || undefined, page: url.page, pageSize: PAGE_SIZE, filters }, { enabled: !!fy });
   const stats = useEntryStats({ q: url.q || undefined, filters }).data;
@@ -80,7 +81,7 @@ export function TrucksPage() {
       />
       <div className="flex flex-wrap items-center gap-2.5">
         <Input aria-label="Search trucks" icon={Search} placeholder="Vehicle, vendor, invoice, RST" value={search} onChange={(e) => setSearch(e.target.value)} containerClassName="w-[280px]" />
-        <Select aria-label="Material" placeholder="All materials" options={MATERIALS.map((m) => ({ value: m.id, label: m.label }))} value={url.values.material} onChange={(e) => url.set({ material: e.target.value })} containerClassName="w-[170px]" />
+        <MultiSelect aria-label="Material" placeholder="All materials" options={MATERIALS.map((m) => ({ value: m.id, label: m.label }))} {...multiParam(url, 'material')} containerClassName="w-[170px]" />
         <FySelect value={fy} fys={fys} onChange={(v) => url.set({ fy: v, month: null })} />
         <MonthSelect fy={fy} value={url.values.month} onChange={(m) => url.set({ month: m })} />
         {stats && (

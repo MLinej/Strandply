@@ -4,10 +4,10 @@ import { Link, useNavigate } from 'react-router';
 import { achievementPct, EMPLOYEE_TYPES, lightOf, type DwDepartment, type DwEmployee } from '@contracts/dwpas';
 import type { ActivityEntryView } from '@contracts/admin';
 import { useSession } from '@/app/session';
-import { Button, Card, DataTable, EmptyState, Input, KpiTile, MenuItem, Modal, Pagination, Pill, Select, Skeleton, useToast, type Column } from '@/components/ui';
+import { Button, Card, DataTable, EmptyState, Input, KpiTile, MenuItem, Modal, MultiSelect, Pagination, Pill, Select, Skeleton, type Column, useToast } from '@/components/ui';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { errorMessage, fieldErrors } from '../../samples/ui/errors';
-import { useSearchParam, useUrlState } from '../../samples/ui/list-state';
+import { multiParam, useSearchParam, useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
 import { RowMenu, runAndClose } from '../../samples/ui/RowMenu';
 import { exportPlans, useDay, useDeleteMaster, useDepartments, useDwpasAudit, useDwpasMeta, useEmployees, useManpower, useSaveMaster, useVariance } from '../api';
@@ -126,7 +126,7 @@ export function VariancePage() {
         <Input aria-label="From date" type="date" value={v.from} onChange={(e) => url.set({ from: e.target.value })} containerClassName="w-[150px]" />
         <span className="text-sm text-muted">to</span>
         <Input aria-label="To date" type="date" value={v.to} onChange={(e) => url.set({ to: e.target.value })} containerClassName="w-[150px]" />
-        <Select aria-label="Department" placeholder="All departments" options={(meta?.departments ?? []).map((x) => ({ value: x.name, label: x.name }))} value={v.dept} onChange={(e) => url.set({ dept: e.target.value })} containerClassName="w-[190px]" />
+        <MultiSelect aria-label="Department" placeholder="All departments" options={(meta?.departments ?? []).map((x) => ({ value: x.name, label: x.name }))} {...multiParam(url, 'dept')} containerClassName="w-[190px]" />
       </div>
       {!r ? (
         <Skeleton className="h-96" />

@@ -1,3 +1,4 @@
+import { matches } from '../../../lib/validate';
 import {
   DISPATCH_STATUSES,
   PENDING_DISPATCH_STATUSES,
@@ -48,11 +49,11 @@ export class ReportService {
     if (filters.dateFrom && filters.dateTo && filters.dateFrom > filters.dateTo) {
       throw validationFailed('Invalid input', [{ path: 'dateTo', message: 'End date is before the start date' }]);
     }
-    if (filters.courierId && REQUEST_REPORTS.includes(key)) {
+    if (filters.courierId?.length && REQUEST_REPORTS.includes(key)) {
       throw validationFailed('Invalid input', [{ path: 'courierId', message: 'This report is built from requests and has no courier' }]);
     }
-    if (REQUEST_REPORTS.includes(key) && (filters.mode || filters.overdue)) {
-      throw validationFailed('Invalid input', [{ path: filters.mode ? 'mode' : 'overdue', message: 'This report is built from requests, not dispatches' }]);
+    if (REQUEST_REPORTS.includes(key) && (filters.mode?.length || filters.overdue)) {
+      throw validationFailed('Invalid input', [{ path: filters.mode?.length ? 'mode' : 'overdue', message: 'This report is built from requests, not dispatches' }]);
     }
     if (filters.type && key !== 'pending') {
       throw validationFailed('Invalid input', [{ path: 'type', message: 'Only the pending report mixes requests and dispatches' }]);
@@ -63,18 +64,18 @@ export class ReportService {
     const { repos } = this.data;
     const party = filters.partyId ? await repos.parties.getById(filters.partyId) : null;
     if (filters.partyId && !party) throw validationFailed('Invalid input', [{ path: 'partyId', message: 'Unknown party' }]);
-    const courier = filters.courierId ? await repos.couriers.getById(filters.courierId) : null;
-    if (filters.courierId && !courier) throw validationFailed('Invalid input', [{ path: 'courierId', message: 'Unknown courier' }]);
+    const couriers = await Promise.all((filters.courierId ?? []).map((id) => repos.couriers.getById(id)));
+    if (couriers.some((c) => !c)) throw validationFailed('Invalid input', [{ path: 'courierId', message: 'Unknown courier' }]);
 
     const { dateFrom, dateTo, partyId, courierId, type, status, mode, overdue } = filters;
     const dispatches = async () =>
-      (await collectAll((q) => this.dispatches.list(q), { filters: { dateFrom, dateTo, partyId, courierId } })).filter(
-        (d) => (!status || status.includes(d.status)) && (!mode || d.mode === mode) && (!overdue || d.overdue),
+      (await collectAll((q) => this.dispatches.list(q), { filters: { dateFrom, dateTo, partyId } })).filter(
+        (d) => matches(status, d.status) && matches(courierId, d.courierId) && matches(mode, d.mode) && (!overdue || d.overdue),
       );
     const requests = async () =>
       (await collectAll((q) => repos.requests.list(q), { filters: { dateFrom, dateTo, partyId } })).filter((r) => !status || status.includes(r.status));
     // On the pending report, a dispatch-only filter (or "Dispatches") leaves the requests out, and "Requests" the dispatches.
-    const pendingRequests = type !== 'Dispatch' && !courierId && !mode && !overdue;
+    const pendingRequests = type !== 'Dispatch' && !courierId?.length && !mode?.length && !overdue;
 
     let body: ReportBody;
     switch (key) {
@@ -103,7 +104,7 @@ export class ReportService {
     return {
       key,
       ...body,
-      filters: { ...filters, partyName: party?.name ?? null, courierName: courier?.name ?? null },
+      filters: { ...filters, partyName: party?.name ?? null, courierName: couriers.length ? couriers.map((c) => c!.name).join(', ') : null },
       generatedAt: isoNow(this.clock),
     };
   }
@@ -186,7 +187,7 @@ function filterLines(r: Report): [string, string][] {
     ...(f.courierName ? ([['Courier', f.courierName]] as [string, string][]) : []),
     ...(f.type ? ([['Type', f.type === 'Request' ? 'Requests only' : 'Dispatches only']] as [string, string][]) : []),
     ...(f.status?.length ? ([['Status', f.status.join(', ')]] as [string, string][]) : []),
-    ...(f.mode ? ([['Mode', f.mode]] as [string, string][]) : []),
+    ...(f.mode?.length ? ([['Mode', f.mode.join(', ')]] as [string, string][]) : []),
     ...(f.overdue ? ([['Overdue', 'Only overdue']] as [string, string][]) : []),
     ['Generated (UTC)', r.generatedAt],
   ];

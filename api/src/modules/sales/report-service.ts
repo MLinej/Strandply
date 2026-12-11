@@ -1,3 +1,4 @@
+import { matches } from '../../lib/validate';
 import type { CompanyBlock } from '../../contracts/sampletrack';
 import {
   APPROVAL_LABEL,
@@ -426,7 +427,7 @@ export class SalesReportService {
 
   // ── Dispatch register ─────────────────────────────────────────────
 
-  async dispatchRegister(q: Range & { q?: string; shipTo?: string; state?: string; city?: string; page?: number; pageSize?: number }): Promise<DispatchRegister> {
+  async dispatchRegister(q: Range & { q?: string; shipTo?: string | string[]; state?: string | string[]; city?: string | string[]; page?: number; pageSize?: number }): Promise<DispatchRegister> {
     const all: DispatchRow[] = (await this.data.repos.salesOrders.listAll())
       .filter((o) => ofFirm(o.firm, q) && hasDispatch(o.dispatch) && (!q.from && !q.to ? true : inRange(o.dispatch.date, q)))
       .sort((a, b) => (b.dispatch.date ?? '').localeCompare(a.dispatch.date ?? '') || b.soNo.localeCompare(a.soNo, 'en', { numeric: true }))
@@ -435,9 +436,9 @@ export class SalesReportService {
     const rows = all.filter(
       (o) =>
         (!text || [o.soNo, o.shipTo, o.dispatch.vehicleNo, o.dispatch.transporter, o.dispatch.lrNo].some((v) => v?.toLowerCase().includes(text))) &&
-        (!q.shipTo || o.shipTo === q.shipTo) &&
-        (!q.state || o.state === q.state) &&
-        (!q.city || o.city === q.city),
+        matches(q.shipTo, o.shipTo) &&
+        matches(q.state, o.state) &&
+        matches(q.city, o.city),
     );
     const page = q.page ?? 1;
     const size = q.pageSize ?? 20;

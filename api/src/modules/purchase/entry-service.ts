@@ -1,3 +1,4 @@
+import { matches } from '../../lib/validate';
 import {
   averageRate,
   MATERIAL_BY_ID,
@@ -330,8 +331,8 @@ export class PurchaseEntryService {
     const stats: NoteStats = { debit, credit, rate: sum(all.filter((r) => r.kind === 'rate')), netPaise: debit.paise - credit.paise };
     const q = query.q?.trim().toLowerCase();
     const rows = all
-      .filter((r) => !f.type || (f.type === 'rd' ? r.kind === 'rate' : r.kind === 'qty' && r.type === f.type))
-      .filter((r) => !f.status || r.status === f.status)
+      .filter((r) => matches(f.type, r.kind === 'rate' ? 'rd' : r.type))
+      .filter((r) => matches(f.status, r.status))
       .filter((r) => !q || [r.vendorName, r.invoiceNo, r.lotNo].some((s) => s.toLowerCase().includes(q)))
       .sort((a, b) => b.date.localeCompare(a.date) || a.lotNo.localeCompare(b.lotNo));
     return { rows, stats };

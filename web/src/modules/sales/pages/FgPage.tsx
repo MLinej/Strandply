@@ -2,10 +2,10 @@ import { Download, Package, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import type { FgStockView, Firm } from '@contracts/sales';
 import { useSession } from '@/app/session';
-import { Button, DataTable, EmptyState, Input, KpiTile, MenuItem, MenuSeparator, Modal, Pill, Select, useToast, type Column } from '@/components/ui';
+import { Button, DataTable, EmptyState, Input, KpiTile, MenuItem, MenuSeparator, Modal, MultiSelect, Pill, Select, type Column, useToast } from '@/components/ui';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { errorMessage, fieldErrors } from '../../samples/ui/errors';
-import { useUrlState } from '../../samples/ui/list-state';
+import { multiParam, useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
 import { RowMenu, runAndClose } from '../../samples/ui/RowMenu';
 import { exportSales, useDeleteRecord, useFg, useFirmFilter, useSalesMeta, useSaveFg } from '../api';
@@ -142,7 +142,7 @@ export function FgPage() {
         <KpiTile label="Reserved" value={`${sqmFmt(sum('reservedSqm'))} sq m`} meta="On pending orders" />
         <KpiTile label="Available" value={`${sqmFmt(sum('availableSqm'))} sq m`} meta="Free to allocate" />
       </div>
-      <Select aria-label="Grade" placeholder="All grades" options={grades.map((g) => ({ value: g, label: g }))} value={url.values.grade} onChange={(e) => url.set({ grade: e.target.value })} containerClassName="w-[180px]" />
+      <MultiSelect aria-label="Grade" placeholder="All grades" options={grades.map((g) => ({ value: g, label: g }))} {...multiParam(url, 'grade')} containerClassName="w-[180px]" />
       <DataTable label="FG inventory" columns={columns} rows={rows ?? []} getRowId={(r) => r.id} minWidth={900} loading={!rows} empty={<EmptyState icon={Package} title="No stock entries" description="Add finished-goods stock by specification." />} />
       <FgForm open={form !== null} row={form === 'new' ? null : form} onClose={() => setForm(null)} />
       <ConfirmDialog

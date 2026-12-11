@@ -2,10 +2,10 @@ import { Download, Package, Pencil, Plus, Search, Trash2, X } from 'lucide-react
 import { useEffect, useState, type FormEvent } from 'react';
 import { rateSqftOf, sqmFactorOf, type SalesItem } from '@contracts/sales';
 import { useSession } from '@/app/session';
-import { Button, DataTable, EmptyState, Input, MenuItem, MenuSeparator, Modal, Pagination, Pill, Select, useToast, type Column } from '@/components/ui';
+import { Button, DataTable, EmptyState, Input, MenuItem, MenuSeparator, Modal, MultiSelect, Pagination, Pill, Select, type Column, useToast } from '@/components/ui';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { errorMessage, fieldErrors } from '../../samples/ui/errors';
-import { useSearchParam, useUrlState } from '../../samples/ui/list-state';
+import { multiParam, useSearchParam, useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
 import { RowMenu, runAndClose } from '../../samples/ui/RowMenu';
 import { exportSales, useDeleteRecord, useItems, useSalesMeta, useSaveItem } from '../api';
@@ -187,8 +187,8 @@ export function ItemsPage() {
       />
       <div className="flex flex-wrap items-center gap-2.5">
         <Input aria-label="Search" icon={Search} placeholder="Item name, sub type, HSN" value={search} onChange={(e) => setSearch(e.target.value)} containerClassName="w-[260px]" />
-        <Select aria-label="Brand" placeholder="All brands" options={(s?.brands ?? []).map((b) => ({ value: b, label: b }))} value={url.values.brand} onChange={(e) => url.set({ brand: e.target.value })} containerClassName="w-[160px]" />
-        <Select aria-label="Grade" placeholder="All grades" options={(s?.grades ?? []).map((g) => ({ value: g, label: g }))} value={url.values.grade} onChange={(e) => url.set({ grade: e.target.value })} containerClassName="w-[160px]" />
+        <MultiSelect aria-label="Brand" placeholder="All brands" options={(s?.brands ?? []).map((b) => ({ value: b, label: b }))} {...multiParam(url, 'brand')} containerClassName="w-[160px]" />
+        <MultiSelect aria-label="Grade" placeholder="All grades" options={(s?.grades ?? []).map((g) => ({ value: g, label: g }))} {...multiParam(url, 'grade')} containerClassName="w-[160px]" />
         {(url.q || url.values.brand || url.values.grade) && (
           <Button variant="ghost" size="sm" icon={X} onClick={() => url.set({ q: null, brand: null, grade: null })}>
             Clear

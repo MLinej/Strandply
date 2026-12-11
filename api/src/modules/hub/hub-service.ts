@@ -1,3 +1,4 @@
+import { matches } from '../../lib/validate';
 import { achievementPct } from '../../contracts/dwpas';
 import { isOverdue } from '../../contracts/maintenance';
 import { calcHotPress } from '../../contracts/production';
@@ -59,9 +60,9 @@ export class HubService {
   // ── Per module ────────────────────────────────────────────────────
 
   /** Purchase entries saved for approval or approved (drafts are left out); value is the SPL total with tax and other charges. */
-  async purchase(r: Range, material?: string): Promise<HubPurchase> {
+  async purchase(r: Range, material?: string | string[]): Promise<HubPurchase> {
     const rows = (await this.data.repos.purchaseEntries.listBetween(r.from, r.to))
-      .filter((e) => e.status !== 'draft' && (!material || e.material === material))
+      .filter((e) => e.status !== 'draft' && matches(material, e.material))
       .map((e) => {
         const c = calcEntry(e);
         return { e, value: c.spl.total + e.otherChargesPaise };

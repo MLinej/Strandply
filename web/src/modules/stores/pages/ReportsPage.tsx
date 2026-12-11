@@ -1,9 +1,9 @@
 import { Download, FileClock, Search } from 'lucide-react';
 import { STORE_MATERIALS, storeItemLabel, type GrnView, type PendingReportRow, type StoreMaterial } from '@contracts/stores';
 import { useSession } from '@/app/session';
-import { Button, DataTable, EmptyState, Input, KpiTile, Select, Tabs, useToast, type Column } from '@/components/ui';
+import { Button, DataTable, EmptyState, Input, KpiTile, MultiSelect, Tabs, type Column, useToast } from '@/components/ui';
 import { errorMessage } from '../../samples/ui/errors';
-import { useDebounced, useUrlState } from '../../samples/ui/list-state';
+import { multiParam, useDebounced, useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
 import { exportAccounting, exportPending, useAccounting, usePendingReport } from '../api';
 import { AccountedPill, dateTime, DaysPill, itemsSummary, qtyFmt, stamp } from '../ui';
@@ -39,7 +39,7 @@ function PendingTab() {
       )}
       <div className="flex flex-wrap items-center gap-2.5">
         <Input aria-label="Vendor" icon={Search} placeholder="Vendor name" value={url.values.vendor} onChange={(e) => url.set({ vendor: e.target.value })} containerClassName="w-[220px]" />
-        <Select aria-label="Material" placeholder="All materials" options={STORE_MATERIALS.map((m) => ({ value: m.id, label: m.label }))} value={url.values.material} onChange={(e) => url.set({ material: e.target.value })} containerClassName="w-[160px]" />
+        <MultiSelect aria-label="Material" placeholder="All materials" options={STORE_MATERIALS.map((m) => ({ value: m.id, label: m.label }))} {...multiParam(url, 'material')} containerClassName="w-[160px]" />
         <Input aria-label="Minimum days waiting" type="number" min={0} placeholder="Min. days" value={url.values.minDays} onChange={(e) => url.set({ minDays: e.target.value })} containerClassName="w-[120px]" />
         {canDo('export') && (
           <Button icon={Download} className="ml-auto" onClick={() => void exportPending(query).catch((err) => toast({ tone: 'error', title: 'Export failed', description: errorMessage(err) }))}>

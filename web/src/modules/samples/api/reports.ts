@@ -12,8 +12,8 @@ export function useDashboard() {
   });
 }
 
-/** Filters as query params: several statuses go as a comma list. */
-const toQuery = ({ status, ...rest }: ReportFilters) => ({ ...rest, status: status?.join(',') });
+/** Filters as query params: several statuses, couriers or modes go as a comma list. */
+const toQuery = ({ status, courierId, mode, ...rest }: ReportFilters) => ({ ...rest, status: status?.join(','), courierId: courierId?.join(','), mode: mode?.join(',') });
 
 /** One report as JSON. Money cells are paise, percent cells 0–100. */
 export function useReport(key: ReportKey | undefined, filters: ReportFilters = {}) {

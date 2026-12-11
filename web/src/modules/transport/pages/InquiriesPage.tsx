@@ -3,9 +3,9 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { DELIVERY_TYPES, FREIGHT_PAID_BY, INQUIRY_STATUSES, INQUIRY_STATUS_LABEL, routeOf, type InquiryView, type Place } from '@contracts/transport';
 import { useSession } from '@/app/session';
-import { Button, Combo, DataTable, EmptyState, Input, MenuItem, Modal, Pagination, Select, Textarea, useToast, type Column } from '@/components/ui';
+import { Button, Combo, DataTable, EmptyState, Input, MenuItem, Modal, MultiSelect, Pagination, Select, Textarea, type Column, useToast } from '@/components/ui';
 import { errorMessage, fieldErrors } from '../../samples/ui/errors';
-import { useSearchParam, useUrlState } from '../../samples/ui/list-state';
+import { multiParam, useSearchParam, useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
 import { RowMenu, runAndClose } from '../../samples/ui/RowMenu';
 import { exportTransport, useCancelInquiry, useInquiries, useInquiry, useSaveInquiry, useTransportMeta } from '../api';
@@ -256,7 +256,7 @@ export function InquiriesPage() {
       />
       <div className="flex flex-wrap items-center gap-2.5">
         <Input aria-label="Search" icon={Search} placeholder="Inquiry no., material" value={search} onChange={(e) => setSearch(e.target.value)} containerClassName="w-[240px]" />
-        <Select aria-label="Status" placeholder="All statuses" options={INQUIRY_STATUSES.map((s) => ({ value: s, label: INQUIRY_STATUS_LABEL[s] }))} value={v.status} onChange={(e) => url.set({ status: e.target.value })} containerClassName="w-[170px]" />
+        <MultiSelect aria-label="Status" placeholder="All statuses" options={INQUIRY_STATUSES.map((s) => ({ value: s, label: INQUIRY_STATUS_LABEL[s] }))} {...multiParam(url, 'status')} containerClassName="w-[170px]" />
         <Input aria-label="From date" type="date" value={v.from} onChange={(e) => url.set({ from: e.target.value })} containerClassName="w-[150px]" />
         <span className="text-sm text-muted">to</span>
         <Input aria-label="To date" type="date" value={v.to} onChange={(e) => url.set({ to: e.target.value })} containerClassName="w-[150px]" />

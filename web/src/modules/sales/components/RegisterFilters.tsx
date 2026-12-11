@@ -1,7 +1,7 @@
 import { Search, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { Button, Input, Select } from '@/components/ui';
-import { useSearchParam, useUrlState } from '../../samples/ui/list-state';
+import { Button, Input, MultiSelect, Select } from '@/components/ui';
+import { listParam, multiParam, useSearchParam, useUrlState } from '../../samples/ui/list-state';
 import { useFirmFilter, useSalesOptions, type DocQuery } from '../api';
 
 export const FILTER_KEYS = ['status', 'billTo', 'state', 'city', 'from', 'to', 'new', 'so'] as const;
@@ -30,15 +30,15 @@ export function RegisterFilters({ url, placeholder, sorts }: { url: RegisterUrl;
   const [search, setSearch] = useSearchParam(url);
   const customers = useSalesOptions().data?.customers ?? [];
   const states = useMemo(() => [...new Set(customers.map((c) => c.state).filter((s): s is string => !!s))].sort(), [customers]);
-  const cities = useMemo(() => [...new Set(customers.filter((c) => !url.values.state || c.state === url.values.state).map((c) => c.city).filter((s): s is string => !!s))].sort(), [customers, url.values.state]);
+  const cities = useMemo(() => [...new Set(customers.filter((c) => !url.values.state || listParam(url.values.state).includes(c.state ?? '')).map((c) => c.city).filter((s): s is string => !!s))].sort(), [customers, url.values.state]);
   const v = url.values;
   const any = !!(url.q || v.billTo || v.state || v.city || v.from || v.to || url.sort);
   return (
     <div className="flex flex-wrap items-center gap-2.5">
       <Input aria-label="Search" icon={Search} placeholder={placeholder} value={search} onChange={(e) => setSearch(e.target.value)} containerClassName="w-[230px]" />
       <PartyFilter value={v.billTo} names={customers.map((c) => c.name)} onChange={(name) => url.set({ billTo: name || null })} />
-      <Select aria-label="State" placeholder="All states" options={states.map((s) => ({ value: s, label: s }))} value={v.state} onChange={(e) => url.set({ state: e.target.value, city: null })} containerClassName="w-[150px]" />
-      <Select aria-label="City" placeholder="All cities" options={cities.map((s) => ({ value: s, label: s }))} value={v.city} onChange={(e) => url.set({ city: e.target.value })} containerClassName="w-[150px]" />
+      <MultiSelect aria-label="State" placeholder="All states" options={states.map((s) => ({ value: s, label: s }))} value={listParam(v.state)} onChange={(next) => url.set({ state: next.join(',') || null, city: null })} containerClassName="w-[150px]" />
+      <MultiSelect aria-label="City" placeholder="All cities" options={cities.map((s) => ({ value: s, label: s }))} {...multiParam(url, 'city')} containerClassName="w-[150px]" />
       <Input aria-label="From date" type="date" value={v.from} onChange={(e) => url.set({ from: e.target.value })} containerClassName="w-[145px]" />
       <span className="text-sm text-muted">to</span>
       <Input aria-label="To date" type="date" value={v.to} onChange={(e) => url.set({ to: e.target.value })} containerClassName="w-[145px]" />

@@ -1,3 +1,4 @@
+import { matches } from '../../lib/validate';
 import type {
   CountRow,
   ProductSourceRow,
@@ -158,7 +159,7 @@ export class VendorService {
    * Find by product (legacy renderProc): every (approved or active vendor, product it supplies),
    * filtered by product/vendor name and category. sort 'rating' = best rated first; 'lead' = shortest lead time first.
    */
-  async byProduct(opts: { q?: string; categoryId?: string; sort?: ProductSourceSort }): Promise<ProductSourceRow[]> {
+  async byProduct(opts: { q?: string; categoryId?: string | string[]; sort?: ProductSourceSort }): Promise<ProductSourceRow[]> {
     const { vendors, vendorProducts, vendorCategories } = this.data.repos;
     const [all, products, cats] = await Promise.all([vendors.listAll(), vendorProducts.listAll(), vendorCategories.listAll()]);
     const productById = new Map(products.map((p) => [p.id, p]));
@@ -170,7 +171,7 @@ export class VendorService {
       for (const pid of v.productIds) {
         const p = productById.get(pid);
         if (!p) continue;
-        if (opts.categoryId && p.categoryId !== opts.categoryId) continue;
+        if (!matches(opts.categoryId, p.categoryId)) continue;
         if (needle && !normName(p.name).includes(needle) && !normName(v.name).includes(needle)) continue;
         out.push({
           productId: p.id,

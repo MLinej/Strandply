@@ -2,11 +2,11 @@ import { CheckCircle2, Plus, Trash2, Undo2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { MATERIAL_BY_ID, MATERIALS, rateUnitOf, type MaterialId, type PurchaseReturnView } from '@contracts/purchase';
 import { useSession } from '@/app/session';
-import { Button, DataTable, EmptyState, Input, Modal, Pagination, Select, Textarea, useToast, type Column } from '@/components/ui';
+import { Button, DataTable, EmptyState, Input, Modal, MultiSelect, Pagination, Select, Textarea, type Column, useToast } from '@/components/ui';
 import { formatDate } from '@/lib/format';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { errorMessage, fieldErrors } from '../../samples/ui/errors';
-import { useUrlState } from '../../samples/ui/list-state';
+import { multiParam, useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
 import { rupeesToPaise, useApproveReturn, useDeleteReturn, useEntries, usePurchaseMeta, useReturns, useSaveReturn } from '../api';
 import { EntryStatusPill, inr, materialLabel, qtyFmt, qtyWithUnit } from '../ui';
@@ -179,7 +179,7 @@ export function ReturnsPage() {
           )
         }
       />
-      <Select aria-label="Material" placeholder="All materials" options={MATERIALS.map((m) => ({ value: m.id, label: m.label }))} value={url.values.material} onChange={(e) => url.set({ material: e.target.value })} containerClassName="w-[170px]" />
+      <MultiSelect aria-label="Material" placeholder="All materials" options={MATERIALS.map((m) => ({ value: m.id, label: m.label }))} {...multiParam(url, 'material')} containerClassName="w-[170px]" />
       <DataTable
         label="Purchase returns"
         columns={columns}

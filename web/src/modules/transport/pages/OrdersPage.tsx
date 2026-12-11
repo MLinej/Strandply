@@ -3,9 +3,9 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { ORDER_STATUSES, ORDER_STATUS_LABEL, routeOf, type FreightOrderView } from '@contracts/transport';
 import { useSession } from '@/app/session';
-import { Button, Combo, DataTable, EmptyState, Input, MenuItem, MenuSeparator, Modal, Pagination, Select, Textarea, useToast, type Column } from '@/components/ui';
+import { Button, Combo, DataTable, EmptyState, Input, MenuItem, MenuSeparator, Modal, MultiSelect, Pagination, Textarea, type Column, useToast } from '@/components/ui';
 import { errorMessage } from '../../samples/ui/errors';
-import { useSearchParam, useUrlState } from '../../samples/ui/list-state';
+import { multiParam, useSearchParam, useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
 import { RowMenu, runAndClose } from '../../samples/ui/RowMenu';
 import { exportTransport, useOrders, useTransportMeta, useUpdateOrder } from '../api';
@@ -168,7 +168,7 @@ export function OrdersPage() {
       />
       <div className="flex flex-wrap items-center gap-2.5">
         <Input aria-label="Search" icon={Search} placeholder="Order no., material" value={search} onChange={(e) => setSearch(e.target.value)} containerClassName="w-[220px]" />
-        <Select aria-label="Status" placeholder="All statuses" options={ORDER_STATUSES.map((s) => ({ value: s, label: ORDER_STATUS_LABEL[s] }))} value={v.status} onChange={(e) => url.set({ status: e.target.value })} containerClassName="w-[150px]" />
+        <MultiSelect aria-label="Status" placeholder="All statuses" options={ORDER_STATUSES.map((s) => ({ value: s, label: ORDER_STATUS_LABEL[s] }))} {...multiParam(url, 'status')} containerClassName="w-[150px]" />
         <div className="w-[220px]">
           <Combo ariaLabel="Transporter" placeholder="All transporters" value={v.tp || null} options={(meta?.transporters ?? []).map((t) => ({ id: t.id, label: t.name }))} onChange={(id) => url.set({ tp: id })} />
         </div>

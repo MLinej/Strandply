@@ -6,6 +6,8 @@ import { Popover } from './Popover';
 
 export interface MultiSelectProps {
   label?: string;
+  /** For a filter with no visible label. */
+  'aria-label'?: string;
   /** Shown when nothing is ticked (which means "all"). */
   placeholder: string;
   options: { value: string; label: string }[];
@@ -18,7 +20,7 @@ export interface MultiSelectProps {
  * A filter dropdown where several options can be ticked. Nothing ticked means no filter. The button names the
  * ticked option, or says how many when there are more.
  */
-export function MultiSelect({ label, placeholder, options, value, onChange, containerClassName }: MultiSelectProps) {
+export function MultiSelect({ label, 'aria-label': ariaLabel, placeholder, options, value, onChange, containerClassName }: MultiSelectProps) {
   const id = useId();
   const picked = options.filter((o) => value.includes(o.value));
   const summary = picked.length === 0 ? placeholder : picked.length === 1 ? picked[0]!.label : `${picked.length} selected`;
@@ -44,12 +46,13 @@ export function MultiSelect({ label, placeholder, options, value, onChange, cont
         role="dialog"
         align="start"
         widthClass="w-56"
-        aria-label={label ?? placeholder}
+        aria-label={label ?? ariaLabel ?? placeholder}
         trigger={(t) => (
           <button
             {...t}
             id={id}
             type="button"
+            aria-label={ariaLabel ? `${ariaLabel}: ${summary}` : undefined}
             title={picked.length > 1 ? picked.map((p) => p.label).join(', ') : undefined}
             className={clsx(controlBoxClass({}), 'justify-between text-left focus-visible:border-ink focus-visible:outline-none')}
           >

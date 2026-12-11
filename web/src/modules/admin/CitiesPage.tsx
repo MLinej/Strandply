@@ -2,11 +2,11 @@ import { Download, MapPin, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import type { CityView } from '@contracts/sampletrack';
 import { useSession } from '@/app/session';
-import { Button, DataTable, EmptyState, Input, Modal, Pagination, Pill, Select, useToast, type Column } from '@/components/ui';
+import { Button, DataTable, EmptyState, Input, Modal, MultiSelect, Pagination, Pill, Select, type Column, useToast } from '@/components/ui';
 import { exportCities, useAddCity, useCities, useRemoveCity, useStates, useUpdateCity } from '../samples/api';
 import { ConfirmDialog } from '../samples/ui/ConfirmDialog';
 import { errorMessage, fieldErrors } from '../samples/ui/errors';
-import { useSearchParam, useUrlState } from '../samples/ui/list-state';
+import { multiParam, useSearchParam, useUrlState } from '../samples/ui/list-state';
 import { PageHeader } from '../samples/ui/PageHeader';
 
 const PAGE_SIZE = 25;
@@ -168,7 +168,7 @@ export function CitiesPage({ title = 'City master', description = 'Cities offere
       />
       <div className="flex flex-wrap items-center gap-2.5">
         <Input aria-label="Search cities" icon={Search} placeholder="City name or pincode" value={search} onChange={(e) => setSearch(e.target.value)} containerClassName="w-[260px]" />
-        <Select aria-label="State" placeholder="All states" options={(states.data ?? []).map((s) => ({ value: s.id, label: s.name }))} value={url.values.stateId} onChange={(e) => url.set({ stateId: e.target.value })} containerClassName="w-[220px]" />
+        <MultiSelect aria-label="State" placeholder="All states" options={(states.data ?? []).map((s) => ({ value: s.id, label: s.name }))} {...multiParam(url, 'stateId')} containerClassName="w-[220px]" />
         <Select aria-label="Source" placeholder="Built-in and custom" options={[{ value: 'custom', label: 'Custom only' }, { value: 'builtin', label: 'Built-in only' }]} value={url.values.kind} onChange={(e) => url.set({ kind: e.target.value })} containerClassName="w-[190px]" />
       </div>
       <DataTable

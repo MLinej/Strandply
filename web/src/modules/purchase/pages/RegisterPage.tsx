@@ -2,11 +2,11 @@ import { CheckCircle2, Download, Eye, Pencil, Plus, Printer, Search, Settings2, 
 import { useState } from 'react';
 import { ENTRY_STATUSES, MATERIAL_BY_ID, MATERIAL_IDS, MATERIALS, rateUnitOf, type EntryStatus, type MaterialId, type PurchaseEntryView, type TypeKind } from '@contracts/purchase';
 import { useSession } from '@/app/session';
-import { Button, DataTable, EmptyState, Input, KpiTile, MenuItem, MenuSeparator, Pagination, Select, Tabs, useToast, type Column } from '@/components/ui';
+import { Button, DataTable, EmptyState, Input, KpiTile, MenuItem, MenuSeparator, MultiSelect, Pagination, Tabs, type Column, useToast } from '@/components/ui';
 import { formatDate } from '@/lib/format';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { errorMessage } from '../../samples/ui/errors';
-import { useSearchParam, useUrlState } from '../../samples/ui/list-state';
+import { listParam, multiParam, useSearchParam, useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
 import { RowMenu, runAndClose } from '../../samples/ui/RowMenu';
 import { sortMapping } from '../../samples/ui/table-sort';
@@ -28,7 +28,8 @@ export function RegisterPage() {
   const [search, setSearch] = useSearchParam(url);
   const material: MaterialId = (MATERIAL_IDS as readonly string[]).includes(url.values.material) ? (url.values.material as MaterialId) : 'nilgiri';
   const { fy, fys } = useFy(url.values.fy);
-  const status = (ENTRY_STATUSES as readonly string[]).includes(url.values.status) ? (url.values.status as EntryStatus) : undefined;
+  const picked = listParam(url.values.status).filter((s): s is EntryStatus => (ENTRY_STATUSES as readonly string[]).includes(s));
+  const status = picked.length ? picked : undefined;
   const filters = { material, fy: url.values.month ? undefined : fy || undefined, month: url.values.month || undefined, status };
   const list = useEntries({ q: url.q || undefined, sort: url.sort || undefined, page: url.page, pageSize: PAGE_SIZE, filters }, { enabled: !!fy });
   const stats = useEntryStats({ q: url.q || undefined, filters }).data;
@@ -222,7 +223,7 @@ export function RegisterPage() {
         <Input aria-label="Search entries" icon={Search} placeholder="Vendor, invoice, lot, vehicle, RST, MRN" value={search} onChange={(e) => setSearch(e.target.value)} containerClassName="w-[300px]" />
         <FySelect value={fy} fys={fys} onChange={(v) => url.set({ fy: v, month: null })} />
         <MonthSelect fy={fy} value={url.values.month} onChange={(m) => url.set({ month: m })} />
-        <Select aria-label="Status" placeholder="Every status" options={ENTRY_STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] }))} value={url.values.status} onChange={(e) => url.set({ status: e.target.value })} containerClassName="w-[180px]" />
+        <MultiSelect aria-label="Status" placeholder="Every status" options={ENTRY_STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] }))} {...multiParam(url, 'status')} containerClassName="w-[180px]" />
       </div>
       <DataTable
         label={`${mat.label} entries`}

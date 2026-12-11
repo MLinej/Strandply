@@ -2,7 +2,7 @@ import { BookOpen, Download, MessageCircle, Printer } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { DEPARTMENTS, skuCode, type Department, type LedgerLeg } from '@contracts/stock';
 import { useSession } from '@/app/session';
-import { Button, Card, DataTable, EmptyState, Input, KpiTile, Select, Tabs, useToast, type Column } from '@/components/ui';
+import { Button, Card, DataTable, EmptyState, Input, KpiTile, Select, Tabs, type Column, useToast } from '@/components/ui';
 import { formatDate } from '@/lib/format';
 import { errorMessage } from '../../samples/ui/errors';
 import { useUrlState } from '../../samples/ui/list-state';

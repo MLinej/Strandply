@@ -60,4 +60,15 @@ describe('couriers', () => {
     const t = await makeTestApp({ data: memoryDataLayerFrom(data) });
     expect((await t.request('DELETE', `${C}/c-used`, { cookie: await t.login('admin') })).status).toBe(204);
   });
+
+  it('a filter given several values (comma list) matches any of them', async () => {
+    const t = await makeTestApp();
+    const admin = await t.login('admin');
+    const names = async (q: string) => ((await (await t.request('GET', `${C}?${q}`, { cookie: admin })).json()).rows as { name: string }[]).map((r) => r.name).sort();
+    expect(await names('type=Courier')).toEqual(['Free Courier']);
+    expect(await names('type=Transport')).toEqual(['Used Transport']);
+    expect(await names('type=Courier,Transport')).toEqual(['Free Courier', 'Used Transport']);
+    expect(await names('type=Courier,%20Courier')).toEqual(['Free Courier']);
+    expect((await t.request('GET', `${C}?type=Courier,Plane`, { cookie: admin })).status).toBe(422);
+  });
 });

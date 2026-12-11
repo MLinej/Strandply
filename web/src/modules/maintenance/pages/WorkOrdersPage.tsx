@@ -2,11 +2,11 @@ import { Camera, Download, ImagePlus, MessageCircle, Pencil, Plus, Printer, Sear
 import { useEffect, useState, type FormEvent } from 'react';
 import { MAX_WO_PHOTO_BYTES, MAX_WO_PHOTOS, MT_CATEGORIES, MT_PRIORITIES, MT_STATUSES, type MtStatus, type TimelineType, type WorkOrder } from '@contracts/maintenance';
 import { useSession } from '@/app/session';
-import { Button, Card, DataTable, EmptyState, Input, KpiTile, MenuItem, MenuSeparator, Modal, Pagination, SegmentedControl, Select, Skeleton, Tabs, Textarea, useToast, type Column } from '@/components/ui';
+import { Button, Card, DataTable, EmptyState, Input, KpiTile, MenuItem, MenuSeparator, Modal, MultiSelect, Pagination, SegmentedControl, Select, Skeleton, Tabs, Textarea, type Column, useToast } from '@/components/ui';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { DetailList } from '../../samples/ui/DetailList';
 import { errorMessage, fieldErrors } from '../../samples/ui/errors';
-import { useSearchParam, useUrlState } from '../../samples/ui/list-state';
+import { multiParam, useSearchParam, useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
 import { RowMenu, runAndClose } from '../../samples/ui/RowMenu';
 import {
@@ -82,7 +82,13 @@ function WorkOrderForm({ open, workOrder, onClose, onSaved }: { open: boolean; w
     setErrors({});
     setPhotos([]);
     setNewName(null);
-  }, [open, workOrder, meta?.areas]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- meta only fills the area default (below), never resets the form
+  }, [open, workOrder]);
+  // The area list can arrive after the form opened: fill the default area then, without wiping what was typed.
+  const firstArea = meta?.areas[0];
+  useEffect(() => {
+    if (open && firstArea) setV((x) => (x.area ? x : { ...x, area: firstArea }));
+  }, [open, firstArea]);
   const set = (k: string) => (e: { target: { value: string } }) => setV((x) => ({ ...x, [k]: e.target.value }));
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -531,11 +537,11 @@ export function WorkOrdersPage() {
           onChange={(x) => url.set({ view: x === 'list' ? null : x })}
         />
         <Input aria-label="Search" icon={Search} placeholder="WO #, title, technician" value={search} onChange={(e) => setSearch(e.target.value)} containerClassName="w-[220px]" />
-        <Select aria-label="Status" placeholder="All statuses" options={MT_STATUSES.map((x) => ({ value: x, label: x }))} value={v.status} onChange={(e) => url.set({ status: e.target.value })} containerClassName="w-[150px]" />
-        <Select aria-label="Priority" placeholder="All priorities" options={MT_PRIORITIES.map((x) => ({ value: x, label: x }))} value={v.priority} onChange={(e) => url.set({ priority: e.target.value })} containerClassName="w-[150px]" />
-        <Select aria-label="Area" placeholder="All areas" options={(meta?.areas ?? []).map((x) => ({ value: x, label: x }))} value={v.area} onChange={(e) => url.set({ area: e.target.value })} containerClassName="w-[170px]" />
-        <Select aria-label="Category" placeholder="All categories" options={MT_CATEGORIES.map((x) => ({ value: x, label: x }))} value={v.category} onChange={(e) => url.set({ category: e.target.value })} containerClassName="w-[160px]" />
-        <Select aria-label="Assigned to" placeholder="Anyone" options={(meta?.assignees ?? []).map((x) => ({ value: x, label: x }))} value={v.assignee} onChange={(e) => url.set({ assignee: e.target.value })} containerClassName="w-[150px]" />
+        <MultiSelect aria-label="Status" placeholder="All statuses" options={MT_STATUSES.map((x) => ({ value: x, label: x }))} {...multiParam(url, 'status')} containerClassName="w-[150px]" />
+        <MultiSelect aria-label="Priority" placeholder="All priorities" options={MT_PRIORITIES.map((x) => ({ value: x, label: x }))} {...multiParam(url, 'priority')} containerClassName="w-[150px]" />
+        <MultiSelect aria-label="Area" placeholder="All areas" options={(meta?.areas ?? []).map((x) => ({ value: x, label: x }))} {...multiParam(url, 'area')} containerClassName="w-[170px]" />
+        <MultiSelect aria-label="Category" placeholder="All categories" options={MT_CATEGORIES.map((x) => ({ value: x, label: x }))} {...multiParam(url, 'category')} containerClassName="w-[160px]" />
+        <MultiSelect aria-label="Assigned to" placeholder="Anyone" options={(meta?.assignees ?? []).map((x) => ({ value: x, label: x }))} {...multiParam(url, 'assignee')} containerClassName="w-[150px]" />
         <label className="flex items-center gap-1.5 text-sm">
           <input type="checkbox" checked={v.overdue === 'true'} onChange={(e) => url.set({ overdue: e.target.checked ? 'true' : null })} className="accent-primary" />
           Overdue only

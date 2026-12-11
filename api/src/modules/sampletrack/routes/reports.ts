@@ -15,13 +15,8 @@ const filterQuery = z.object({
   courierId: z.string().max(64).optional(),
   type: z.enum(REPORT_ROW_TYPES).optional(),
   // Request statuses are a subset of the dispatch ones; the service checks which fit the report.
-  status: z
-    .string()
-    .max(200)
-    .optional()
-    .transform((v) => (v ? [...new Set(v.split(',').map((s) => s.trim()).filter(Boolean))] : undefined))
-    .pipe(z.array(z.enum(DISPATCH_STATUSES)).optional())
-    .transform((v) => (v?.length ? v : undefined)),
+  // Several as a comma list (parseQuery splits it); the handlers always pass a list on.
+  status: z.enum(DISPATCH_STATUSES).optional(),
   mode: z.enum(DISPATCH_MODES).optional(),
   overdue: z
     .enum(['true', 'false', '1', '0'])
@@ -33,6 +28,19 @@ const exportQuery = filterQuery.extend({
   format: z.enum(['xlsx', 'csv']).default('xlsx'),
   table: z.string().max(40).optional(),
 });
+
+const listOf = <T>(v: T | T[] | undefined) => (v === undefined ? undefined : Array.isArray(v) ? v : [v]);
+
+/** Status, courier and mode always reach the service as lists (one value or several). */
+function filtersOf<T extends { status?: unknown; courierId?: unknown; mode?: unknown }>(f: T) {
+  const { status, courierId, mode, ...rest } = f;
+  return {
+    ...rest,
+    status: listOf(status as (typeof DISPATCH_STATUSES)[number] | (typeof DISPATCH_STATUSES)[number][] | undefined),
+    courierId: listOf(courierId as string | string[] | undefined),
+    mode: listOf(mode as (typeof DISPATCH_MODES)[number] | (typeof DISPATCH_MODES)[number][] | undefined),
+  };
+}
 
 const actor = (c: Context) => actorOf(requireAuthContext(c as never).user);
 
@@ -49,12 +57,13 @@ export function reportRoutes(r: SecureRouter) {
   );
 
   r.get('/reports/:key', policy.page('reports'), async (c) =>
-    c.json(await c.var.services.reports.build(reportKey(c), parseQuery(c, filterQuery))),
+    c.json(await c.var.services.reports.build(reportKey(c), filtersOf(parseQuery(c, filterQuery)))),
   );
 
   r.get('/reports/:key/export', policy.page('reports', 'export'), async (c) => {
     const key = reportKey(c);
-    const { format, table, ...filters } = parseQuery(c, exportQuery);
+    const { format, table, ...rest } = parseQuery(c, exportQuery);
+    const filters = filtersOf(rest);
     const file = await c.var.services.reports.export(actor(c), key, filters, format, table);
     return c.body(file.bytes as Uint8Array<ArrayBuffer>, 200, {
       'Content-Type': file.contentType,
@@ -64,6 +73,6 @@ export function reportRoutes(r: SecureRouter) {
   });
 
   r.get('/reports/:key/print', policy.page('reports', 'print'), async (c) =>
-    c.json(await c.var.services.reports.printPayload(actor(c), reportKey(c), parseQuery(c, filterQuery))),
+    c.json(await c.var.services.reports.printPayload(actor(c), reportKey(c), filtersOf(parseQuery(c, filterQuery)))),
   );
 }

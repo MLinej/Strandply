@@ -2,7 +2,7 @@ import { Download, FileSpreadsheet, Package, Pencil, Plus, Search, Trash2, Uploa
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { BOARD_TYPES, STOCK_STATUSES, type BoardType, type ImportReport, type Product, type ProductInput, type StockStatus } from '@contracts/sampletrack';
 import { useSession } from '@/app/session';
-import { Button, DataTable, EmptyState, Input, KpiTile, MenuItem, MenuSeparator, Modal, Pagination, Pill, Select, StatusPill, useToast, type Column } from '@/components/ui';
+import { Button, DataTable, EmptyState, Input, KpiTile, MenuItem, MenuSeparator, Modal, MultiSelect, Pagination, Pill, Select, StatusPill, type Column, useToast } from '@/components/ui';
 import { formatAmount } from '@/lib/format';
 import {
   downloadProductTemplate,
@@ -18,7 +18,7 @@ import {
 } from '../api';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { errorMessage, fieldErrors } from '../ui/errors';
-import { useSearchParam, useUrlState } from '../ui/list-state';
+import { multiParam, useSearchParam, useUrlState } from '../ui/list-state';
 import { PageHeader } from '../ui/PageHeader';
 import { RowMenu, runAndClose } from '../ui/RowMenu';
 import { sortMapping } from '../ui/table-sort';
@@ -361,8 +361,8 @@ export function ProductsPage() {
       )}
       <div className="flex flex-wrap items-center gap-2.5">
         <Input aria-label="Search products" icon={Search} placeholder="Code, name, size or category" value={search} onChange={(e) => setSearch(e.target.value)} containerClassName="w-[300px]" />
-        <Select aria-label="Board type" placeholder="All boards" options={BOARD_TYPES.map((b) => ({ value: b, label: b }))} value={url.values.boardType} onChange={(e) => url.set({ boardType: e.target.value })} containerClassName="w-[170px]" />
-        <Select aria-label="Stock" placeholder="Any stock" options={STOCK_STATUSES.map((s) => ({ value: s, label: s }))} value={url.values.stockStatus} onChange={(e) => url.set({ stockStatus: e.target.value })} containerClassName="w-[170px]" />
+        <MultiSelect aria-label="Board type" placeholder="All boards" options={BOARD_TYPES.map((b) => ({ value: b, label: b }))} {...multiParam(url, 'boardType')} containerClassName="w-[170px]" />
+        <MultiSelect aria-label="Stock" placeholder="Any stock" options={STOCK_STATUSES.map((s) => ({ value: s, label: s }))} {...multiParam(url, 'stockStatus')} containerClassName="w-[170px]" />
       </div>
       <DataTable
         label="Products"

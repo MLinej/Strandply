@@ -1,3 +1,4 @@
+import { matches } from '../../lib/validate';
 import {
   amountFor,
   averageRate,
@@ -103,12 +104,12 @@ export class PurchaseOrderService {
 
   async list(query: ListQuery<PoFilters>): Promise<{ rows: PurchaseOrderView[]; total: number; stats: PoStats }> {
     const f = query.filters ?? {};
-    const all = await this.views(await this.data.repos.purchaseOrders.listAll({ material: f.material }));
+    const all = (await this.views(await this.data.repos.purchaseOrders.listAll())).filter((p) => matches(f.material, p.material));
     const q = query.q?.trim().toLowerCase();
     const rows = all
-      .filter((p) => !f.fy || fyOf(p.date) === f.fy)
-      .filter((p) => !f.status || p.status === f.status)
-      .filter((p) => !f.progress || p.progress === f.progress)
+      .filter((p) => matches(f.fy, fyOf(p.date)))
+      .filter((p) => matches(f.status, p.status))
+      .filter((p) => matches(f.progress, p.progress))
       .filter((p) => !q || [p.poNo, p.vendorName].some((s) => s.toLowerCase().includes(q)));
     const stats: PoStats = {
       total: all.length,

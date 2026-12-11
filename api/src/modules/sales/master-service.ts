@@ -1,3 +1,4 @@
+import { matches } from '../../lib/validate';
 import {
   FIRM_LABEL,
   isOpenSo,
@@ -196,11 +197,11 @@ export class SalesMasterService {
   // ── Price list ───────────────────────────────────────────────────
 
   /** Newest effective date first, with item names. */
-  async listPrices(itemId?: string) {
+  async listPrices(itemId?: string | string[]) {
     const [rows, items] = await Promise.all([this.repos().salesPrices.listAll(), this.repos().salesItems.listAll()]);
     const name = new Map(items.map((i) => [i.id, i.name]));
     return rows
-      .filter((r) => !itemId || r.itemId === itemId)
+      .filter((r) => matches(itemId, r.itemId))
       .sort((a, b) => b.effectiveDate.localeCompare(a.effectiveDate) || b.createdAt.localeCompare(a.createdAt))
       .map((r) => ({ ...r, itemName: name.get(r.itemId) ?? '—' }));
   }
@@ -242,7 +243,7 @@ export class SalesMasterService {
   // ── FG inventory ──────────────────────────────────────────────────
 
   /** Stock by specification, with what pending orders of the same firm and spec have reserved (legacy fg_inventory). */
-  async listFg(firm?: Firm, grade?: string): Promise<FgStockView[]> {
+  async listFg(firm?: Firm, grade?: string | string[]): Promise<FgStockView[]> {
     const [rows, orders] = await Promise.all([this.repos().fgStock.listAll(), this.repos().salesOrders.listAll()]);
     const reserved = new Map<string, number>();
     for (const o of orders)
@@ -252,7 +253,7 @@ export class SalesMasterService {
           reserved.set(k, (reserved.get(k) ?? 0) + l.qtySqm);
         }
     return rows
-      .filter((r) => (!firm || r.firm === firm) && (!grade || r.grade === grade))
+      .filter((r) => (!firm || r.firm === firm) && matches(grade, r.grade))
       .sort((a, b) => a.grade.localeCompare(b.grade) || a.thic - b.thic)
       .map((r) => {
         const reservedSqm = round4(reserved.get(`${r.firm}|${specKey(r.grade, r.thic, r.width, r.length)}`) ?? 0);

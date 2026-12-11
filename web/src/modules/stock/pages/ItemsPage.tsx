@@ -2,10 +2,10 @@ import { Pencil, Plus, Search, Tags, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { DEPARTMENTS, FAMILIES, GRADES, SIZES, type Department, type Family, type SkuGroup } from '@contracts/stock';
 import { useSession } from '@/app/session';
-import { Button, DataTable, EmptyState, Input, MenuItem, MenuSeparator, Modal, Select, useToast, type Column } from '@/components/ui';
+import { Button, DataTable, EmptyState, Input, MenuItem, MenuSeparator, Modal, MultiSelect, Select, type Column, useToast } from '@/components/ui';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { errorMessage, fieldErrors } from '../../samples/ui/errors';
-import { useSearchParam, useUrlState } from '../../samples/ui/list-state';
+import { listParam, multiParam, useSearchParam, useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
 import { RowMenu, runAndClose } from '../../samples/ui/RowMenu';
 import { useDeleteGroup, useSaveGroup, useStockMeta } from '../api';
@@ -109,7 +109,7 @@ export function ItemsPage() {
   const rows = useMemo(() => {
     const q = url.q.toLowerCase();
     return (groups ?? []).filter(
-      (g) => (!url.values.family || g.family === url.values.family) && (!url.values.dept || g.dept === url.values.dept) && (!q || [g.prefix, g.label, g.dept].some((s) => s.toLowerCase().includes(q))),
+      (g) => (!url.values.family || listParam(url.values.family).includes(g.family)) && (!url.values.dept || listParam(url.values.dept).includes(g.dept)) && (!q || [g.prefix, g.label, g.dept].some((s) => s.toLowerCase().includes(q))),
     );
   }, [groups, url.q, url.values.family, url.values.dept]);
 
@@ -166,8 +166,8 @@ export function ItemsPage() {
       />
       <div className="flex flex-wrap items-center gap-2.5">
         <Input aria-label="Search items" icon={Search} placeholder="Prefix, description, department" value={search} onChange={(e) => setSearch(e.target.value)} containerClassName="w-[260px]" />
-        <Select aria-label="Family" placeholder="All families" options={FAMILIES.map((f) => ({ value: f.id, label: f.label }))} value={url.values.family} onChange={(e) => url.set({ family: e.target.value })} containerClassName="w-[150px]" />
-        <Select aria-label="Department" placeholder="All departments" options={DEPARTMENTS.map((x) => ({ value: x, label: x }))} value={url.values.dept} onChange={(e) => url.set({ dept: e.target.value })} containerClassName="w-[220px]" />
+        <MultiSelect aria-label="Family" placeholder="All families" options={FAMILIES.map((f) => ({ value: f.id, label: f.label }))} {...multiParam(url, 'family')} containerClassName="w-[150px]" />
+        <MultiSelect aria-label="Department" placeholder="All departments" options={DEPARTMENTS.map((x) => ({ value: x, label: x }))} {...multiParam(url, 'dept')} containerClassName="w-[220px]" />
       </div>
       <DataTable
         label="Item master"

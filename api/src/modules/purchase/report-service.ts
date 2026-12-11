@@ -1,3 +1,4 @@
+import { matches } from '../../lib/validate';
 // Purchase dashboard and analytics (legacy renderDashboard / renderReports / renderDaywiseChart /
 // renderProdDayReport and their Excel exports). The legacy consumption, yield and ageing figures were
 // fixed percentages; here they come from the stock ledger.
@@ -29,7 +30,7 @@ const dayName = (date: string) => DAY[new Date(`${date}T00:00:00Z`).getUTCDay()]
 export interface ReportScope {
   fy: string;
   month?: string;
-  material?: MaterialId;
+  material?: MaterialId | MaterialId[];
 }
 
 function summarize(rows: PurchaseEntryView[]): MaterialSummary[] {
@@ -71,7 +72,7 @@ export class PurchaseReportService {
   /** Posted entries in the FY (narrowed to a month and/or material), oldest first. */
   private async entries(scope: ReportScope): Promise<PurchaseEntryView[]> {
     const { from, to } = scope.month ? monthRange(scope.month) : fyRange(scope.fy);
-    const rows = (await this.data.repos.purchaseEntries.listBetween(from, to)).filter((e) => isPosted(e) && (!scope.material || e.material === scope.material));
+    const rows = (await this.data.repos.purchaseEntries.listBetween(from, to)).filter((e) => isPosted(e) && matches(scope.material, e.material));
     return entryViews(this.data, rows);
   }
 

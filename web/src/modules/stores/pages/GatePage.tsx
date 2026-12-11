@@ -3,10 +3,10 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { MRN_STATUSES, STORE_MATERIALS, type MrnStatus, type MrnView, type StoreMaterial } from '@contracts/stores';
 import { useSession } from '@/app/session';
-import { Button, DataTable, EmptyState, Input, MenuItem, MenuSeparator, Pagination, Select, useToast, type Column } from '@/components/ui';
+import { Button, DataTable, EmptyState, Input, MenuItem, MenuSeparator, MultiSelect, Pagination, type Column, useToast } from '@/components/ui';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { errorMessage } from '../../samples/ui/errors';
-import { useSearchParam, useUrlState } from '../../samples/ui/list-state';
+import { multiParam, useSearchParam, useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
 import { RowMenu, runAndClose } from '../../samples/ui/RowMenu';
 import { exportMrns, useDeleteMrn, useMrns } from '../api';
@@ -157,8 +157,8 @@ export function GatePage() {
       />
       <div className="flex flex-wrap items-center gap-2.5">
         <Input aria-label="Search MRNs" icon={Search} placeholder="MRN, vendor, vehicle, invoice" value={search} onChange={(e) => setSearch(e.target.value)} containerClassName="w-[260px]" />
-        <Select aria-label="Material" placeholder="All materials" options={STORE_MATERIALS.map((m) => ({ value: m.id, label: m.label }))} value={url.values.material} onChange={(e) => url.set({ material: e.target.value })} containerClassName="w-[160px]" />
-        <Select aria-label="Status" placeholder="Any status" options={MRN_STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] }))} value={url.values.status} onChange={(e) => url.set({ status: e.target.value })} containerClassName="w-[150px]" />
+        <MultiSelect aria-label="Material" placeholder="All materials" options={STORE_MATERIALS.map((m) => ({ value: m.id, label: m.label }))} {...multiParam(url, 'material')} containerClassName="w-[160px]" />
+        <MultiSelect aria-label="Status" placeholder="Any status" options={MRN_STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] }))} {...multiParam(url, 'status')} containerClassName="w-[150px]" />
         <Input aria-label="From date" type="date" value={url.values.from} onChange={(e) => url.set({ from: e.target.value })} containerClassName="w-[150px]" />
         <span className="text-sm text-muted">to</span>
         <Input aria-label="To date" type="date" value={url.values.to} onChange={(e) => url.set({ to: e.target.value })} containerClassName="w-[150px]" />

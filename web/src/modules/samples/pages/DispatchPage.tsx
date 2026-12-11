@@ -18,22 +18,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { DISPATCH_MODES, DISPATCH_STATUSES, type DispatchDraft, type DispatchView } from '@contracts/sampletrack';
 import { useSession } from '@/app/session';
-import {
-  Button,
-  DataTable,
-  EmptyState,
-  Input,
-  MenuItem,
-  MenuSeparator,
-  Modal,
-  Pagination,
-  Pill,
-  Popover,
-  Select,
-  StatusPill,
-  useToast,
-  type Column,
-} from '@/components/ui';
+import { Button, DataTable, EmptyState, Input, MenuItem, MenuSeparator, Modal, MultiSelect, Pagination, Pill, Popover, StatusPill, type Column, useToast } from '@/components/ui';
 import { formatAmount, formatDate } from '@/lib/format';
 import { exportDispatches, fetchDispatchDraft, shareDispatchOnWhatsApp, useDeleteDispatch, useDispatch, useDispatches, useTrackingDetail } from '../api';
 import { DispatchForm } from '../components/DispatchForm';
@@ -42,7 +27,7 @@ import { StatusTimeline } from '../components/StatusTimeline';
 import { printCourierLabel } from '../print/documents';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { errorMessage } from '../ui/errors';
-import { useSearchParam, useUrlState } from '../ui/list-state';
+import { multiParam, useSearchParam, useUrlState } from '../ui/list-state';
 import { sortMapping } from '../ui/table-sort';
 
 const PAGE_SIZE = 10;
@@ -302,20 +287,16 @@ export function DispatchPage() {
           onChange={(e) => setSearch(e.target.value)}
           containerClassName="w-[300px]"
         />
-        <Select
+        <MultiSelect
           aria-label="Status"
           placeholder="All statuses"
-          options={DISPATCH_STATUSES.map((s) => ({ value: s, label: s }))}
-          value={url.values.status}
-          onChange={(e) => url.set({ status: e.target.value })}
+          options={DISPATCH_STATUSES.map((s) => ({ value: s, label: s }))} {...multiParam(url, 'status')}
           containerClassName="w-[170px]"
         />
-        <Select
+        <MultiSelect
           aria-label="Mode"
           placeholder="All modes"
-          options={DISPATCH_MODES.map((m) => ({ value: m, label: m }))}
-          value={url.values.mode}
-          onChange={(e) => url.set({ mode: e.target.value })}
+          options={DISPATCH_MODES.map((m) => ({ value: m, label: m }))} {...multiParam(url, 'mode')}
           containerClassName="w-[170px]"
         />
         <button
