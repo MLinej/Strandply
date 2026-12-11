@@ -16,3 +16,4 @@ export { Popover, MenuItem, MenuLabel, MenuSeparator, type PopoverProps, type Me
 export { SegmentedControl, type SegmentedControlProps } from './SegmentedControl';
 export { Avatar, Kbd, initials } from './Avatar';
 export { Combo, type ComboOption } from './Combo';
+export { MultiSelect, type MultiSelectProps } from './MultiSelect';

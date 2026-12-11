@@ -12,11 +12,14 @@ export function useDashboard() {
   });
 }
 
+/** Filters as query params: several statuses go as a comma list. */
+const toQuery = ({ status, ...rest }: ReportFilters) => ({ ...rest, status: status?.join(',') });
+
 /** One report as JSON. Money cells are paise, percent cells 0–100. */
 export function useReport(key: ReportKey | undefined, filters: ReportFilters = {}) {
   return useQuery({
     queryKey: stKeys.reports.one(key ?? '', filters),
-    queryFn: ({ signal }) => api<Report>(`/sampletrack/reports/${key}`, { query: { ...filters }, signal }),
+    queryFn: ({ signal }) => api<Report>(`/sampletrack/reports/${key}`, { query: toQuery(filters), signal }),
     enabled: !!key,
     placeholderData: keepPreviousData,
   });
@@ -24,10 +27,10 @@ export function useReport(key: ReportKey | undefined, filters: ReportFilters = {
 
 /** Downloads the report: xlsx (all tables + summary) or csv (one table; defaults to the first). Needs export. */
 export function exportReport(key: ReportKey, filters: ReportFilters = {}, format: 'xlsx' | 'csv' = 'xlsx', table?: string) {
-  return downloadFile(`/sampletrack/reports/${key}/export`, { ...filters, format, table });
+  return downloadFile(`/sampletrack/reports/${key}/export`, { ...toQuery(filters), format, table });
 }
 
 /** Print payload (A4 landscape + company block). Needs print; each fetch is logged. */
 export function fetchReportPrint(key: ReportKey, filters: ReportFilters = {}) {
-  return api<ReportPrint>(`/sampletrack/reports/${key}/print`, { query: { ...filters } });
+  return api<ReportPrint>(`/sampletrack/reports/${key}/print`, { query: toQuery(filters) });
 }

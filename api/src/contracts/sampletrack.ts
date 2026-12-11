@@ -773,8 +773,11 @@ export interface ReportFilters {
   courierId?: string;
   /** Pending report only: just requests or just dispatches. */
   type?: ReportRowType;
-  /** A dispatch status on dispatch-based reports, a request status on request-based ones; either on the pending report. */
-  status?: DispatchStatus | RequestStatus;
+  /**
+   * Any of these statuses: dispatch statuses on dispatch-based reports, request statuses on request-based ones, either
+   * on the pending report. Sent as a comma list (status=Pending,Delayed).
+   */
+  status?: (DispatchStatus | RequestStatus)[];
   /** Dispatch-based reports only (on the pending report it limits the list to dispatches). */
   mode?: DispatchMode;
   /** Only overdue dispatches. Dispatch-based reports only (on the pending report it limits the list to dispatches). */

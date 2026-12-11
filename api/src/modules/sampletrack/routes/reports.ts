@@ -15,7 +15,13 @@ const filterQuery = z.object({
   courierId: z.string().max(64).optional(),
   type: z.enum(REPORT_ROW_TYPES).optional(),
   // Request statuses are a subset of the dispatch ones; the service checks which fit the report.
-  status: z.enum(DISPATCH_STATUSES).optional(),
+  status: z
+    .string()
+    .max(200)
+    .optional()
+    .transform((v) => (v ? [...new Set(v.split(',').map((s) => s.trim()).filter(Boolean))] : undefined))
+    .pipe(z.array(z.enum(DISPATCH_STATUSES)).optional())
+    .transform((v) => (v?.length ? v : undefined)),
   mode: z.enum(DISPATCH_MODES).optional(),
   overdue: z
     .enum(['true', 'false', '1', '0'])

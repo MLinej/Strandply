@@ -18,7 +18,7 @@ import {
   type ReportTable,
 } from '@contracts/sampletrack';
 import { useSession } from '@/app/session';
-import { Button, Card, EmptyState, Input, KpiTile, Select, Skeleton, useToast } from '@/components/ui';
+import { Button, Card, EmptyState, Input, KpiTile, MultiSelect, Select, Skeleton, useToast } from '@/components/ui';
 import { formatAmount, formatDate } from '@/lib/format';
 import { exportReport, useCouriers, useReport } from '../api';
 import { printReport } from '../print/documents';
@@ -147,13 +147,15 @@ export function ReportsPage() {
   const fromRequests = NO_COURIER.includes(key);
   const type = key === 'pending' && (REPORT_ROW_TYPES as readonly string[]).includes(url.values.type) ? (url.values.type as ReportRowType) : undefined;
   const statuses = statusOptions(key, type ?? '');
+  const pickedStatuses = (url.values.status ?? '').split(',').filter((s) => statuses.includes(s));
   const filters: ReportFilters = {
     dateFrom: url.values.dateFrom || undefined,
     dateTo: url.values.dateTo || undefined,
     partyId: url.values.partyId || undefined,
     courierId: fromRequests || type === 'Request' ? undefined : url.values.courierId || undefined,
     type,
-    status: statuses.includes(url.values.status) ? (url.values.status as ReportFilters['status']) : undefined,
+    // Several statuses as a comma list in the URL (?status=Pending,Delayed); any that don't fit this report are dropped.
+    status: pickedStatuses.length ? (pickedStatuses as ReportFilters['status']) : undefined,
     mode: fromRequests || type === 'Request' || !(DISPATCH_MODES as readonly string[]).includes(url.values.mode) ? undefined : (url.values.mode as DispatchMode),
     overdue: fromRequests || type === 'Request' ? undefined : url.values.overdue === '1' || undefined,
   };
@@ -239,12 +241,13 @@ export function ReportsPage() {
             containerClassName="w-[200px]"
           />
         )}
-        <Select
+        <MultiSelect
           label="Status"
           placeholder="All statuses"
           options={statuses.map((s) => ({ value: s, label: s }))}
-          value={filters.status ?? ''}
-          onChange={(e) => url.set({ status: e.target.value || null })}
+          value={pickedStatuses}
+          // Kept in the order the list shows them.
+          onChange={(next) => url.set({ status: statuses.filter((s) => next.includes(s)).join(',') || null })}
           containerClassName="w-[170px]"
         />
         {can('samples.couriers') && dispatchFilters && (

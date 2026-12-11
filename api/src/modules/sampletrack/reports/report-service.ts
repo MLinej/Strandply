@@ -57,7 +57,7 @@ export class ReportService {
     if (filters.type && key !== 'pending') {
       throw validationFailed('Invalid input', [{ path: 'type', message: 'Only the pending report mixes requests and dispatches' }]);
     }
-    if (filters.status && !statusesFor(key, filters.type).includes(filters.status)) {
+    if (filters.status?.some((s) => !statusesFor(key, filters.type).includes(s))) {
       throw validationFailed('Invalid input', [{ path: 'status', message: `Use one of: ${statusesFor(key, filters.type).join(', ')}` }]);
     }
     const { repos } = this.data;
@@ -69,10 +69,10 @@ export class ReportService {
     const { dateFrom, dateTo, partyId, courierId, type, status, mode, overdue } = filters;
     const dispatches = async () =>
       (await collectAll((q) => this.dispatches.list(q), { filters: { dateFrom, dateTo, partyId, courierId } })).filter(
-        (d) => (!status || d.status === status) && (!mode || d.mode === mode) && (!overdue || d.overdue),
+        (d) => (!status || status.includes(d.status)) && (!mode || d.mode === mode) && (!overdue || d.overdue),
       );
     const requests = async () =>
-      (await collectAll((q) => repos.requests.list(q), { filters: { dateFrom, dateTo, partyId } })).filter((r) => !status || r.status === status);
+      (await collectAll((q) => repos.requests.list(q), { filters: { dateFrom, dateTo, partyId } })).filter((r) => !status || status.includes(r.status));
     // On the pending report, a dispatch-only filter (or "Dispatches") leaves the requests out, and "Requests" the dispatches.
     const pendingRequests = type !== 'Dispatch' && !courierId && !mode && !overdue;
 
@@ -185,7 +185,7 @@ function filterLines(r: Report): [string, string][] {
     ...(f.partyName ? ([['Party', f.partyName]] as [string, string][]) : []),
     ...(f.courierName ? ([['Courier', f.courierName]] as [string, string][]) : []),
     ...(f.type ? ([['Type', f.type === 'Request' ? 'Requests only' : 'Dispatches only']] as [string, string][]) : []),
-    ...(f.status ? ([['Status', f.status]] as [string, string][]) : []),
+    ...(f.status?.length ? ([['Status', f.status.join(', ')]] as [string, string][]) : []),
     ...(f.mode ? ([['Mode', f.mode]] as [string, string][]) : []),
     ...(f.overdue ? ([['Overdue', 'Only overdue']] as [string, string][]) : []),
     ['Generated (UTC)', r.generatedAt],

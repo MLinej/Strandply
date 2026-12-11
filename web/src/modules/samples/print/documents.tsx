@@ -218,6 +218,7 @@ export function ReportDocument({ data }: { data: ReportPrint }) {
               {r.filters.dateFrom ? d(r.filters.dateFrom) : 'Start'} – {r.filters.dateTo ? d(r.filters.dateTo) : 'today'}
               {r.filters.partyName ? ` · ${r.filters.partyName}` : ''}
               {r.filters.courierName ? ` · ${r.filters.courierName}` : ''}
+              {r.filters.status?.length ? ` · ${r.filters.status.join(', ')}` : ''}
             </div>
           </>
         }
