@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import type { ListQuery, ListResult } from '@contracts/common';
 import type { CompanyBlock } from '@contracts/sampletrack';
 import type {
+  ConsumptionEntry,
   ConsumptionInput,
   DocumentFilters,
   DocumentType,
@@ -53,7 +54,7 @@ export const puKeys = {
   poOptions: (m: string) => ['pu', 'pos', 'options', m] as const,
   tncOptions: ['pu', 'pos', 'tnc'] as const,
   returns: (q: object) => ['pu', 'returns', q] as const,
-  inventory: (fy: string) => ['pu', 'inventory', fy] as const,
+  inventory: (fy: string, from = '', to = '') => ['pu', 'inventory', fy, from, to] as const,
   dashboard: (q: object) => ['pu', 'dashboard', q] as const,
   reports: (q: object) => ['pu', 'reports', q] as const,
   documents: (q: object) => ['pu', 'documents', q] as const,
@@ -95,8 +96,14 @@ export function usePurchaseVendors(q: string) {
 }
 
 /** The product master, for the entry and PO item pickers. */
-export function usePurchaseProducts({ enabled = true }: { enabled?: boolean } = {}) {
-  return useQuery({ queryKey: puKeys.products, queryFn: ({ signal }) => api<PurchaseProductOption[]>(`${PU}/products`, { signal }), enabled, staleTime: 60_000 });
+/** The product master; with a vendor, only the products linked to that vendor in the vendor master. */
+export function usePurchaseProducts({ enabled = true, vendorId }: { enabled?: boolean; vendorId?: string | null } = {}) {
+  return useQuery({
+    queryKey: [...puKeys.products, vendorId ?? ''],
+    queryFn: ({ signal }) => api<PurchaseProductOption[]>(`${PU}/products`, { query: { vendorId: vendorId ?? undefined }, signal }),
+    enabled,
+    staleTime: 60_000,
+  });
 }
 
 // ── Entries ──────────────────────────────────────────────────────────
@@ -269,8 +276,14 @@ export function useDeleteReturn() {
 
 // ── Inventory ────────────────────────────────────────────────────────
 
-export function useInventory(fy: string | undefined) {
-  return useQuery({ queryKey: puKeys.inventory(fy ?? ''), queryFn: ({ signal }) => api<InventoryView>(`${PU}/inventory`, { query: { fy }, signal }), enabled: !!fy });
+/** The stock ledger From–To within the FY (both default to the FY's ends). */
+export function useInventory(fy: string | undefined, from?: string, to?: string) {
+  return useQuery({
+    queryKey: puKeys.inventory(fy ?? '', from, to),
+    queryFn: ({ signal }) => api<InventoryView>(`${PU}/inventory`, { query: { fy, from: from || undefined, to: to || undefined }, signal }),
+    enabled: !!fy,
+    placeholderData: keepPreviousData,
+  });
 }
 
 export function useSaveOpening() {
@@ -289,15 +302,23 @@ export function useOpeningApproval() {
   });
 }
 
-export function useSetConsumption() {
+export function useAddConsumption() {
   const invalidate = useInvalidateAll();
   return useMutation({
-    mutationFn: ({ fy, input }: { fy: string; input: ConsumptionInput }) => api<void>(`${PU}/consumption/${fy}`, { method: 'PUT', body: input }),
+    mutationFn: (input: ConsumptionInput) => api<ConsumptionEntry>(`${PU}/consumption`, { method: 'POST', body: input }),
     onSuccess: invalidate,
   });
 }
 
-export const exportInventory = (fy: string) => downloadFile(`${PU}/inventory/export`, { fy });
+export function useDeleteConsumption() {
+  const invalidate = useInvalidateAll();
+  return useMutation({
+    mutationFn: (id: string) => api<void>(`${PU}/consumption/${id}`, { method: 'DELETE' }),
+    onSuccess: invalidate,
+  });
+}
+
+export const exportInventory = (fy: string, from?: string, to?: string) => downloadFile(`${PU}/inventory/export`, { fy, from: from || undefined, to: to || undefined });
 
 // ── Dashboard, reports, audit ────────────────────────────────────────
 

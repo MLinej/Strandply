@@ -88,8 +88,17 @@ function fakeApi() {
     if (url.startsWith('/api/purchase/pos/options')) return json([]);
     if (url.startsWith('/api/purchase/vendor-options')) return json([]);
     if (url === '/api/purchase/products') return json([{ id: 'vprod-mdi', code: 'SPL-P-26-001', name: 'MDI Resin', unit: 'KG', hsn: '3909', gstRate: 18, categoryName: 'Resin' }]);
+    if (url === '/api/purchase/consumption' && method === 'POST') return json({ id: 'cons-1' }, 201);
     if (url.startsWith('/api/purchase/inventory'))
-      return json({ fy: '2026-27', opening: { fy: '2026-27', asOnDate: '2026-03-31', source: 'blank', status: null, approvedByName: null, approvedAt: null, items: [], totalPaise: 0 }, rows: [ledgerRow], ageing: [] });
+      return json({
+        fy: '2026-27',
+        from: '2026-04-01',
+        to: '2027-03-31',
+        opening: { fy: '2026-27', asOnDate: '2026-03-31', source: 'blank', status: null, approvedByName: null, approvedAt: null, items: [], totalPaise: 0 },
+        rows: [ledgerRow],
+        ageing: [],
+        consumption: [{ id: 'cons-0', date: '2026-09-20', key: 'resin', material: 'resin', species: null, qty: 250, remarks: 'Shift A', createdByName: 'Clerk', createdBy: 'u-c', createdAt: '', updatedAt: '', deletedAt: null }],
+      });
     if (url.includes('/badges')) return json({});
     return json({ rows: [], total: 0 });
   });
@@ -122,7 +131,7 @@ describe('Purchase register', () => {
   it('lists entries for the material tab with their notes and status', async () => {
     fakeApi();
     renderAt('/purchase/register?material=nilgiri', buyer);
-    const table = await screen.findByRole('table', { name: 'Nilgiri Wood entries' });
+    const table = await screen.findByRole('table', { name: 'Wood entries' });
     await within(table).findByText('TM Nilgiri Supplier');
     expect(within(table).getByText('Credit note')).toBeTruthy(); // SPL 12 730 > invoice 12 400
     expect(within(table).getByText('Rate DN')).toBeTruthy();
@@ -147,15 +156,16 @@ describe('Entry form', () => {
     const fetchFn = fakeApi();
     renderAt('/purchase/register?material=nilgiri', buyer);
     fireEvent.click(await screen.findByRole('button', { name: 'Add entry' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Add Nilgiri Wood entry' });
+    const dialog = await screen.findByRole('dialog', { name: 'Add Wood entry' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save entry' }));
     expect(await within(dialog).findByText('Vendor is required')).toBeTruthy();
     expect(within(dialog).getByText('Invoice number is required')).toBeTruthy();
     expect(writes(fetchFn)).toHaveLength(0);
-
-    fireEvent.change(within(dialog).getByLabelText('Invoice qty'), { target: { value: '12400' } });
-    fireEvent.change(within(dialog).getByLabelText('Strandply qty'), { target: { value: '12730' } });
-    fireEvent.change(within(dialog).getByLabelText('Rate per Ton'), { target: { value: '7700' } });
+    // Wood is invoice-wise: product lines with our weighbridge weight; there is no species box.
+    expect(within(dialog).queryByLabelText(/species/i)).toBeNull();
+    fireEvent.change(within(dialog).getByLabelText('Quantity, line 1'), { target: { value: '12400' } });
+    fireEvent.change(within(dialog).getByLabelText('Strandply quantity, line 1'), { target: { value: '12730' } });
+    fireEvent.change(within(dialog).getByLabelText('Rate, line 1'), { target: { value: '7700' } });
     const breakup = within(dialog).getByRole('table', { name: 'Amount breakup' });
     expect(within(breakup).getByText('₹95,480.00')).toBeTruthy(); // invoice basic, per ton
     expect(within(breakup).getByText('Excess received (Strandply > invoice)')).toBeTruthy();
@@ -198,14 +208,26 @@ describe('Entry form: invoice-wise materials', () => {
 });
 
 describe('Raw material stock', () => {
-  it('consumption is editable with edit rights, read-only without', async () => {
-    fakeApi();
+  it('consumption is recorded by date with edit rights, read-only without', async () => {
+    const fetchFn = fakeApi();
     renderAt('/purchase/inventory', clerk);
-    expect(await screen.findByLabelText('Consumption, Resin')).toBeTruthy();
+    const list = await screen.findByRole('table', { name: 'Consumption' });
+    expect(within(list).getByText('Shift A')).toBeTruthy();
+    expect((screen.getByLabelText('From date') as HTMLInputElement).value).toBe('2026-04-01');
+    fireEvent.click(screen.getByRole('button', { name: 'Record consumption' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Record consumption' });
+    fireEvent.change(within(dialog).getByLabelText(/^Material/), { target: { value: 'resin' } });
+    fireEvent.change(within(dialog).getByLabelText(/^Quantity consumed/), { target: { value: '300' } });
+    fireEvent.change(within(dialog).getByLabelText(/^Date/), { target: { value: '2026-10-02' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Record' }));
+    await waitFor(() => expect(writes(fetchFn)).toContain('/api/purchase/consumption'));
+    const call = fetchFn.mock.calls.find((c) => String(c[0]) === '/api/purchase/consumption')!;
+    expect(JSON.parse(String((call[1] as RequestInit).body))).toEqual({ date: '2026-10-02', key: 'resin', qty: 300, remarks: null });
     cleanup();
     renderAt('/purchase/inventory', viewer);
     await screen.findByRole('table', { name: 'Stock ledger' });
-    expect(screen.queryByLabelText('Consumption, Resin')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Record consumption' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Delete consumption/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Enter opening stock' })).toBeNull();
   });
 });

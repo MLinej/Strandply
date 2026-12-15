@@ -10,6 +10,7 @@ import { documentUrl, useAddType, useApproveEntry, useDocuments, usePurchaseMeta
 import { printEntry } from '../print';
 import { EntryStatusPill, inr, materialLabel, qtyFmt, qtyWithUnit } from '../ui';
 import { CalcTable } from './CalcTable';
+import { InvoiceTotals } from './InvoiceTotals';
 
 function Documents({ entryId }: { entryId: string }) {
   const toast = useToast();
@@ -179,18 +180,24 @@ export function EntryDetail({ entry, onClose, onEdit, onDelete }: { entry: Purch
               { label: 'Vehicle', value: [e.vehicleNo, e.driver, e.transporter].filter(Boolean).join(' · ') || null },
               { label: 'RST / MRN / GRN', value: [e.rstNo, e.mrnNo, e.grnNo].map((x) => x ?? '—').join(' / ') },
               { label: 'Tax', value: `${e.taxType}${e.taxType !== 'URD' ? ` @ ${e.gstPct}%` : ''}` },
-              ...(MATERIAL_BY_ID[e.material].hasSpecies ? [{ label: 'Species', value: e.species }] : []),
+              // Wood entered before products were picked: its species stands for the product.
+              ...(e.material === 'nilgiri' && e.species ? [{ label: 'Species', value: e.species }] : []),
               ...(MATERIAL_BY_ID[e.material].hasVeneerType ? [{ label: 'Veneer type', value: e.veneerType }, { label: 'Alternate qty', value: e.altQtyPcs === null ? null : `${e.altQtyPcs} Pcs` }] : []),
               ...(e.itemName && !e.lines.length ? [{ label: e.material === 'nilgiri' ? 'Product' : 'Item', value: `${e.itemName}${e.hsn ? ` · HSN ${e.hsn}` : ''}` }] : []),
               { label: 'Notes', value: e.raiseNotes ? 'Debit / credit notes raised' : 'Billed as invoiced, no notes' },
               ...(e.returnedQty ? [{ label: 'Returned', value: `${qtyWithUnit(e.material, e.returnedQty)} · ${qtyWithUnit(e.material, e.netQty)} left in the lot` }] : []),
-              { label: 'Difference', value: e.calc.diffQty === 0 ? 'None' : `${e.calc.diffQty > 0 ? '+' : ''}${qtyWithUnit(e.material, e.calc.diffQty)}` },
+              ...(e.raiseNotes ? [{ label: 'Difference', value: e.calc.diffQty === 0 ? 'None' : `${e.calc.diffQty > 0 ? '+' : ''}${qtyWithUnit(e.material, e.calc.diffQty)}` }] : []),
               { label: 'Approval', value: e.status === 'approved' ? `${e.approvedByName ?? 'Approved'}${e.approvedAt ? `, ${formatDate(e.approvedAt.slice(0, 10))}` : ''}` : e.status === 'draft' ? 'Draft, not posted' : 'Awaiting approval' },
               { label: 'Remarks', value: e.remarks, wide: true },
             ]}
           />
           {e.lines.length > 0 && <EntryLines e={e} />}
-          <CalcTable material={e.material} invQty={e.invQty} splQty={e.splQty} ratePaise={e.ratePaise} rateDiffPaise={e.rateDiffPaise} taxType={e.taxType} calc={e.calc} />
+          {/* Billed as invoiced (veneers, and vendors without notes): the invoice total, no weighbridge reconciliation. */}
+          {e.raiseNotes ? (
+            <CalcTable material={e.material} invQty={e.invQty} splQty={e.splQty} ratePaise={e.ratePaise} rateDiffPaise={e.rateDiffPaise} taxType={e.taxType} calc={e.calc} />
+          ) : (
+            <InvoiceTotals calc={e.calc} otherPaise={e.otherChargesPaise} gstPct={e.gstPct} taxType={e.taxType} />
+          )}
           <Documents entryId={e.id} />
         </div>
       )}
@@ -198,7 +205,7 @@ export function EntryDetail({ entry, onClose, onEdit, onDelete }: { entry: Purch
   );
 }
 
-/** Nilgiri species / face veneer type master (legacy speciesMasterModal / veneerMasterModal). */
+/** Wood species (older entries) / face veneer type master (legacy speciesMasterModal / veneerMasterModal). */
 export function TypeMasterDialog({ kind, onClose }: { kind: TypeKind | null; onClose: () => void }) {
   const toast = useToast();
   const { canDo } = useSession();
@@ -206,7 +213,7 @@ export function TypeMasterDialog({ kind, onClose }: { kind: TypeKind | null; onC
   const add = useAddType();
   const remove = useRemoveType();
   const [name, setName] = useState('');
-  const title = kind === 'nilgiri_species' ? 'Nilgiri species' : 'Face veneer types';
+  const title = kind === 'nilgiri_species' ? 'Wood species' : 'Face veneer types';
   async function onAdd() {
     if (!kind || !name.trim()) return;
     try {

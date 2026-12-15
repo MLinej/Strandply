@@ -84,7 +84,7 @@ const LOADERS: [keyof MemoryData, Loader][] = [
   ['puReturns', create('purchaseReturns')],
   ['puDocuments', create('purchaseDocuments')],
   ['puOpening', each((r, row) => r.openingStock.put(row as never))],
-  ['puConsumption', each((r, row) => r.consumption.set(String(row.fy), String(row.key), Number(row.qty), (row.createdBy as string) ?? null, String(row.updatedAt)))],
+  ['puConsumption', create('consumption')],
   ['stoMrns', create('mrns')],
   ['stoGrns', create('grns')],
   ['skGroups', create('skuGroups')],

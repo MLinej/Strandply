@@ -25,8 +25,7 @@ export interface MaterialDef {
   rateBasis: 'ton' | 'unit';
   /** Lot number prefix (legacy LOT_PREFIX). */
   lotPrefix: string;
-  /** Extra fields on the entry form. */
-  hasSpecies?: boolean;
+  /** Extra field on the entry form. (Wood used to have a species; old entries keep it, new ones pick products.) */
   hasVeneerType?: boolean;
   /** Entered invoice-wise: one line per product (from the product master) with its own quantity and rate. */
   itemized?: boolean;
@@ -37,9 +36,12 @@ export interface MaterialDef {
   notes: 'always' | 'optional' | 'none';
 }
 
-/** Legacy MATS. Nilgiri is priced per ton: the legacy data was, though its form said per kg (a bug). */
+/**
+ * Legacy MATS. Wood (id 'nilgiri') is priced per ton: the legacy data was, though its form said per kg (a bug).
+ * It is entered invoice-wise, one line per product with its weighbridge weight, and its stock is kept per product.
+ */
 export const MATERIALS: readonly MaterialDef[] = [
-  { id: 'nilgiri', label: 'Nilgiri Wood', unit: 'Kg', rateBasis: 'ton', lotPrefix: 'N', hasSpecies: true, notes: 'always' },
+  { id: 'nilgiri', label: 'Wood', unit: 'Kg', rateBasis: 'ton', lotPrefix: 'N', itemized: true, notes: 'always' },
   { id: 'resin', label: 'Resin', unit: 'Kg', rateBasis: 'ton', lotPrefix: 'R', itemized: true, notes: 'optional' },
   { id: 'kraft', label: 'Kraft Paper', unit: 'Pcs', rateBasis: 'unit', lotPrefix: 'K', notes: 'optional' },
   { id: 'firewood', label: 'Fire Wood', unit: 'Kg', rateBasis: 'ton', lotPrefix: 'F', notes: 'always' },
@@ -236,7 +238,7 @@ export interface PurchaseEntry extends Audit, VendorSnapshot {
   itemId: string | null;
   itemName: string | null;
   hsn: string | null;
-  /** Nilgiri species / face veneer type (names from the type masters). */
+  /** Wood: the species on entries made before products were picked (new entries leave it empty). Face veneer: veneerType. */
   species: string | null;
   veneerType: string | null;
   /** Face veneer: the piece count of the Sq Mtr quantity, for reference only. */
@@ -577,17 +579,49 @@ export interface AgeBucket {
   paise: number;
 }
 
+/**
+ * The stock ledger between two dates of one FY. Opening = stock on the From date (the FY's opening stock plus what
+ * came in and went out from the FY's start to the day before From); the other columns are what moved From–To.
+ */
 export interface InventoryView {
   fy: string;
+  from: string;
+  to: string;
+  /** The FY's opening stock record. */
   opening: OpeningStockView;
   rows: LedgerRow[];
-  /** Closing stock age by material (FIFO over the FY's receipts). */
+  /** Closing stock age by material (FIFO over the FY's receipts), as of To (or today, if earlier). */
   ageing: { material: MaterialId; buckets: AgeBucket[] }[];
+  /** Consumption recorded From–To, newest first. */
+  consumption: ConsumptionEntryView[];
+}
+
+/** Material consumed on a day (from the chipping / production report), against one ledger row. */
+export interface ConsumptionEntry {
+  id: string;
+  date: string;
+  /** Ledger row key: a material id, or `nilgiri::<product>`. */
+  key: string;
+  qty: number;
+  remarks: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
+}
+
+export interface ConsumptionEntryView extends ConsumptionEntry {
+  material: MaterialId;
+  /** Wood: the product. */
+  species: string | null;
+  createdByName: string | null;
 }
 
 export interface ConsumptionInput {
+  date: string;
   key: string;
   qty: number;
+  remarks?: string | null;
 }
 
 // ── Dashboard and reports ────────────────────────────────────────────

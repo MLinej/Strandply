@@ -1,6 +1,6 @@
 import { CheckCircle2, Plus, Trash2, Undo2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
-import { MATERIAL_BY_ID, MATERIALS, rateUnitOf, type MaterialId, type PurchaseReturnView } from '@contracts/purchase';
+import { MATERIAL_BY_ID, MATERIALS, rateUnitOf, type MaterialId, type PurchaseEntryView, type PurchaseReturnView } from '@contracts/purchase';
 import { useSession } from '@/app/session';
 import { Button, DataTable, EmptyState, Input, Modal, MultiSelect, Pagination, Select, Textarea, type Column, useToast } from '@/components/ui';
 import { formatDate } from '@/lib/format';
@@ -8,7 +8,7 @@ import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { errorMessage, fieldErrors } from '../../samples/ui/errors';
 import { multiParam, useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
-import { rupeesToPaise, useApproveReturn, useDeleteReturn, useEntries, usePurchaseMeta, useReturns, useSaveReturn } from '../api';
+import { rupeesToPaise, useApproveReturn, useDeleteReturn, useEntries, usePurchaseProducts, useReturns, useSaveReturn } from '../api';
 import { EntryStatusPill, inr, materialLabel, qtyFmt, qtyWithUnit } from '../ui';
 
 const PAGE_SIZE = 20;
@@ -23,7 +23,7 @@ function ReturnForm({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [f, setF] = useState<Form>(blank());
   const [errors, setErrors] = useState<Record<string, string>>({});
   const entries = useEntries({ filters: { material: f.material, posted: true }, pageSize: 100 }, { enabled: open }).data?.rows ?? [];
-  const species = (usePurchaseMeta().data?.types ?? []).filter((t) => t.kind === 'nilgiri_species');
+  const allProducts = usePurchaseProducts({ enabled: open && f.material === 'nilgiri' }).data ?? [];
   useEffect(() => {
     if (open) {
       setF(blank());
@@ -33,10 +33,28 @@ function ReturnForm({ open, onClose }: { open: boolean; onClose: () => void }) {
   const set = <K extends keyof Form>(k: K) => (v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
   const mat = MATERIAL_BY_ID[f.material];
   const picked = entries.find((x) => x.id === f.entryId);
+  /** Wood stock is kept per product: the lot's products (its species, for older lots), or any product without a lot. */
+  const lotProducts = (e: PurchaseEntryView | undefined) =>
+    e ? (e.lines.length ? e.lines.map((l) => ({ name: l.itemName, ratePaise: l.ratePaise })) : [{ name: e.itemName || e.species || '', ratePaise: e.ratePaise }]).filter((p) => p.name) : [];
+  const productChoices = picked ? [...new Set(lotProducts(picked).map((p) => p.name))] : allProducts.map((p) => p.name);
 
   function pickEntry(id: string) {
     const e = entries.find((x) => x.id === id);
-    setF((x) => ({ ...x, entryId: id, vendorName: e?.vendorName ?? x.vendorName, originalInvoiceNo: e?.invoiceNo ?? x.originalInvoiceNo, rate: e ? String(e.ratePaise / 100) : x.rate, species: e?.species ?? x.species }));
+    const ps = lotProducts(e);
+    const only = ps.length === 1 ? ps[0] : undefined;
+    setF((x) => ({
+      ...x,
+      entryId: id,
+      vendorName: e?.vendorName ?? x.vendorName,
+      originalInvoiceNo: e?.invoiceNo ?? x.originalInvoiceNo,
+      rate: e ? String((only?.ratePaise ?? e.ratePaise) / 100) : x.rate,
+      species: only?.name ?? '',
+    }));
+  }
+
+  function pickProduct(name: string) {
+    const line = lotProducts(picked).find((p) => p.name === name);
+    setF((x) => ({ ...x, species: name, rate: line ? String(line.ratePaise / 100) : x.rate }));
   }
 
   async function onSubmit(e: FormEvent) {
@@ -97,7 +115,16 @@ function ReturnForm({ open, onClose }: { open: boolean; onClose: () => void }) {
         />
         <Input label="Vendor" value={f.vendorName} onChange={(e) => set('vendorName')(e.target.value)} error={errors.vendorName} containerClassName="sm:col-span-2" />
         <Input label="Original invoice no." value={f.originalInvoiceNo} onChange={(e) => set('originalInvoiceNo')(e.target.value)} />
-        {f.material === 'nilgiri' && !f.entryId && <Select label="Species" placeholder="Select species" options={species.map((t) => ({ value: t.name, label: t.name }))} value={f.species} onChange={(e) => set('species')(e.target.value)} />}
+        {f.material === 'nilgiri' && (
+          <Select
+            label="Product"
+            placeholder="Select product"
+            options={[...new Set([...productChoices, ...(f.species ? [f.species] : [])])].map((n) => ({ value: n, label: n }))}
+            value={f.species}
+            onChange={(e) => pickProduct(e.target.value)}
+            error={errors.species}
+          />
+        )}
         <Input required label="Quantity returned" inputMode="decimal" suffix={mat.unit} value={f.qty} onChange={(e) => set('qty')(e.target.value)} error={errors.qty} />
         <Input label={`Rate per ${rateUnitOf(mat)}`} inputMode="decimal" suffix="₹" value={f.rate} onChange={(e) => set('rate')(e.target.value)} error={errors.ratePaise} />
         <Textarea label="Reason" rows={2} placeholder="Quality rejection, excess supply…" value={f.reason} onChange={(e) => set('reason')(e.target.value)} containerClassName="sm:col-span-3" />

@@ -1,6 +1,6 @@
 // Purchase module on PostgreSQL: types, inward entries (with invoice lines), purchase orders (with lines),
 // returns, opening stock per FY, consumption and documents.
-import { fyEnd, fyStart, type DocumentFilters, type EntryFilters, type EntryLine, type OpeningItem, type OpeningStock, type PoLine, type PurchaseDocument, type PurchaseEntry, type PurchaseOrder, type PurchaseReturn, type PurchaseType, type TypeKind } from '../../contracts/purchase';
+import { fyEnd, fyStart, type ConsumptionEntry, type DocumentFilters, type EntryFilters, type EntryLine, type OpeningItem, type OpeningStock, type PoLine, type PurchaseDocument, type PurchaseEntry, type PurchaseOrder, type PurchaseReturn, type PurchaseType, type TypeKind } from '../../contracts/purchase';
 import type { ConsumptionRepo, OpeningStockRepo, PurchaseDocumentRepo, PurchaseEntryRepo, PurchaseOrderRepo, PurchaseReturnRepo, PurchaseTypeRepo } from '../purchase';
 import type { ListQuery } from '../types';
 import type { Sql } from './client';
@@ -182,19 +182,14 @@ export class PgOpeningStockRepo implements OpeningStockRepo {
   }
 }
 
-export class PgConsumptionRepo implements ConsumptionRepo {
-  constructor(private readonly db: Db) {}
-
-  async forFy(fy: string) {
-    const sql = this.db();
-    return Object.fromEntries((await sql<{ key: string; qty: number }[]>`SELECT key, qty FROM pu_consumption WHERE fy = ${fy} AND deleted_at IS NULL`).map((r) => [r.key, r.qty]));
+export class PgConsumptionRepo extends PgSoftTable<ConsumptionEntry> implements ConsumptionRepo {
+  constructor(db: Db) {
+    super(db, 'pu_consumption_entries', ['id', 'date', 'key', 'qty', 'remarks', ...AUDIT], 'consumption');
   }
 
-  async set(fy: string, key: string, qty: number, by: string | null, at: string) {
+  async listBetween(from: string, to: string) {
     const sql = this.db();
-    await sql`
-      INSERT INTO pu_consumption (fy, key, qty, created_by, created_at, updated_at) VALUES (${fy}, ${key}, ${qty}, ${by}, ${at}, ${at})
-      ON CONFLICT (fy, key) DO UPDATE SET qty = EXCLUDED.qty, updated_at = EXCLUDED.updated_at, deleted_at = NULL`;
+    return [...(await sql<ConsumptionEntry[]>`SELECT ${sql(this.cols)} FROM pu_consumption_entries WHERE deleted_at IS NULL AND date BETWEEN ${dateBound(from)}::date AND ${dateBound(to)}::date ORDER BY date, created_at, id`)];
   }
 }
 

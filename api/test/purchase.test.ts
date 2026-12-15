@@ -52,13 +52,13 @@ describe('purchase entries', () => {
     const { call } = await admin();
     expect(await (await call('GET', '/entries/next-lot?material=nilgiri&date=2026-09-30')).json()).toEqual({ lotNo: 'N02' });
     expect(await (await call('GET', '/entries/next-lot?material=nilgiri&date=2027-04-02')).json()).toEqual({ lotNo: 'N01' }); // new FY
-    const res = await call('POST', '/entries', { material: 'nilgiri', date: '2026-09-30', vendorName: 'New Wood Co', invoiceNo: 'NW/1', taxType: 'SG+CG', species: 'Subabul', invQty: 1000, splQty: 990, ratePaise: 700000 });
+    const res = await call('POST', '/entries', { material: 'nilgiri', date: '2026-09-30', vendorName: 'New Wood Co', invoiceNo: 'NW/1', taxType: 'SG+CG', lines: [{ itemName: 'Eucalyptus logs', invQty: 1000, splQty: 990, ratePaise: 700000 }] });
     expect(res.status).toBe(201);
     const e = await res.json();
     expect(e).toMatchObject({ lotNo: 'N02', status: 'pending', gstPct: 18, calc: { qtyNote: { type: 'dn', qty: 10 } } });
   });
 
-  it('checks fields, the PO’s material and species only on Nilgiri', async () => {
+  it('checks fields, the PO’s material and species only on wood', async () => {
     const { call } = await admin();
     const bad = await call('POST', '/entries', { material: 'kraft', date: '2026-02-30', vendorName: '', invoiceNo: '', taxType: 'GST', invQty: 0, splQty: -1, ratePaise: 0 });
     expect(bad.status).toBe(422);
@@ -66,14 +66,17 @@ describe('purchase entries', () => {
     expect(paths).toEqual(['date', 'invQty', 'invoiceNo', 'ratePaise', 'splQty', 'taxType', 'vendorName']);
     const wrongPo = await call('POST', '/entries', { material: 'kraft', date: '2026-09-30', vendorName: 'X', invoiceNo: 'X/1', taxType: 'SG+CG', invQty: 1, splQty: 1, ratePaise: 100, poId: 'po-used', species: 'Eucalyptus' });
     expect((await wrongPo.json()).error.details).toEqual([
-      { path: 'poId', message: 'PO PO-USED is for Nilgiri Wood' },
-      { path: 'species', message: 'Only Nilgiri wood has a species' },
+      { path: 'poId', message: 'PO PO-USED is for Wood' },
+      { path: 'species', message: 'Only wood has a species' },
     ]);
+    // Wood is entered invoice-wise now: product lines, not one quantity.
+    const single = await call('POST', '/entries', { material: 'nilgiri', date: '2026-09-30', vendorName: 'X', invoiceNo: 'X/2', taxType: 'SG+CG', invQty: 1, splQty: 1, ratePaise: 100 });
+    expect((await single.json()).error.details).toEqual([{ path: 'lines', message: 'Add at least one item' }]);
   });
 
   it('warns about a repeated vendor invoice unless forced', async () => {
     const { call } = await admin();
-    const body = { material: 'nilgiri', date: '2026-09-30', vendorName: 'tm nilgiri  supplier', invoiceNo: 'inv-pe-1', taxType: 'SG+CG', invQty: 1, splQty: 1, ratePaise: 100 };
+    const body = { material: 'nilgiri', date: '2026-09-30', vendorName: 'tm nilgiri  supplier', invoiceNo: 'inv-pe-1', taxType: 'SG+CG', lines: [{ itemName: 'Eucalyptus', invQty: 1, ratePaise: 100 }] };
     const dup = await call('POST', '/entries', body);
     expect(dup.status).toBe(409);
     expect((await dup.json()).error.code).toBe('possible_duplicate');
@@ -138,7 +141,7 @@ describe('purchase orders', () => {
     // pe-1 brought 12 730 kg; ret-1 sent 1 000 kg of it back.
     expect(po).toMatchObject({ receivedQty: 11730, balanceQty: 288270, pctComplete: 4, progress: 'Partial', valuePaise: 231000000 });
     // Saved before lines existed: one line of its material, GST at 18%.
-    expect(po.lines).toEqual([{ itemId: null, itemName: 'Nilgiri Wood', hsn: null, qty: 300000, ratePaise: 770000, amountPaise: 231000000 }]);
+    expect(po.lines).toEqual([{ itemId: null, itemName: 'Wood', hsn: null, qty: 300000, ratePaise: 770000, amountPaise: 231000000 }]);
     expect(po.totals).toMatchObject({ itemsPaise: 231000000, cgst: 20790000, sgst: 20790000, total: 272580000 });
     const { stats } = await (await call('GET', '/pos')).json();
     expect(stats).toMatchObject({ total: 2, open: 1, partial: 1, closed: 0 });
@@ -197,12 +200,44 @@ describe('change requests (Oct 2026)', () => {
     expect(core).toMatchObject({ raiseNotes: false, splQty: 3000, calc: { qtyNote: null, rateNote: null, payable: 8850000 } });
   });
 
-  it('Nilgiri stock is kept per product picked on the entry', async () => {
+  it('wood is entered invoice-wise, and its stock is kept per product line', async () => {
     const { call } = await admin();
-    await call('POST', '/entries', { material: 'nilgiri', date: '2026-09-30', vendorName: 'W', invoiceNo: 'W/1', taxType: 'SG+CG', species: 'Subabul', itemName: 'Nilgiri Logs 6 ft', invQty: 1000, ratePaise: 700000 });
+    const e = await (
+      await call('POST', '/entries', {
+        material: 'nilgiri',
+        date: '2026-09-30',
+        vendorName: 'W',
+        invoiceNo: 'W/1',
+        taxType: 'SG+CG',
+        lines: [
+          { itemName: 'Logs 6 ft', invQty: 1000, splQty: 980, ratePaise: 700000 },
+          { itemName: 'Logs 4 ft', invQty: 2000, splQty: 2010, ratePaise: 650000 },
+        ],
+      })
+    ).json();
+    // Notes are still worked out on the totals: 3 000 kg billed, 2 990 kg weighed.
+    expect(e).toMatchObject({ raiseNotes: true, invQty: 3000, splQty: 2990, itemName: 'Logs 6 ft + 1 more', species: null, calc: { qtyNote: { type: 'dn', qty: 10 } } });
     const v = await (await call('GET', '/inventory?fy=2026-27')).json();
-    expect(v.rows.find((r: { key: string }) => r.key === 'nilgiri::Nilgiri Logs 6 ft')).toMatchObject({ species: 'Nilgiri Logs 6 ft', purchQty: 1000 });
-    expect(v.rows.some((r: { key: string }) => r.key === 'nilgiri::Subabul')).toBe(false);
+    expect(v.rows.find((r: { key: string }) => r.key === 'nilgiri::Logs 6 ft')).toMatchObject({ species: 'Logs 6 ft', purchQty: 980, purchPaise: 686000, entries: 1 });
+    expect(v.rows.find((r: { key: string }) => r.key === 'nilgiri::Logs 4 ft')).toMatchObject({ purchQty: 2010, purchPaise: 1306500 });
+    // A return against a lot of several products says which one.
+    await call('POST', `/entries/${e.id}/approve`);
+    const which = await call('POST', '/returns', { date: '2026-09-30', material: 'nilgiri', entryId: e.id, qty: 10, ratePaise: 700000 });
+    expect((await which.json()).error.details).toEqual([{ path: 'species', message: `Pick which product of lot ${e.lotNo} is returned: Logs 6 ft, Logs 4 ft` }]);
+    const ret = await call('POST', '/returns', { date: '2026-09-30', material: 'nilgiri', entryId: e.id, species: 'Logs 4 ft', qty: 10, ratePaise: 650000 });
+    expect(await ret.json()).toMatchObject({ species: 'Logs 4 ft' });
+  });
+
+  it('product picker: only the vendor’s linked products when a vendor is given', async () => {
+    const { call } = await admin();
+    const all = await (await call('GET', '/products')).json();
+    const vendors = await (await call('GET', '/vendor-options')).json();
+    const linked = vendors.find((v: { items: unknown[] }) => v.items.length);
+    expect(linked).toBeTruthy();
+    const mine = await (await call('GET', `/products?vendorId=${linked.id}`)).json();
+    expect(mine.map((p: { id: string }) => p.id).sort()).toEqual(linked.items.map((i: { id: string }) => i.id).sort());
+    expect(mine.length).toBeLessThan(all.length);
+    expect(await (await call('GET', '/products?vendorId=nope')).json()).toEqual([]);
   });
 
   it('returns come off their lot: net quantity on the entry, and no more than the lot holds', async () => {
@@ -245,8 +280,10 @@ describe('inventory', () => {
   it('opening + purchases − returns − consumption = closing, valued at basic', async () => {
     const { call } = await admin();
     await call('PUT', '/opening-stock/2026-27', { asOnDate: '2026-03-31', mode: 'draft', items: [{ material: 'nilgiri', species: 'Eucalyptus', qty: 5000, ratePaise: 700000 }] });
-    await call('PUT', '/consumption/2026-27', { key: 'nilgiri::Eucalyptus', qty: 4000 });
+    expect((await call('POST', '/consumption', { date: '2026-09-30', key: 'nilgiri::Eucalyptus', qty: 4000, remarks: 'Chipping' })).status).toBe(201);
     const v = await (await call('GET', '/inventory?fy=2026-27')).json();
+    expect(v).toMatchObject({ from: '2026-04-01', to: '2027-03-31' });
+    expect(v.consumption).toEqual([expect.objectContaining({ date: '2026-09-30', key: 'nilgiri::Eucalyptus', material: 'nilgiri', species: 'Eucalyptus', qty: 4000, remarks: 'Chipping', createdByName: 'Admin User' })]);
     const euc = v.rows.find((r: { key: string }) => r.key === 'nilgiri::Eucalyptus');
     // open 5 000 kg @ ₹7,000/t = ₹35,000; bought 12 730 kg = ₹98,021; returned 1 000 kg @ ₹7,700/t = ₹7,700
     expect(euc).toMatchObject({ openQty: 5000, openPaise: 3500000, purchQty: 12730, purchPaise: 9802100, returnQty: 1000, returnPaise: 770000, consumeQty: 4000, closingQty: 12730 });
@@ -262,6 +299,27 @@ describe('inventory', () => {
       'face',
     ]);
     expect(v.rows.find((r: { key: string }) => r.key === 'kraft').purchQty).toBe(0); // the kraft entry is a draft
+  });
+
+  it('between two dates: opening is the stock on the From date; consumption is counted by its date', async () => {
+    const { call } = await admin();
+    // resin: bought 18 250 kg on 2026-09-15.
+    await call('POST', '/consumption', { date: '2026-09-20', key: 'resin', qty: 250 });
+    const c = await (await call('POST', '/consumption', { date: '2026-10-05', key: 'resin', qty: 1000 })).json();
+    const row = async (q: string) => (await (await call('GET', `/inventory?fy=2026-27${q}`)).json()).rows.find((r: { key: string }) => r.key === 'resin');
+    expect(await row('&from=2026-04-01&to=2026-09-14')).toMatchObject({ openQty: 0, purchQty: 0, consumeQty: 0, closingQty: 0 });
+    expect(await row('&from=2026-09-01&to=2026-09-30')).toMatchObject({ openQty: 0, purchQty: 18250, consumeQty: 250, closingQty: 18000, entries: 1 });
+    expect(await row('&from=2026-10-01&to=2026-10-31')).toMatchObject({ openQty: 18000, purchQty: 0, consumeQty: 1000, closingQty: 17000, entries: 0 });
+    const oct = await row('&from=2026-10-01&to=2026-10-31');
+    expect(oct.openPaise).toBe(18000 * 4000); // ₹40/kg basic
+    expect((await call('DELETE', `/consumption/${c.id}`)).status).toBe(204);
+    expect(await row('&from=2026-10-01&to=2026-10-31')).toMatchObject({ consumeQty: 0, closingQty: 18000 });
+    expect((await call('DELETE', `/consumption/${c.id}`)).status).toBe(404);
+    // Dates outside the FY, or the wrong way round, are refused.
+    expect((await (await call('GET', '/inventory?fy=2026-27&from=2026-03-31')).json()).error.details).toEqual([{ path: 'from', message: 'From date must be in FY 2026-27' }]);
+    expect((await (await call('GET', '/inventory?fy=2026-27&from=2026-10-02&to=2026-10-01')).json()).error.details).toEqual([{ path: 'to', message: 'To date is before the From date' }]);
+    // Wood consumption names a product.
+    expect((await (await call('POST', '/consumption', { date: '2026-10-01', key: 'nilgiri', qty: 1 })).json()).error.details).toEqual([{ path: 'key', message: 'Pick a material (for wood, its product)' }]);
   });
 
   it('opening stock: submit, approve locks it, unlock reopens it', async () => {
@@ -299,9 +357,9 @@ describe('dashboard and reports', () => {
     expect(d.recent.map((r: { id: string }) => r.id)).toEqual(['pe-2', 'pe-1']);
   });
 
-  it('reports: product × day, rate variance, vendor performance, real Nilgiri yield', async () => {
+  it('reports: product × day, rate variance, vendor performance, real wood yield', async () => {
     const { call } = await admin();
-    await call('PUT', '/consumption/2026-27', { key: 'nilgiri::Eucalyptus', qty: 6365 });
+    await call('POST', '/consumption', { date: '2026-09-30', key: 'nilgiri::Eucalyptus', qty: 6365 });
     const r = await (await call('GET', '/reports?fy=2026-27')).json();
     expect(r.productDay.map((d: { date: string; material: string }) => `${d.date} ${d.material}`)).toEqual(['2026-09-10 nilgiri', '2026-09-15 resin']);
     expect(r.rateVariance).toEqual([

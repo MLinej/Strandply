@@ -1,4 +1,4 @@
-import { fyEnd, fyStart, type DocumentFilters, type EntryFilters, type OpeningStock, type PurchaseDocument, type PurchaseEntry, type PurchaseOrder, type PurchaseReturn, type PurchaseType, type TypeKind } from '../../contracts/purchase';
+import { fyEnd, fyStart, type ConsumptionEntry, type DocumentFilters, type EntryFilters, type OpeningStock, type PurchaseDocument, type PurchaseEntry, type PurchaseOrder, type PurchaseReturn, type PurchaseType, type TypeKind } from '../../contracts/purchase';
 import { normName } from '../../lib/text';
 import type { NewRow } from '../masters';
 import type { ConsumptionRepo, OpeningStockRepo, PurchaseDocumentRepo, PurchaseEntryRepo, PurchaseOrderRepo, PurchaseReturnRepo, PurchaseTypeRepo } from '../purchase';
@@ -123,20 +123,17 @@ export class MemoryOpeningStockRepo implements OpeningStockRepo {
   }
 }
 
-export class MemoryConsumptionRepo implements ConsumptionRepo {
-  constructor(private readonly store: MemoryStore) {}
-
-  async forFy(fy: string) {
-    const out: Record<string, number> = {};
-    for (const r of this.store.tables.puConsumption.values()) if (r.fy === fy) out[r.key] = r.qty;
-    return out;
+export class MemoryConsumptionRepo extends SoftTable<ConsumptionEntry> implements ConsumptionRepo {
+  constructor(store: MemoryStore) {
+    super(store, 'puConsumption', 'consumption');
   }
 
-  async set(fy: string, key: string, qty: number, by: string | null, at: string) {
-    const id = `${fy}|${key}`;
-    const prev = this.store.tables.puConsumption.get(id);
-    this.store.tables.puConsumption.set(id, { fy, key, qty, createdBy: prev?.createdBy ?? by, createdAt: prev?.createdAt ?? at, updatedAt: at, deletedAt: null });
-    this.store.changed();
+  async listBetween(from: string, to: string) {
+    return structuredClone(
+      this.live()
+        .filter((r) => r.date >= from && r.date <= to)
+        .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)),
+    );
   }
 }
 

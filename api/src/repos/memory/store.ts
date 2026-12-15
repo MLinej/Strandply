@@ -24,7 +24,7 @@ import type { MtArea, MtAssignee, WorkOrder } from '../../contracts/maintenance'
 import type { ElBill, ElRate, ElReading } from '../../contracts/electricity';
 import type { Complaint, CpRecipient } from '../../contracts/complaints';
 import type { DwDepartment, DwEmployee, DwPlan } from '../../contracts/dwpas';
-import type { OpeningStock, PurchaseDocument, PurchaseEntry, PurchaseOrder, PurchaseReturn, PurchaseType } from '../../contracts/purchase';
+import type { ConsumptionEntry, OpeningStock, PurchaseDocument, PurchaseEntry, PurchaseOrder, PurchaseReturn, PurchaseType } from '../../contracts/purchase';
 import type { ActivityEntry } from '../activity';
 import type { RolePermissionsRow } from '../role-permissions';
 import type { Session } from '../sessions';
@@ -60,7 +60,7 @@ export interface MemoryData {
   puOrders: PurchaseOrder[];
   puReturns: PurchaseReturn[];
   puOpening: OpeningStock[];
-  puConsumption: { fy: string; key: string; qty: number; createdBy: string | null; createdAt: string; updatedAt: string; deletedAt: string | null }[];
+  puConsumption: ConsumptionEntry[];
   puDocuments: PurchaseDocument[];
   // Stores module
   stoMrns: Mrn[];
@@ -155,7 +155,7 @@ const KEYS: { [K in TableName]: (keyof Row<K> & string) | ((row: Row<K>) => stri
   puOrders: 'id',
   puReturns: 'id',
   puOpening: 'fy',
-  puConsumption: (r) => `${r.fy}|${r.key}`,
+  puConsumption: 'id',
   puDocuments: 'id',
   stoMrns: 'id',
   stoGrns: 'id',

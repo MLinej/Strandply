@@ -9,6 +9,9 @@ import {
   MATERIALS,
   prevFy,
   type AgeBucket,
+  type ConsumptionEntry,
+  type ConsumptionEntryView,
+  type ConsumptionInput,
   type InventoryView,
   type LedgerRow,
   type MaterialId,
@@ -17,21 +20,48 @@ import {
 } from '../../contracts/purchase';
 import { isoNow, type Clock } from '../../lib/clock';
 import { businessToday } from '../../lib/dates';
-import { conflict, validationFailed } from '../../lib/errors';
+import { conflict, notFound, validationFailed } from '../../lib/errors';
+import { newId } from '../../lib/crypto';
 import { writeXlsx } from '../../lib/spreadsheet';
 import type { DataLayer } from '../../repos';
 import type { ActivityService } from '../sampletrack/activity-service';
 import type { Actor } from '../sampletrack/actor';
-import { calcOf, fyRange, isPosted, ledgerKey, materialLabel, stockVariety } from './common';
+import { calcOf, isPosted, ledgerKey, materialLabel, stockParts } from './common';
 import type { OpeningStockBody } from './validation';
 
 const rupees = (p: number) => Math.round(p) / 100;
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
 const days = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+const keyLabel = (key: string) => {
+  const [m, product] = key.split('::') as [MaterialId, string | undefined];
+  return `${materialLabel(m)}${product ? ` — ${product}` : ''}`;
+};
 const parseKey = (key: string): { material: MaterialId; species: string | null } => {
   const [m, s] = key.split('::') as [MaterialId, string | undefined];
   return { material: m, species: m === 'nilgiri' ? (s ?? 'Unspecified') : null };
 };
+
+/** One stretch of the ledger for a row: opening + purchases − returns − consumption, consumption valued at the average rate. */
+function period(
+  material: MaterialId,
+  openQty: number,
+  openPaise: number,
+  parts: { qty: number; paise: number }[],
+  rets: { material: MaterialId; qty: number; ratePaise: number }[],
+  cons: { qty: number }[],
+) {
+  const purchQty = parts.reduce((s, p) => s + p.qty, 0);
+  const purchPaise = parts.reduce((s, p) => s + p.paise, 0);
+  const returnQty = rets.reduce((s, r) => s + r.qty, 0);
+  const returnPaise = rets.reduce((s, r) => s + amountFor(r.material, r.qty, r.ratePaise), 0);
+  const preQty = openQty + purchQty - returnQty;
+  const prePaise = openPaise + purchPaise - returnPaise;
+  const rateUnits = MATERIAL_BY_ID[material].rateBasis === 'ton' ? preQty / 1000 : preQty;
+  const avgRatePaise = rateUnits > 0 ? Math.round(prePaise / rateUnits) : null;
+  const consumeQty = cons.reduce((s, c) => s + c.qty, 0);
+  const consumePaise = avgRatePaise ? amountFor(material, consumeQty, avgRatePaise) : 0;
+  return { purchQty, purchPaise, returnQty, returnPaise, consumeQty, consumePaise, avgRatePaise, closingQty: preQty - consumeQty, closingPaise: prePaise - consumePaise };
+}
 
 export class InventoryService {
   constructor(
@@ -90,66 +120,59 @@ export class InventoryService {
     return { ...blank, source: items.length ? 'carried' : 'blank', items, totalPaise: items.reduce((s, i) => s + i.valuePaise, 0) };
   }
 
-  private async ledger(fy: string, depth = 0): Promise<{ rows: LedgerRow[]; opening: OpeningStockView }> {
-    const { from, to } = fyRange(fy);
+  /**
+   * The ledger From–To (default: the whole FY). Opening is the stock on the From date: the FY's opening stock plus
+   * everything that moved from the FY's start to the day before.
+   */
+  private async ledger(fy: string, depth = 0, range?: { from: string; to: string }): Promise<{ rows: LedgerRow[]; opening: OpeningStockView; consumption: ConsumptionEntry[] }> {
+    const fyFrom = fyStart(fy);
+    const from = range?.from ?? fyFrom;
+    const to = range?.to ?? fyEnd(fy);
     const [opening, entries, returns, consumption] = await Promise.all([
       this.opening(fy, depth),
-      this.data.repos.purchaseEntries.listBetween(from, to),
-      this.data.repos.purchaseReturns.listBetween(from, to),
-      this.data.repos.consumption.forFy(fy),
+      this.data.repos.purchaseEntries.listBetween(fyFrom, to),
+      this.data.repos.purchaseReturns.listBetween(fyFrom, to),
+      this.data.repos.consumption.listBetween(fyFrom, to),
     ]);
-    const posted = entries.filter(isPosted);
-    const used = [
-      ...posted.map((e) => ledgerKey(e.material, stockVariety(e))),
-      ...returns.map((r) => ledgerKey(r.material, r.species)),
-      ...opening.items.map((i) => ledgerKey(i.material, i.species)),
-      ...Object.keys(consumption),
-    ];
+    const parts = entries.filter(isPosted).flatMap((e) => stockParts(e).map((p) => ({ ...p, entryId: e.id, date: e.date })));
+    const used = [...parts.map((p) => p.key), ...returns.map((r) => ledgerKey(r.material, r.species)), ...opening.items.map((i) => ledgerKey(i.material, i.species)), ...consumption.map((c) => c.key)];
+    const before = <T extends { date: string }>(xs: T[]) => xs.filter((x) => x.date < from);
+    const within = <T extends { date: string }>(xs: T[]) => xs.filter((x) => x.date >= from);
     const rows = this.keys(used).map((key): LedgerRow => {
       const { material, species } = parseKey(key);
-      const def = MATERIAL_BY_ID[material];
       const open = opening.items.filter((i) => ledgerKey(i.material, i.species) === key);
-      const openQty = open.reduce((s, i) => s + i.qty, 0);
-      const openPaise = open.reduce((s, i) => s + i.valuePaise, 0);
-      const mine = posted.filter((e) => ledgerKey(e.material, stockVariety(e)) === key);
-      const purchQty = mine.reduce((s, e) => s + e.splQty, 0);
-      const purchPaise = mine.reduce((s, e) => s + calcOf(e).spl.basic, 0);
+      const mine = parts.filter((p) => p.key === key);
       const rets = returns.filter((r) => ledgerKey(r.material, r.species) === key);
-      const returnQty = rets.reduce((s, r) => s + r.qty, 0);
-      const returnPaise = rets.reduce((s, r) => s + amountFor(r.material, r.qty, r.ratePaise), 0);
-      const preQty = openQty + purchQty - returnQty;
-      const prePaise = openPaise + purchPaise - returnPaise;
-      const rateUnits = def.rateBasis === 'ton' ? preQty / 1000 : preQty;
-      const avgRatePaise = rateUnits > 0 ? Math.round(prePaise / rateUnits) : null;
-      const consumeQty = consumption[key] ?? 0;
-      const consumePaise = avgRatePaise ? amountFor(material, consumeQty, avgRatePaise) : 0;
+      const cons = consumption.filter((c) => c.key === key);
+      const pre = period(material, open.reduce((s, i) => s + i.qty, 0), open.reduce((s, i) => s + i.valuePaise, 0), before(mine), before(rets), before(cons));
+      const cur = period(material, pre.closingQty, pre.closingPaise, within(mine), within(rets), within(cons));
       return {
         key,
         material,
         species,
-        openQty: round3(openQty),
-        openPaise,
-        purchQty: round3(purchQty),
-        purchPaise,
-        returnQty: round3(returnQty),
-        returnPaise,
-        consumeQty: round3(consumeQty),
-        consumePaise,
-        closingQty: round3(preQty - consumeQty),
-        closingPaise: prePaise - consumePaise,
-        avgRatePaise,
-        entries: mine.length,
+        openQty: round3(pre.closingQty),
+        openPaise: pre.closingPaise,
+        purchQty: round3(cur.purchQty),
+        purchPaise: cur.purchPaise,
+        returnQty: round3(cur.returnQty),
+        returnPaise: cur.returnPaise,
+        consumeQty: round3(cur.consumeQty),
+        consumePaise: cur.consumePaise,
+        closingQty: round3(cur.closingQty),
+        closingPaise: cur.closingPaise,
+        avgRatePaise: cur.avgRatePaise,
+        entries: new Set(within(mine).map((p) => p.entryId)).size,
       };
     });
-    return { rows, opening };
+    return { rows, opening, consumption: within(consumption) };
   }
 
   /**
    * Closing stock age per material, FIFO: what is left is the newest receipts, so walk receipts
    * newest first until the closing quantity is covered. Anything beyond the FY's receipts is opening stock.
    */
-  private async ageing(fy: string, rows: LedgerRow[]): Promise<InventoryView['ageing']> {
-    const { from, to } = fyRange(fy);
+  private async ageing(fy: string, to: string, rows: LedgerRow[]): Promise<InventoryView['ageing']> {
+    const from = fyStart(fy);
     const today = businessToday(this.clock);
     const asOf = today < to ? today : to;
     const entries = (await this.data.repos.purchaseEntries.listBetween(from, asOf)).filter(isPosted).reverse();
@@ -175,9 +198,25 @@ export class InventoryService {
     });
   }
 
-  async view(fy: string): Promise<InventoryView> {
-    const { rows, opening } = await this.ledger(fy);
-    return { fy, opening, rows, ageing: await this.ageing(fy, rows) };
+  /** From and To default to the FY's first and last day; both must fall in the FY. */
+  private range(fy: string, from?: string, to?: string) {
+    const r = { from: from ?? fyStart(fy), to: to ?? fyEnd(fy) };
+    const issues: { path: string; message: string }[] = [];
+    if (r.from < fyStart(fy) || r.from > fyEnd(fy)) issues.push({ path: 'from', message: `From date must be in FY ${fy}` });
+    if (r.to < fyStart(fy) || r.to > fyEnd(fy)) issues.push({ path: 'to', message: `To date must be in FY ${fy}` });
+    if (!issues.length && r.from > r.to) issues.push({ path: 'to', message: 'To date is before the From date' });
+    if (issues.length) throw validationFailed('Invalid input', issues);
+    return r;
+  }
+
+  async view(fy: string, from?: string, to?: string): Promise<InventoryView> {
+    const range = this.range(fy, from, to);
+    const { rows, opening, consumption } = await this.ledger(fy, 0, range);
+    const people = await this.data.repos.users.getByIds([...new Set(consumption.map((c) => c.createdBy).filter((x): x is string => !!x))]);
+    const views: ConsumptionEntryView[] = consumption
+      .map((c) => ({ ...c, ...parseKey(c.key), createdByName: people.find((u) => u.id === c.createdBy)?.name ?? null }))
+      .reverse();
+    return { fy, ...range, opening, rows, ageing: await this.ageing(fy, range.to, rows), consumption: views };
   }
 
   /** Total closing value for the dashboard. */
@@ -189,7 +228,7 @@ export class InventoryService {
     const items: OpeningItem[] = [];
     const seen = new Set<string>();
     for (const i of input.items) {
-      if (i.material !== 'nilgiri' && i.species) throw validationFailed('Invalid input', [{ path: 'items', message: 'Only Nilgiri lines name a product' }]);
+      if (i.material !== 'nilgiri' && i.species) throw validationFailed('Invalid input', [{ path: 'items', message: 'Only wood lines name a product' }]);
       const key = ledgerKey(i.material, i.species ?? null);
       if (seen.has(key)) throw validationFailed('Invalid input', [{ path: 'items', message: `${materialLabel(i.material)}${i.species ? ` (${i.species})` : ''} is listed twice` }]);
       seen.add(key);
@@ -243,20 +282,41 @@ export class InventoryService {
     return this.opening(fy);
   }
 
-  /** Consumption per FY and ledger key (from the chipping/production report; legacy setConsumption). */
-  async setConsumption(actor: Actor, fy: string, key: string, qty: number): Promise<void> {
-    const material = key.split('::')[0] as MaterialId;
-    if (!MATERIAL_BY_ID[material] || (material === 'nilgiri') !== key.includes('::')) {
-      throw validationFailed('Invalid input', [{ path: 'key', message: 'Unknown ledger row' }]);
+  /** Records material consumed on a day (from the chipping / production report) against a ledger row. */
+  async addConsumption(actor: Actor, input: ConsumptionInput): Promise<ConsumptionEntry> {
+    const material = input.key.split('::')[0] as MaterialId;
+    if (!MATERIAL_BY_ID[material] || (material === 'nilgiri') !== input.key.includes('::') || input.key.endsWith('::')) {
+      throw validationFailed('Invalid input', [{ path: 'key', message: 'Pick a material (for wood, its product)' }]);
     }
-    await this.data.uow.run(async (tx) => {
-      await tx.consumption.set(fy, key, qty, actor.id, isoNow(this.clock));
-      await this.activity.record(tx, actor, { action: 'Edit', entityType: 'purchase_consumption', entityId: `${fy}|${key}`, details: `Set consumption for ${key.replace('::', ' — ')}, FY ${fy}: ${qty}` });
+    const at = isoNow(this.clock);
+    return this.data.uow.run(async (tx) => {
+      const row = await tx.consumption.create({ id: newId(), date: input.date, key: input.key, qty: input.qty, remarks: input.remarks ?? null, createdBy: actor.id, createdAt: at, updatedAt: at });
+      await this.activity.record(tx, actor, {
+        action: 'Create',
+        entityType: 'purchase_consumption',
+        entityId: row.id,
+        details: `Recorded consumption of ${keyLabel(row.key)} on ${row.date}: ${row.qty} ${MATERIAL_BY_ID[material].unit}`,
+      });
+      return row;
     });
   }
 
-  async exportXlsx(actor: Actor, fy: string): Promise<Uint8Array> {
-    const v = await this.view(fy);
+  async deleteConsumption(actor: Actor, id: string): Promise<void> {
+    await this.data.uow.run(async (tx) => {
+      const row = await tx.consumption.getById(id);
+      if (!row) throw notFound('Consumption entry');
+      await tx.consumption.softDelete(id, isoNow(this.clock));
+      await this.activity.record(tx, actor, {
+        action: 'Delete',
+        entityType: 'purchase_consumption',
+        entityId: id,
+        details: `Deleted consumption of ${keyLabel(row.key)} on ${row.date}: ${row.qty}`,
+      });
+    });
+  }
+
+  async exportXlsx(actor: Actor, fy: string, from?: string, to?: string): Promise<Uint8Array> {
+    const v = await this.view(fy, from, to);
     type Item = OpeningStockView['items'][number];
     const label = (m: MaterialId, s: string | null) => `${materialLabel(m)}${s ? ` — ${s}` : ''}`;
     const bytes = writeXlsx([
@@ -294,7 +354,7 @@ export class InventoryService {
         ],
       },
     ]);
-    await this.data.uow.run((tx) => this.activity.record(tx, actor, { action: 'Export', entityType: 'purchase_inventory', details: `Exported stock ledger FY ${fy}` }));
+    await this.data.uow.run((tx) => this.activity.record(tx, actor, { action: 'Export', entityType: 'purchase_inventory', details: `Exported stock ledger ${v.from} to ${v.to}` }));
     return bytes;
   }
 }

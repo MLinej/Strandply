@@ -141,7 +141,14 @@ function printInFrame(opts: PrintOptions): Promise<void> {
     frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
     document.body.appendChild(frame);
     const win = frame.contentWindow!;
+    // Chrome names a PDF saved from a frame after the main page's title, not the frame's: lend it the document's.
+    const appTitle = document.title;
+    document.title = opts.title;
+    let finished = false;
     const done = () => {
+      if (finished) return;
+      finished = true;
+      document.title = appTitle;
       frame.remove();
       resolve();
     };

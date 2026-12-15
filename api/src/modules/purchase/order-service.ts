@@ -34,7 +34,7 @@ import type { Actor } from '../sampletrack/actor';
 import { changedKeys } from '../sampletrack/masters/common';
 import type { CompanyService } from '../sampletrack/settings/company-service';
 import { nextCode } from '../vendors/masters';
-import { currentFy, fyList, isPosted, materialLabel, returnedByEntry, stockVariety } from './common';
+import { currentFy, fyList, isPosted, materialLabel, returnedByEntry, stockParts } from './common';
 import type { PoCreate, PoUpdate, ReturnCreate } from './validation';
 
 const pad3 = (n: number) => String(n).padStart(3, '0');
@@ -336,6 +336,15 @@ export class PurchaseReturnService {
         const left = Math.round((entry.splQty - already) * 1000) / 1000;
         if (input.qty > left) throw validationFailed('Invalid input', [{ path: 'qty', message: `Lot ${entry.lotNo} has ${left} left to return` }]);
       }
+      // Wood: the stock row it comes off, the product. A lot with several products says which; one product is taken as read.
+      let woodProduct: string | null = null;
+      if (input.material === 'nilgiri') {
+        const products = entry ? [...new Set(stockParts(entry).map((p) => p.variety).filter((v): v is string => !!v))] : [];
+        woodProduct = input.species ?? (products.length === 1 ? products[0]! : null);
+        if (entry && products.length > 1 && (!woodProduct || !products.includes(woodProduct))) {
+          throw validationFailed('Invalid input', [{ path: 'species', message: `Pick which product of lot ${entry.lotNo} is returned: ${products.join(', ')}` }]);
+        }
+      }
       const vendorName = input.vendorName ?? entry?.vendorName;
       if (!vendorName) throw validationFailed('Invalid input', [{ path: 'vendorName', message: 'Vendor is required' }]);
       const returnNo = await nextCode(tx, this.clock, 'RET', (yy, n) => `RET-${yy}-${pad3(n)}`, async () => false);
@@ -344,8 +353,7 @@ export class PurchaseReturnService {
         returnNo,
         date: input.date,
         material: input.material,
-        // Nilgiri: the stock row it comes off (the lot's product, as in the ledger).
-        species: input.material === 'nilgiri' ? ((entry ? stockVariety(entry) : null) ?? input.species ?? null) : null,
+        species: input.material === 'nilgiri' ? woodProduct : null,
         entryId: entry?.id ?? null,
         vendorName,
         originalInvoiceNo: input.originalInvoiceNo ?? entry?.invoiceNo ?? null,
@@ -446,11 +454,20 @@ export class PurchaseMasterService {
     });
   }
 
-  /** Every product in the product master, by name (entry and PO item pickers). */
-  async productOptions(): Promise<PurchaseProductOption[]> {
-    const [products, cats] = await Promise.all([this.data.repos.vendorProducts.listAll(), this.data.repos.vendorCategories.listAll()]);
+  /**
+   * Products of the product master, by name (entry and PO item pickers). With a vendor: only the products linked to
+   * that vendor in the vendor master (empty when none are linked, or the vendor is unknown).
+   */
+  async productOptions(vendorId?: string): Promise<PurchaseProductOption[]> {
+    const [products, cats, vendor] = await Promise.all([
+      this.data.repos.vendorProducts.listAll(),
+      this.data.repos.vendorCategories.listAll(),
+      vendorId ? this.data.repos.vendors.getById(vendorId) : null,
+    ]);
     const catName = new Map(cats.map((c) => [c.id, c.name]));
+    const linked = vendorId ? new Set(vendor?.productIds ?? []) : null;
     return products
+      .filter((p) => !linked || linked.has(p.id))
       .map((p) => ({ id: p.id, code: p.code, name: p.name, unit: p.unit, hsn: p.hsn, gstRate: p.gstRate, categoryName: catName.get(p.categoryId) ?? '' }))
       .sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
   }
@@ -490,4 +507,4 @@ export class PurchaseMasterService {
   }
 }
 
-const kindLabel = (k: TypeKind) => (k === 'nilgiri_species' ? 'Nilgiri species' : 'face veneer type');
+const kindLabel = (k: TypeKind) => (k === 'nilgiri_species' ? 'Wood species' : 'face veneer type');

@@ -140,7 +140,8 @@ export class PurchaseEntryService {
       else if (po.material !== e.material) issues.push({ path: 'poId', message: `PO ${po.poNo} is for ${materialLabel(po.material)}` });
     }
     const def = MATERIAL_BY_ID[e.material];
-    if (!def.hasSpecies && e.species) issues.push({ path: 'species', message: 'Only Nilgiri wood has a species' });
+    // Wood entries from before products were picked keep their species; nothing else has one.
+    if (e.material !== 'nilgiri' && e.species) issues.push({ path: 'species', message: 'Only wood has a species' });
     if (!def.hasVeneerType && e.veneerType) issues.push({ path: 'veneerType', message: 'Only face veneer has a veneer type' });
     if (issues.length) throw validationFailed('Invalid input', issues);
   }
@@ -281,7 +282,7 @@ export class PurchaseEntryService {
 
   async printPayload(actor: Actor, id: string, kind: 'slip' | 'label'): Promise<EntryPrintPayload> {
     const entry = await this.get(id);
-    if (kind === 'label' && entry.material !== 'nilgiri') throw validationFailed('Lot labels are for Nilgiri wood only');
+    if (kind === 'label' && entry.material !== 'nilgiri') throw validationFailed('Lot labels are for wood only');
     const company = await this.company.block();
     await this.data.uow.run((tx) =>
       this.activity.record(tx, actor, { action: 'Print', entityType: 'purchase_entry', entityId: id, details: `Printed ${kind === 'slip' ? 'receiving slip' : 'lot label'} for ${label(entry)}` }),

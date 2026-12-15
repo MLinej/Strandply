@@ -928,16 +928,23 @@ export function runPurchaseRepoContract(name: string, make: DataLayerFactory) {
       expect((await repos.purchaseOrders.getByPoNo('po-3'))?.id).toBe('p3');
     });
 
-    it('opening stock put keeps createdAt; consumption per FY and key', async () => {
+    it('opening stock put keeps createdAt; dated consumption between two dates', async () => {
       const { repos } = await make();
       const os = { fy: '2026-27', asOnDate: '2026-03-31', items: [], status: 'draft' as const, approvedBy: null, approvedAt: null, ...audit };
       await repos.openingStock.put(os);
       const again = await repos.openingStock.put({ ...os, status: 'pending', createdAt: at(5), updatedAt: at(5) });
       expect(again).toMatchObject({ status: 'pending', createdAt: at(0), updatedAt: at(5) });
-      await repos.consumption.set('2026-27', 'resin', 10, null, at(1));
-      await repos.consumption.set('2026-27', 'resin', 12, null, at(2));
-      await repos.consumption.set('2025-26', 'resin', 99, null, at(2));
-      expect(await repos.consumption.forFy('2026-27')).toEqual({ resin: 12 });
+      const use = (id: string, date: string, key: string, qty: number) => repos.consumption.create({ id, date, key, qty, remarks: null, ...audit });
+      await use('c1', '2026-05-02', 'resin', 10);
+      await use('c2', '2026-04-01', 'nilgiri::Eucalyptus logs', 12.5);
+      await use('c3', '2026-03-31', 'resin', 99);
+      await use('c4', '2026-06-01', 'resin', 7);
+      await repos.consumption.softDelete('c4', at(3));
+      expect((await repos.consumption.listBetween('2026-04-01', '2026-06-30')).map((c) => [c.id, c.date, c.qty])).toEqual([
+        ['c2', '2026-04-01', 12.5],
+        ['c1', '2026-05-02', 10],
+      ]);
+      expect((await repos.consumption.getById('c1'))?.key).toBe('resin');
     });
 
     it('documents: counts per entry and type ignore deleted rows', async () => {

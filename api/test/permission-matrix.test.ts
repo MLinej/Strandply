@@ -375,7 +375,8 @@ CASES.push(
   // Nothing is saved for FY 2025-26, so allowed roles get 409 (the guard let them through).
   { method: 'POST', route: `${PU}/opening-stock/:fy/approve`, path: `${PU}/opening-stock/2025-26/approve`, allowed: ADMINS, ok: 409 },
   { method: 'POST', route: `${PU}/opening-stock/:fy/unlock`, path: `${PU}/opening-stock/2025-26/unlock`, allowed: ADMINS, ok: 409 },
-  { method: 'PUT', route: `${PU}/consumption/:fy`, path: `${PU}/consumption/2026-27`, body: { key: 'resin', qty: 100 }, allowed: ADMINS, ok: 204 },
+  { method: 'POST', route: `${PU}/consumption`, path: `${PU}/consumption`, body: { date: '2026-09-30', key: 'resin', qty: 100 }, allowed: ADMINS, ok: 201 },
+  { method: 'DELETE', route: `${PU}/consumption/:id`, path: `${PU}/consumption/nope`, allowed: ADMINS, ok: 404 },
   // Dashboard, reports, audit
   { method: 'GET', route: `${PU}/dashboard`, path: `${PU}/dashboard?fy=2026-27`, allowed: PU_VIEW, ok: 200 },
   { method: 'GET', route: `${PU}/reports`, path: `${PU}/reports?month=2026-09`, allowed: PU_VIEW, ok: 200 },

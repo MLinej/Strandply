@@ -199,15 +199,15 @@ export function ReportsPage() {
           {tab === 'yield' && (
             <div className="flex flex-col gap-3">
               <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                <KpiTile variant="compact" label="Nilgiri purchased" value={qtyWithUnit('nilgiri', r.nilgiriYield.purchasedQty, { tons: true })} meta={`FY ${r.fy}`} />
-                <KpiTile variant="compact" label="Nilgiri consumed" value={qtyWithUnit('nilgiri', r.nilgiriYield.consumedQty, { tons: true })} meta="From the stock ledger" />
+                <KpiTile variant="compact" label="Wood purchased" value={qtyWithUnit('nilgiri', r.nilgiriYield.purchasedQty, { tons: true })} meta={`FY ${r.fy}`} />
+                <KpiTile variant="compact" label="Wood consumed" value={qtyWithUnit('nilgiri', r.nilgiriYield.consumedQty, { tons: true })} meta="From the stock ledger" />
                 <KpiTile variant="compact" label="Consumed of purchased" value={r.nilgiriYield.consumedPct === null ? '—' : `${r.nilgiriYield.consumedPct}%`} />
                 <KpiTile variant="compact" label="Not yet consumed" value={qtyWithUnit('nilgiri', Math.max(0, r.nilgiriYield.purchasedQty - r.nilgiriYield.consumedQty), { tons: true })} />
               </div>
               <Table head={['Material', 'Product', 'Purchased', '', 'Consumed', 'Consumed %']} minWidth={640}>
                 {r.nilgiriYield.byspecies.map((s) => (
                   <tr key={s.species} className="border-b border-divider">
-                    <td className={tdl}>Nilgiri Wood</td>
+                    <td className={tdl}>Wood</td>
                     <td className={tdl}>{s.species}</td>
                     <td className={td}>{qtyWithUnit('nilgiri', s.purchasedQty)}</td>
                     <td />

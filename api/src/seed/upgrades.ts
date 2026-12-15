@@ -351,6 +351,23 @@ UPGRADES.push({
   },
 });
 
+UPGRADES.push({
+  // Same as db/migrations/0013_dated_consumption.sql: each FY consumption total becomes one dated entry.
+  name: '0023_dated_consumption',
+  apply(data) {
+    const old = (data.puConsumption ?? []) as unknown as { id?: string; fy?: string; key: string; qty: number; createdBy: string | null; createdAt: string; updatedAt: string; deletedAt: string | null }[];
+    data.puConsumption = old
+      .filter((r) => r.id || (r.fy && !r.deletedAt && r.qty > 0))
+      .map((r) => {
+        if (r.id) return r as never;
+        const y = Number(r.fy!.slice(0, 4));
+        const day = businessDateOf(r.updatedAt);
+        const date = day < `${y}-04-01` ? `${y}-04-01` : day > `${y + 1}-03-31` ? `${y + 1}-03-31` : day;
+        return { id: `cons-${r.fy}-${r.key}`, date, key: r.key, qty: r.qty, remarks: `Total for FY ${r.fy}, as entered before consumption was recorded by date`, createdBy: r.createdBy, createdAt: r.createdAt, updatedAt: r.updatedAt, deletedAt: null };
+      });
+  },
+});
+
 /** Applies the upgrades `data` hasn't had yet. An old snapshot has no `upgrades` table, so all of them run. */
 export function upgradeSnapshot(data: Partial<MemoryData>, seed: MemoryData, at: string): Partial<MemoryData> {
   const done = new Set((data.upgrades ?? []).map((u) => u.name));

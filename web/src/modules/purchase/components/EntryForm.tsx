@@ -37,6 +37,7 @@ import {
 } from '../api';
 import { inr } from '../ui';
 import { CalcTable } from './CalcTable';
+import { InvoiceTotals } from './InvoiceTotals';
 
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
 const TEXT = [
@@ -85,7 +86,8 @@ const fromEntry = (e: PurchaseEntryView): Form => ({
   // Entries saved before invoice lines show as one line.
   lines: e.lines.length
     ? e.lines.map((l) => blankLine({ itemId: l.itemId, itemName: l.itemName, hsn: l.hsn ?? '', invQty: String(l.invQty), splQty: String(l.splQty), rate: p2r(l.ratePaise) }))
-    : [blankLine({ itemId: e.itemId, itemName: e.itemName ?? MATERIAL_BY_ID[e.material].label, hsn: e.hsn ?? '', invQty: String(e.invQty), splQty: String(e.splQty), rate: p2r(e.ratePaise) })],
+    : // Wood saved with only a species: the species is its product (as in the stock ledger).
+      [blankLine({ itemId: e.itemId, itemName: e.itemName ?? e.species ?? MATERIAL_BY_ID[e.material].label, hsn: e.hsn ?? '', invQty: String(e.invQty), splQty: String(e.splQty), rate: p2r(e.ratePaise) })],
   raiseNotes: e.raiseNotes,
   material: e.material,
   vendorId: e.vendorId,
@@ -159,33 +161,13 @@ function VendorPicker({ value, onType, onPick, error }: { value: string; onType:
   );
 }
 
-/** Invoice-wise total (no weighbridge reconciliation): items, GST, other charges, what is owed. */
-function InvoiceTotals({ calc, otherPaise, gstPct, taxType }: { calc: ReturnType<typeof calcEntry>; otherPaise: number; gstPct: number; taxType: TaxType }) {
-  const t = calc.invoice;
-  const rows: [string, number][] = [['Items (basic)', t.basic]];
-  if (taxType === 'IGST') rows.push([`IGST @ ${gstPct}%`, t.igst]);
-  else if (t.cgst) rows.push([`CGST @ ${gstPct / 2}%`, t.cgst], [`SGST @ ${gstPct / 2}%`, t.sgst]);
-  if (otherPaise) rows.push(['Other charges', otherPaise]);
-  return (
-    <div className="ml-auto flex w-full max-w-[340px] flex-col gap-1 rounded border border-border bg-page p-3 text-sm" aria-label="Invoice total">
-      {rows.map(([k, v]) => (
-        <div key={k} className="flex justify-between">
-          <span className="text-muted">{k}</span>
-          <span className="tabular-nums">{inr(v)}</span>
-        </div>
-      ))}
-      <div className="mt-1 flex justify-between border-t border-border pt-1.5 text-base font-semibold">
-        <span>Payable</span>
-        <span className="tabular-nums">{inr(calc.payable)}</span>
-      </div>
-    </div>
-  );
-}
-
-/** Product master options; a name saved without a product id (older entries) stays pickable. */
+/** Product master options; what the entry already has stays pickable (a name saved without a product id, or a product the vendor isn't linked to). */
 function productOptions(products: PurchaseProductOption[], keep: { itemId: string | null; itemName: string }[]) {
   const opts = products.map((p) => ({ id: p.id, label: p.name, hint: [p.categoryName, p.hsn && `HSN ${p.hsn}`].filter(Boolean).join(' · ') || null }));
-  for (const k of keep) if (!k.itemId && k.itemName && !opts.some((o) => o.id === `name:${k.itemName}`)) opts.push({ id: `name:${k.itemName}`, label: k.itemName, hint: 'not in the product master' });
+  for (const k of keep) {
+    if (k.itemId && k.itemName && !opts.some((o) => o.id === k.itemId)) opts.push({ id: k.itemId, label: k.itemName, hint: 'not linked to this vendor' });
+    if (!k.itemId && k.itemName && !opts.some((o) => o.id === `name:${k.itemName}`)) opts.push({ id: `name:${k.itemName}`, label: k.itemName, hint: 'not in the product master' });
+  }
   return opts;
 }
 const comboValue = (l: { itemId: string | null; itemName: string }) => l.itemId ?? (l.itemName ? `name:${l.itemName}` : null);
@@ -229,12 +211,15 @@ export function EntryForm({
   const mat = MATERIAL_BY_ID[f.material];
   const pos = usePoOptions(f.material).data ?? [];
   const lot = useNextLot(f.material, f.date, open && !entry);
-  const species = (meta?.types ?? []).filter((t) => t.kind === 'nilgiri_species');
   const veneers = (meta?.types ?? []).filter((t) => t.kind === 'face_veneer');
-  const products = usePurchaseProducts({ enabled: open }).data ?? [];
-  const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
+  // A vendor from the vendor master offers only its linked products; one with none linked, or a typed-in vendor, all of them.
+  const allProducts = usePurchaseProducts({ enabled: open }).data ?? [];
+  const vendorProducts = usePurchaseProducts({ enabled: open && !!f.vendorId, vendorId: f.vendorId }).data;
+  const vendorOnly = !!f.vendorId && !!vendorProducts?.length;
+  const products = vendorOnly ? vendorProducts! : allProducts;
+  const productById = useMemo(() => new Map(allProducts.map((p) => [p.id, p])), [allProducts]);
   const lineOptions = useMemo(() => productOptions(products, [...f.lines, { itemId: f.itemId || null, itemName: f.itemName }]), [products, f.lines, f.itemId, f.itemName]);
-  /** Notes: always (Nilgiri, fire wood), the entry's choice (resin, kraft), never (veneers). */
+  /** Notes: always (wood, fire wood), the entry's choice (resin, kraft), never (veneers). */
   const notes = mat.notes === 'always' || (mat.notes === 'optional' && f.raiseNotes);
 
   const n = (s: string) => Number(s) || 0;
@@ -337,7 +322,8 @@ export function EntryForm({
       rateDiffPaise: notes ? rupeesToPaise(f.rateDiff || '0') : 0,
       otherChargesPaise: rupeesToPaise(f.other || '0'),
       altQtyPcs: f.altQtyPcs ? Number(f.altQtyPcs) : null,
-      species: mat.hasSpecies ? txt('species') : null,
+      // Wood entries saved before products were picked keep their species.
+      species: f.material === 'nilgiri' ? txt('species') : null,
       veneerType: mat.hasVeneerType ? txt('veneerType') : null,
       post,
     };
@@ -412,7 +398,6 @@ export function EntryForm({
               onChange={(e) => pickPo(e.target.value)}
               error={errors.poId}
             />
-            {mat.hasSpecies && <Select label="Nilgiri species" placeholder="Select species" options={species.map((t) => ({ value: t.name, label: t.name }))} value={f.species} onChange={(e) => set('species')(e.target.value)} />}
             {mat.hasVeneerType && <Select label="Veneer type" placeholder="Select type" options={veneers.map((t) => ({ value: t.name, label: t.name }))} value={f.veneerType} onChange={(e) => set('veneerType')(e.target.value)} />}
             {!mat.itemized && (
               <Combo
@@ -468,6 +453,11 @@ export function EntryForm({
             {mat.itemized ? (
               <div className="flex flex-col gap-2 sm:col-span-3">
                 {errors.lines && <p className="text-sm text-primary">{errors.lines}</p>}
+                {f.vendorId && vendorProducts && (
+                  <p className="text-caption text-faint">
+                    {vendorOnly ? `Products linked to ${f.vendorName} in the vendor master.` : `No products are linked to ${f.vendorName} in the vendor master, so every product is listed.`}
+                  </p>
+                )}
                 {f.lines.map((l, i) => (
                   <div key={l.key} className={clsx('grid items-start gap-2 rounded border border-border p-2 [&>*]:min-w-0', notes ? 'sm:grid-cols-[2.4fr_0.8fr_1fr_1fr_1fr_auto]' : 'sm:grid-cols-[2.6fr_0.8fr_1fr_1fr_auto]')}>
                     <Combo label="Product" ariaLabel={`Product, line ${i + 1}`} value={comboValue(l)} options={lineOptions} onChange={(id) => pickLineProduct(l, id)} error={errors[`lines.${i}.itemName`]} placeholder="Search the product master" />

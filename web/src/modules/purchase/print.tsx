@@ -192,14 +192,14 @@ export function LabelDocument({ data }: { data: EntryPrintPayload }) {
           <tr>
             <td style={label}>Item</td>
             <td style={{ ...value, fontSize: 26, lineHeight: 1.15 }} colSpan={3}>
-              {e.itemName ?? 'Nilgiri wood'}
+              {(e.lines.length ? [...new Set(e.lines.map((l) => l.itemName))].join(', ') : (e.itemName ?? e.species)) || 'Wood'}
             </td>
           </tr>
           <tr>
             <td style={label}>MRN No.</td>
             <td style={value}>{e.mrnNo ?? '—'}</td>
-            <td style={label}>Species</td>
-            <td style={{ ...value, fontSize: 20 }}>Nilgiri wood{e.species ? ` — ${e.species}` : ''}</td>
+            <td style={label}>Material</td>
+            <td style={{ ...value, fontSize: 20 }}>Wood</td>
           </tr>
         </tbody>
       </table>

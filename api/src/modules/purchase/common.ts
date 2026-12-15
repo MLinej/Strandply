@@ -1,4 +1,4 @@
-import { calcEntry, fyEnd, fyLabel, fyOf, fyStart, MATERIAL_BY_ID, type MaterialId, type PurchaseEntry, type PurchaseEntryView } from '../../contracts/purchase';
+import { amountFor, calcEntry, fyEnd, fyLabel, fyOf, fyStart, MATERIAL_BY_ID, type MaterialId, type PurchaseEntry, type PurchaseEntryView } from '../../contracts/purchase';
 import type { Clock } from '../../lib/clock';
 import { businessToday } from '../../lib/dates';
 import type { DataLayer } from '../../repos';
@@ -33,8 +33,20 @@ export function monthRange(month: string) {
 /** The ledger row a stock line belongs to: a material, or for Nilgiri the product (`variety`). */
 export const ledgerKey = (material: MaterialId, variety: string | null) => (material === 'nilgiri' ? `nilgiri::${variety || 'Unspecified'}` : material);
 
-/** Nilgiri stock is kept per product picked on the entry; entries from before products were picked fall back to their species. */
+/** Wood stock is kept per product picked on the entry; entries from before products were picked fall back to their species. */
 export const stockVariety = (e: Pick<PurchaseEntry, 'material' | 'itemName' | 'species'>) => (e.material === 'nilgiri' ? e.itemName || e.species || null : null);
+
+/**
+ * What an entry adds to the stock ledger, per ledger row: Wood entries with invoice lines add each line's product
+ * (our weighbridge weight, at its basic value); every other entry adds one row.
+ */
+export function stockParts(e: PurchaseEntry): { key: string; variety: string | null; qty: number; paise: number }[] {
+  if (e.material === 'nilgiri' && e.lines?.length) {
+    return e.lines.map((l) => ({ key: ledgerKey('nilgiri', l.itemName), variety: l.itemName, qty: l.splQty, paise: amountFor('nilgiri', l.splQty, l.ratePaise) }));
+  }
+  const variety = stockVariety(e);
+  return [{ key: ledgerKey(e.material, variety), variety, qty: e.splQty, paise: calcOf(e).spl.basic }];
+}
 
 /** Quantity returned per lot (entry id), from linked purchase returns. */
 export async function returnedByEntry(data: DataLayer): Promise<Map<string, number>> {

@@ -191,9 +191,9 @@ export function RegisterPage() {
         description="Raw material inward by invoice: our weighbridge against the vendor’s invoice, with debit and credit notes worked out."
         actions={
           <>
-            {(mat.hasSpecies || mat.hasVeneerType) && (
-              <Button icon={Settings2} onClick={() => setTypes(mat.hasSpecies ? 'nilgiri_species' : 'face_veneer')}>
-                {mat.hasSpecies ? 'Species' : 'Veneer types'}
+            {mat.hasVeneerType && (
+              <Button icon={Settings2} onClick={() => setTypes('face_veneer')}>
+                Veneer types
               </Button>
             )}
             {canDo('export') && (

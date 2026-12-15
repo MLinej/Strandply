@@ -4,6 +4,7 @@ import { DOCUMENT_TYPES, ENTRY_STATUSES, isFy, MATERIAL_IDS, NOTE_KINDS, NOTE_ST
 import { policy, requireAuthContext } from '../../auth/guards';
 import { SecureRouter } from '../../auth/secure-router';
 import type { PageKey } from '../../domain/access';
+import { isIsoDate } from '../../lib/dates';
 import { notFound, validationFailed } from '../../lib/errors';
 import { xlsxResponse } from '../../lib/spreadsheet';
 import { paging, parseJson, parseQuery } from '../../lib/validate';
@@ -32,6 +33,7 @@ const flag = z
 const forceOf = (c: Context) => flag.parse(c.req.query('force'));
 const sort = z.string().max(30).optional();
 const fy = z.string().refine(isFy, 'Use a financial year like 2026-27').optional();
+const isoDate = z.string().refine(isIsoDate, 'Use a date like 2026-04-01');
 const month = z
   .string()
   .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Use a month like 2026-04')
@@ -81,7 +83,10 @@ export function purchaseRoutes(): SecureRouter {
   });
 
   // Product master (Vendors → products) for the entry and PO item pickers.
-  r.get('/products', policy.anyPage(['purchase_entries', 'purchase_orders']), async (c) => c.json(await s(c).purchaseMasters.productOptions()));
+  r.get('/products', policy.anyPage(['purchase_entries', 'purchase_orders']), async (c) => {
+    const q = parseQuery(c, z.object({ vendorId: z.string().max(64).optional() }));
+    return c.json(await s(c).purchaseMasters.productOptions(q.vendorId));
+  });
 
   // ── Entries ────────────────────────────────────────────────────────
   r.get('/entries', policy.page('purchase_entries'), async (c) => c.json(await s(c).purchaseEntries.list(toListQuery(parseQuery(c, entryQuery)))));
@@ -175,21 +180,22 @@ export function purchaseRoutes(): SecureRouter {
     if (!isFy(v)) throw validationFailed('Use a financial year like 2026-27');
     return v;
   };
+  const inventoryQuery = z.object({ fy, from: isoDate.optional(), to: isoDate.optional() });
   r.get('/inventory', policy.page('purchase_inventory'), async (c) => {
-    const q = parseQuery(c, z.object({ fy }));
-    return c.json(await s(c).inventory.view(fyOf(c, q.fy)));
+    const q = parseQuery(c, inventoryQuery);
+    return c.json(await s(c).inventory.view(fyOf(c, q.fy), q.from, q.to));
   });
   r.get('/inventory/export', policy.page('purchase_inventory', 'export'), async (c) => {
-    const q = parseQuery(c, z.object({ fy }));
+    const q = parseQuery(c, inventoryQuery);
     const f = fyOf(c, q.fy);
-    return xlsxResponse(c, await s(c).inventory.exportXlsx(actor(c), f), `StockLedger-FY${f}`, s(c).clock());
+    return xlsxResponse(c, await s(c).inventory.exportXlsx(actor(c), f, q.from, q.to), `StockLedger-FY${f}`, s(c).clock());
   });
   r.put('/opening-stock/:fy', policy.page('purchase_inventory', 'edit'), async (c) => c.json(await s(c).inventory.saveOpening(actor(c), fyParam(c), await parseJson(c, openingStockBody))));
   r.post('/opening-stock/:fy/approve', policy.page('purchase_inventory', 'purchase_approve'), async (c) => c.json(await s(c).inventory.setOpeningApproval(actor(c), fyParam(c), 'approve')));
   r.post('/opening-stock/:fy/unlock', policy.page('purchase_inventory', 'purchase_approve'), async (c) => c.json(await s(c).inventory.setOpeningApproval(actor(c), fyParam(c), 'unlock')));
-  r.put('/consumption/:fy', policy.page('purchase_inventory', 'edit'), async (c) => {
-    const body = await parseJson(c, consumptionBody);
-    await s(c).inventory.setConsumption(actor(c), fyParam(c), body.key, body.qty);
+  r.post('/consumption', policy.page('purchase_inventory', 'edit'), async (c) => c.json(await s(c).inventory.addConsumption(actor(c), await parseJson(c, consumptionBody)), 201));
+  r.delete('/consumption/:id', policy.page('purchase_inventory', 'edit'), async (c) => {
+    await s(c).inventory.deleteConsumption(actor(c), idParam(c));
     return c.body(null, 204);
   });
 

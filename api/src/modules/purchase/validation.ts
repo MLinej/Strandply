@@ -171,8 +171,10 @@ export const openingStockBody = z.object({
 export type OpeningStockBody = z.output<typeof openingStockBody>;
 
 export const consumptionBody = z.object({
-  key: z.string().trim().min(1).max(100),
-  qty: qty('Consumption'),
+  date,
+  key: z.string().trim().min(1, 'Pick a material').max(260),
+  qty: qty('Consumption').refine((v) => v > 0, 'Consumption must be more than 0'),
+  remarks: optionalText(300),
 });
 
 export const documentMeta = z.object({

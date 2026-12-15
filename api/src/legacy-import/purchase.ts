@@ -203,7 +203,7 @@ async function importEntries(ctx: ImportContext, vendorOf: Awaited<ReturnType<ty
         itemId: null,
         itemName: null,
         hsn: null,
-        species: def.hasSpecies ? text(e.species, 50) : null,
+        species: material === 'nilgiri' ? text(e.species, 50) : null,
         veneerType: def.hasVeneerType ? text(e.veneer_type, 50) : null,
         altQtyPcs: num(e.alt_qty_pcs),
         lines: [],

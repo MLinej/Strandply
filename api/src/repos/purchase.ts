@@ -1,5 +1,6 @@
 // Repo interfaces for the Purchase module. Every read ignores soft-deleted rows. Rows are returned as copies.
 import type {
+  ConsumptionEntry,
   DocumentFilters,
   EntryFilters,
   OpeningStock,
@@ -81,10 +82,13 @@ export interface OpeningStockRepo {
   put(row: Omit<OpeningStock, 'deletedAt'>): Promise<OpeningStock>;
 }
 
-/** pu_consumption: quantity consumed per FY per ledger key (a material, or nilgiri::species). */
+/** pu_consumption_entries: quantity consumed on a day against a ledger key (a material, or nilgiri::<product>). */
 export interface ConsumptionRepo {
-  forFy(fy: string): Promise<Record<string, number>>;
-  set(fy: string, key: string, qty: number, by: string | null, at: string): Promise<void>;
+  getById(id: string): Promise<ConsumptionEntry | null>;
+  /** Live entries dated from–to (inclusive), oldest first. */
+  listBetween(from: string, to: string): Promise<ConsumptionEntry[]>;
+  create(row: NewRow<ConsumptionEntry>): Promise<ConsumptionEntry>;
+  softDelete(id: string, at: string): Promise<boolean>;
 }
 
 export interface PurchaseDocumentRepo {
