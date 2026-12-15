@@ -58,6 +58,8 @@ function useInvalidateAll() {
   return () => {
     void qc.invalidateQueries({ queryKey: crKeys.all });
     void qc.invalidateQueries({ queryKey: stKeys.badges });
+    // A party shows whether it has a CRM profile.
+    void qc.invalidateQueries({ queryKey: stKeys.parties.all });
   };
 }
 
@@ -93,7 +95,12 @@ export function useDeleteRecord(kind: CrmKind) {
 export const fetchDuplicates = (q: { companyName?: string; mobile?: string; email?: string; city?: string; except?: string }) => api<string[]>(`${CR}/leads/duplicates`, { query: q });
 export function useConvertLead() {
   const invalidate = useInvalidateAll();
-  return useMutation({ mutationFn: (id: string) => api<CrmCustomer>(`${CR}/leads/${id}/convert`, { method: 'POST' }), onSuccess: invalidate });
+  return useMutation({
+    /** Without partyId a party is made from the lead (same duplicate check: 409 duplicate_party / possible_duplicate). */
+    mutationFn: ({ id, partyId, overrideReason, force }: { id: string; partyId?: string; overrideReason?: string; force?: boolean }) =>
+      api<CrmCustomer>(`${CR}/leads/${id}/convert`, { method: 'POST', body: { partyId, overrideReason }, query: force ? { force: true } : undefined }),
+    onSuccess: invalidate,
+  });
 }
 export function useImportLeads() {
   const invalidate = useInvalidateAll();

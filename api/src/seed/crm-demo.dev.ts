@@ -22,7 +22,7 @@ const cust = (id: string, companyName: string, mobile: string, city: string, sta
   id, companyName, contactPerson: null, contactPerson2: null, designation: null, mobile, mobile2: null, whatsapp: mobile, email: null, website: null, city, state, pincode: null, address: null, gstin: null, pan: null,
   customerType: 'Dealer', estMonthlyReq: null, productsUsed: null, currentSupplier: null, approxPurchaseValue: null, preferredThickness: null, preferredSize: null, application: null, existingBrand: null, competitorBrand: null,
   paymentPreference: null, creditRequirement: null, territory: state, leadSource: 'IndiaMART', salesperson: 'Suresh Kumar', status: 'Active', priority: 'Warm', firstContactDate: null, lastContactDate: null, nextFollowUp: null, remarks: null,
-  leadId: null, salesCustomerId: null, ...o,
+  leadId: null, salesCustomerId: null, partyId: null, ...o,
 });
 export const DEMO_CRM_CUSTOMERS: Bare<CrmCustomer>[] = [
   cust('crc-1', 'Shree Ram Plywood', '9825000101', 'Rajkot', 'Gujarat', { contactPerson: 'Ramesh Patel', productsUsed: 'S-OSB', estMonthlyReq: '2 trucks', competitorBrand: 'Greenply', leadSource: 'Dealer Reference', priority: 'Hot', firstContactDate: '2026-09-02', lastContactDate: '2026-09-28', nextFollowUp: '2026-09-30', leadId: 'crl-1' }),

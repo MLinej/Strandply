@@ -3,7 +3,9 @@
 // Money is integer paise and timestamps are UTC ISO strings.
 
 export * from './common';
+export * from './party';
 import type { ListResult } from './common';
+import type { PartyCategory, PartySampleRow, PartyStatus } from './party';
 
 // ── Enumerations (must match the CHECK constraints) ──────────────────
 
@@ -106,6 +108,13 @@ export interface Party extends Audit {
   pin: string | null;
   industry: string | null;
   type: PartyType;
+  /** Party type (Dealer, Architect…). Required for new parties; null on some added before the Party Master. */
+  category: PartyCategory | null;
+  status: PartyStatus;
+  /** Set when status is Merged: the party that took over its records. */
+  mergedIntoId: string | null;
+  /** Saved by an admin despite an exact Name + City + State match. */
+  dupOverride: boolean;
   assignedUserId: string | null;
   remarks: string | null;
 }
@@ -113,6 +122,8 @@ export interface Party extends Audit {
 /** Party plus the assigned person's name, as lists and detail views return it. */
 export interface PartyView extends Party {
   assignedUserName: string | null;
+  /** The CRM profile of this party, if it has one. */
+  crmCustomerId: string | null;
 }
 
 export interface PartyInput {
@@ -128,20 +139,82 @@ export interface PartyInput {
   pin?: string | null;
   industry?: string | null;
   type?: PartyType;
+  category?: PartyCategory | null;
   assignedUserId?: string | null;
   remarks?: string | null;
+  /** Admins only: save despite an exact Name + City + State match. Logged with the match. */
+  overrideReason?: string | null;
 }
 
 export interface PartyFilters {
   type: PartyType;
+  category: PartyCategory;
+  /** Default: every status but Merged. */
+  status: PartyStatus;
   assignedUserId: string;
   city: string;
   state: string;
 }
 
-/** Details of the 409 `possible_duplicate` error. Send again with ?force=true to save anyway. */
+/** A party found by the duplicate check, with why it matched. */
+export interface PartyMatch {
+  id: string;
+  code: string;
+  name: string;
+  city: string | null;
+  state: string | null;
+  gst: string | null;
+  mobile: string | null;
+  status: PartyStatus;
+  reason: string;
+}
+
+/**
+ * Result of the duplicate check (GET /parties/check), and the details of its two 409s:
+ * `duplicate_party` (exact Name + City + State: pick the existing party, or an admin sends overrideReason) and
+ * `possible_duplicate` (only similar ones: send again with ?force=true to save anyway).
+ */
 export interface DuplicatePartyDetails {
-  similar: Pick<Party, 'id' | 'code' | 'name' | 'city' | 'state' | 'mobile' | 'gst'>[];
+  exact: PartyMatch[];
+  similar: PartyMatch[];
+  /** Whether the signed-in user may save over an exact match (with a reason). */
+  canOverride: boolean;
+}
+
+export interface PartyMergeInput {
+  /** The surviving party. */
+  intoId: string;
+  reason: string;
+}
+
+/** Party 360° (spec §6): the same profile from Samples and from CRM. CRM parts are null for users without CRM access. */
+export interface PartyProfile {
+  party: PartyView;
+  mergedInto: PartyPick | null;
+  mergedFrom: PartyPick[];
+  samples: PartySampleRow[];
+  /** Null without CRM access. */
+  crm: {
+    customerId: string | null;
+    salesperson: string | null;
+    customerStatus: string | null;
+    priority: string | null;
+    nextFollowUp: string | null;
+    lastContactDate: string | null;
+    followups: { id: string; date: string; type: string; discussion: string | null; nextAction: string | null; nextFollowUpDate: string | null; status: string; salesperson: string | null }[];
+    opportunities: { id: string; product: string; stage: string; estValuePaise: number }[];
+    quotations: { id: string; quoteNo: string; date: string; product: string; finalPaise: number; status: string }[];
+    orders: { id: string; date: string; kind: 'Won' | 'Lost'; product: string; valuePaise: number; note: string | null }[];
+  } | null;
+  /** Newest first: party changes, samples and CRM steps. */
+  timeline: { date: string; module: 'Party' | 'Samples' | 'CRM'; kind: string; text: string; by: string | null }[];
+}
+
+/** Possible duplicate pairs for an admin to review and merge. */
+export interface PartyReviewPair {
+  a: PartyMatch;
+  b: PartyMatch;
+  reason: string;
 }
 
 /** Someone a party can be assigned to: an active marketing/admin/superadmin user. */
@@ -586,6 +659,7 @@ export interface PartyPick {
   code: string;
   name: string;
   city: string | null;
+  state?: string | null;
   mobile: string | null;
 }
 

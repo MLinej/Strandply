@@ -186,6 +186,7 @@ export function DispatchForm({
         <div className="sm:col-span-2">
           <PartyPicker
             required
+            allowCreate
             value={party}
             onChange={(p) => {
               setParty(p);

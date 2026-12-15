@@ -36,7 +36,7 @@ export const STAGE_FIELDS: FieldDef[] = [
 
 export const CUSTOMER_FIELDS: FieldDef[] = [
   { key: 's1', label: 'Basic information', type: 'section' },
-  { key: 'companyName', label: 'Company name', required: true, wide: true },
+  { key: 'partyId', label: 'Party', type: 'party', required: true, wide: true, hint: 'Name, city, state, GSTIN and party type come from the Party Master (shared with Samples).' },
   { key: 'contactPerson', label: 'Contact person 1' },
   { key: 'designation', label: 'Designation' },
   { key: 'mobile', label: 'Mobile', required: true },
@@ -45,13 +45,9 @@ export const CUSTOMER_FIELDS: FieldDef[] = [
   { key: 'whatsapp', label: 'WhatsApp' },
   { key: 'email', label: 'Email' },
   { key: 'website', label: 'Website' },
-  { key: 'customerType', label: 'Customer type', type: 'select', options: CUSTOMER_TYPES },
-  { key: 'city', label: 'City' },
-  { key: 'state', label: 'State' },
   { key: 'pincode', label: 'Pincode' },
-  { key: 'address', label: 'Address', type: 'textarea' },
-  { key: 'gstin', label: 'GSTIN', upper: true },
   { key: 'pan', label: 'PAN', upper: true },
+  { key: 'address', label: 'Address', type: 'textarea' },
   { key: 's2', label: 'Business information', type: 'section' },
   { key: 'estMonthlyReq', label: 'Est. monthly requirement' },
   { key: 'productsUsed', label: 'Products used', type: 'select', options: 'products' },

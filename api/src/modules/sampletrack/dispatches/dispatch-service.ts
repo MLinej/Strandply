@@ -1,4 +1,4 @@
-import { formatPartyCode } from '../masters/party-service';
+import { assertOpenParty, formatPartyCode } from '../masters/party-service';
 import type {
   Dispatch,
   DispatchFilters,
@@ -6,10 +6,12 @@ import type {
   DispatchStatus,
   DispatchView,
   LinkableRequest,
+  Party,
   PartyPick,
   RequestStatus,
   TrackingDetail,
 } from '../../../contracts/sampletrack';
+import { CLOSED_PARTY_STATUSES } from '../../../contracts/sampletrack';
 import { conflict, notFound, validationFailed } from '../../../lib/errors';
 import { isoNow, type Clock } from '../../../lib/clock';
 import { newId } from '../../../lib/crypto';
@@ -109,12 +111,13 @@ export class DispatchService {
   /** Party search for the dispatch and request forms (the dispatch role has no Parties page). */
   /** Search by code (PTY-0012 or just 0012), name, mobile, city and the rest of the party's details. */
   async partyOptions(q?: string): Promise<PartyPick[]> {
-    const { rows } = await this.data.repos.parties.list({ q, sort: 'name', pageSize: 20 });
+    const open = (p: Party) => !CLOSED_PARTY_STATUSES.includes(p.status);
+    const { rows } = await this.data.repos.parties.list({ q, sort: 'name', pageSize: 40 });
     // A party whose code was typed always comes first, even when many others also contain those digits.
     const code = codeIn(q);
     const exact = code ? await this.data.repos.parties.getByCode(code) : null;
-    const picked = exact ? [exact, ...rows.filter((r) => r.id !== exact.id)].slice(0, 20) : rows;
-    return picked.map(({ id, code, name, city, mobile }) => ({ id, code, name, city, mobile }));
+    const picked = (exact ? [exact, ...rows.filter((r) => r.id !== exact.id)] : rows).filter(open).slice(0, 20);
+    return picked.map(({ id, code, name, city, state, mobile }) => ({ id, code, name, city, state, mobile }));
   }
 
   /** Requests a dispatch can link to (newest first): Pending, Approved or already Dispatched (a partial shipment). Optionally only one party's. */
@@ -145,6 +148,7 @@ export class DispatchService {
     const id = await this.data.uow.run(async (tx) => {
       const party = await tx.parties.getById(input.partyId);
       if (!party) throw issue('partyId', 'Select an existing party');
+      assertOpenParty(party);
       await this.checkCarrier(tx, input.mode, input.courierId ?? null, input.courierNameManual ?? null, true);
       await this.checkLinkedRequest(tx, input.linkedRequestId ?? null, party.id);
 
@@ -206,7 +210,11 @@ export class DispatchService {
       const changed = changedKeys(before, fields as Partial<Dispatch>);
       const next = { ...before, ...fields } as Dispatch;
 
-      if (changed.includes('partyId') && !(await tx.parties.getById(next.partyId))) throw issue('partyId', 'Select an existing party');
+      if (changed.includes('partyId')) {
+        const party = await tx.parties.getById(next.partyId);
+        if (!party) throw issue('partyId', 'Select an existing party');
+        assertOpenParty(party);
+      }
       if (changed.some((k) => k === 'mode' || k === 'courierId' || k === 'courierNameManual')) {
         await this.checkCarrier(tx, next.mode, next.courierId, next.courierNameManual, changed.includes('courierId'));
       }

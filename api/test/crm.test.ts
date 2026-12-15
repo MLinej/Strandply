@@ -43,13 +43,30 @@ describe('leads', () => {
   });
 
   it('converting copies the lead into a customer profile and moves the lead on; once only', async () => {
-    const { call, json } = await admin();
+    const { t, call, json } = await admin();
     const c = await json('POST', '/leads/crl-a/convert');
     expect(c).toMatchObject({ companyName: 'Gamma Interiors', mobile: '9825033333', city: 'Rajkot', productsUsed: 'OSB', leadSource: 'Exhibition', salesperson: 'Suresh Kumar', firstContactDate: '2026-09-01', lastContactDate: '2026-10-01', status: 'Active', priority: 'Warm', leadId: 'crl-a' });
     expect(await json('GET', '/leads/crl-a')).toMatchObject({ customerId: c.id, stage: 'Contacted' });
+    // The lead became a Party Master record too (same duplicate rules as everywhere), so Samples can pick it.
+    const party = await t.data.repos.parties.getById(c.partyId);
+    expect(party).toMatchObject({ name: 'Gamma Interiors', city: 'Rajkot', state: 'Gujarat', category: 'Dealer', type: 'New Lead', mobile: '9825033333' });
     expect((await call('POST', '/leads/crl-a/convert')).status).toBe(409);
     expect((await call('DELETE', '/leads/crl-a')).status).toBe(204);
     expect((await json('GET', `/customers/${c.id}`)).leadId).toBeNull();
+  });
+
+  it('converting a lead whose party is already a CRM customer: blocked as a duplicate, then joins that customer', async () => {
+    const { call, json } = await admin();
+    const c = await json('POST', '/leads/crl-a/convert');
+    const l2 = await json('POST', '/leads', { companyName: 'GAMMA INTERIORS.', mobile: '98250 44444', city: 'rajkot', state: 'Gujarat', customerType: 'Dealer' });
+    const dup = await call('POST', `/leads/${l2.id}/convert`, {});
+    expect(dup.status).toBe(409);
+    const body = (await dup.json()) as { error: { code: string; details: { exact: { id: string }[] } } };
+    expect(body.error.code).toBe('duplicate_party');
+    expect(body.error.details.exact.map((m) => m.id)).toEqual([c.partyId]);
+    const joined = await json('POST', `/leads/${l2.id}/convert`, { partyId: c.partyId });
+    expect(joined.id).toBe(c.id);
+    expect(await json('GET', `/leads/${l2.id}`)).toMatchObject({ customerId: c.id, stage: 'Contacted' });
   });
 
   it('import: a dry run flags missing fields and duplicates (saved and within the sheet); commit adds the valid rows', async () => {
@@ -133,7 +150,7 @@ describe('pipeline', () => {
 
 describe('customers', () => {
   it('360 view gathers everything, and the linked Sales party’s orders and invoices', async () => {
-    const { call, json } = await admin();
+    const { t, cookie, call, json } = await admin();
     expect((await call('DELETE', '/customers/crc-a')).status).toBe(409);
     expect(await paths(await call('PATCH', '/customers/crc-a', { salesCustomerId: 'nope' }))).toEqual(['salesCustomerId']);
     await json('PATCH', '/customers/crc-a', { salesCustomerId: 'slc-g' });
@@ -143,8 +160,13 @@ describe('customers', () => {
     expect([v.opportunities.length, v.followups.length, v.quotations.length, v.tasks.length]).toEqual([1, 2, 1, 1]);
     expect(v.tasks[0]).toMatchObject({ overdue: true, customerName: 'Alpha Ply' });
     expect(v.timeline.map((e: { kind: string }) => e.kind)).toEqual(['WhatsApp', 'Call', 'Quotation']);
-    const n = await json('POST', '/customers', { companyName: 'Epsilon Ply', mobile: '9825088888' });
-    expect(n).toMatchObject({ status: 'Active', priority: 'Warm', firstContactDate: '2026-10-01' });
+    // A new profile hangs off a Party Master record; its name and place come from the party.
+    expect(await paths(await call('POST', '/customers', { companyName: 'Epsilon Ply', mobile: '9825088888' }))).toEqual(['partyId']);
+    const party = await (await t.request('POST', '/api/sampletrack/parties', { cookie, body: { name: 'Epsilon Ply', city: 'Morbi', state: 'Gujarat', category: 'Dealer' } })).json();
+    const n = await json('POST', '/customers', { partyId: party.id, companyName: 'Ignored', mobile: '9825088888' });
+    expect(n).toMatchObject({ companyName: 'Epsilon Ply', city: 'Morbi', customerType: 'Dealer', partyId: party.id, status: 'Active', priority: 'Warm', firstContactDate: '2026-10-01' });
+    const v2 = await json('GET', `/customers/${n.id}/360`);
+    expect(v2).toMatchObject({ party: { id: party.id, code: party.code, status: 'Active' }, samples: [] });
     expect((await call('DELETE', `/customers/${n.id}`)).status).toBe(204);
   });
 });

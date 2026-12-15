@@ -187,7 +187,10 @@ describe('SQL seed stays in sync with the code defaults', () => {
     const rows = [...referenceSql().matchAll(/^\s+\('(\w+)', '(\{.*\})', (true|false), NULL, NULL, NULL\)[,;]$/gm)].map(
       (m) => [m[1]!, normalizePermissionSet(JSON.parse(sqlString(m[2]!)) as PermissionSet), m[3] === 'true'] as const,
     );
-    expect(rows).toEqual(BUILTIN_ROLES.map((r) => [r, DEFAULT_ROLE_PERMISSIONS[r], LOCKED_ROLES.includes(r)]));
+    // Later migrations grant keys added since (applied migrations can't be edited): 0014 gives admins party_master.
+    const granted = rows.map(([role, set, locked]) => [role, role === 'superadmin' || role === 'admin' ? normalizePermissionSet({ ...set, actions: [...set.actions, 'party_master'] }) : set, locked] as const);
+    expect(readFileSync(new URL('../../db/migrations/0014_party_master.sql', import.meta.url), 'utf8')).toMatch(/WHERE role IN \('superadmin', 'admin'\) AND NOT \(permissions -> 'actions'\) \? 'party_master'/);
+    expect(granted).toEqual(BUILTIN_ROLES.map((r) => [r, DEFAULT_ROLE_PERMISSIONS[r], LOCKED_ROLES.includes(r)]));
   });
 });
 

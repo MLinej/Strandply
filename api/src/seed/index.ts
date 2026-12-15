@@ -1,3 +1,4 @@
+import { setUpPartyMaster } from './party-master';
 import type { MemoryData } from '../repos/memory';
 import { DEMO_COURIERS, DEMO_DISPATCH_HISTORY, DEMO_DISPATCHES, DEMO_PARTIES, DEMO_REQUEST_ITEMS, DEMO_REQUESTS } from './demo.dev';
 import { REF_CITIES, REF_CITY_PINCODES, REF_PRODUCTS, REF_STATES } from './reference';
@@ -43,7 +44,7 @@ export function buildSeed({ devUsers, at = new Date().toISOString() }: SeedOptio
   const dev = <T>(rows: T[]) => (devUsers ? structuredClone(rows) : []);
   /** Dev rows stored without audit columns. */
   const devAudit = <T>(rows: T[]) => (devUsers ? rows.map((r) => ({ ...structuredClone(r), ...audit })) : []);
-  return {
+  const data: MemoryData = {
     users: dev(DEV_USERS),
     sessions: [],
     rolePermissions: defaultRolePermissionRows(at),
@@ -140,4 +141,7 @@ export function buildSeed({ devUsers, at = new Date().toISOString() }: SeedOptio
     // A fresh seed already has everything the upgrades add.
     upgrades: UPGRADES.map((u) => ({ name: u.name, appliedAt: at })),
   };
+  // CRM demo customers hang off Party Master records, as after migration 0014.
+  setUpPartyMaster(data, at);
+  return data;
 }

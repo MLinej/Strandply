@@ -121,8 +121,17 @@ export function crmRoutes(): SecureRouter {
   }
 
   // ── Workflow steps ─────────────────────────────────────────────────
-  r.post('/leads/:id/convert', policy.page('crm_leads', 'edit'), async (c) => c.json(await s(c).crmFlow.convert(actor(c), idParam(c)), 201));
-  r.get('/customers/:id/360', policy.anyPage(PEOPLE), async (c) => c.json(await s(c).crmFlow.customer360(idParam(c))));
+  r.post('/leads/:id/convert', policy.page('crm_leads', 'edit'), async (c) => {
+    // The body is optional (no body: make a party from the lead).
+    const body = (await c.req.raw.clone().text()).trim() ? await parseJson(c, v.convertBody) : v.convertBody.parse({});
+    const auth = requireAuthContext(c as never);
+    const force = c.req.query('force') === 'true';
+    return c.json(await s(c).crmFlow.convert(actor(c), idParam(c), { partyId: body.partyId, overrideReason: body.overrideReason, force, access: { master: auth.permissions.actions.includes('party_master') } }), 201);
+  });
+  r.get('/customers/:id/360', policy.anyPage(PEOPLE), async (c) => {
+    const pages = requireAuthContext(c as never).permissions.pages;
+    return c.json(await s(c).crmFlow.customer360(idParam(c), { samples: (['parties', 'requests', 'dispatch', 'tracking', 'reports'] as const).some((p) => pages.includes(p)) }));
+  });
   r.post('/opportunities/:id/won', policy.page('crm_pipeline', 'edit'), async (c) => c.json(await s(c).crmFlow.markWon(actor(c), idParam(c), await parseJson(c, v.wonBody)), 201));
   r.post('/opportunities/:id/lost', policy.page('crm_pipeline', 'edit'), async (c) => c.json(await s(c).crmFlow.markLost(actor(c), idParam(c), await parseJson(c, v.lostBody)), 201));
   r.post('/lost/:id/reactivate', policy.page('crm_pipeline', 'edit'), async (c) => c.json(await s(c).crmFlow.reactivate(actor(c), idParam(c)), 201));

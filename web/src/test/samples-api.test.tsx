@@ -105,10 +105,17 @@ describe('hooks', () => {
     expect(fetchFn.mock.calls[0]![0]).toBe('/api/sampletrack/parties?q=raj&sort=-name&type=New+Lead');
   });
 
+  it('duplicateOf tells an exact duplicate (blocked) from a similar one', () => {
+    const exact = [{ id: 'p1', code: 'PTY-0001', name: 'Free Party', city: 'Surat', state: 'Gujarat', mobile: null, gst: null, status: 'Active', reason: '' }];
+    const err = new ApiError(409, 'duplicate_party', 'dup', { exact, similar: [], canOverride: false });
+    expect(duplicateOf(err)).toEqual({ exact, similar: [], canOverride: false, kind: 'exact' });
+    expect(duplicateOf(new Error('x'))).toBeNull();
+  });
+
   it('useCreateParty surfaces a duplicate, then retries with force=true', async () => {
     const similar = [{ id: 'p1', name: 'Free Party', city: null, state: null, mobile: null, gst: null }];
     const fetchFn = mockFetch(
-      json(409, { error: { code: 'possible_duplicate', message: 'dup', details: { similar } } }),
+      json(409, { error: { code: 'possible_duplicate', message: 'dup', details: { exact: [], similar, canOverride: false } } }),
       json(201, { id: 'p2', name: 'free party' }),
     );
     const { result } = renderHook(() => useCreateParty(), { wrapper: wrapper() });
@@ -117,7 +124,7 @@ describe('hooks', () => {
     await act(async () => {
       error = await result.current.mutateAsync({ input: { name: 'free party' } }).catch((e: unknown) => e);
     });
-    expect(duplicateOf(error)).toEqual({ similar });
+    expect(duplicateOf(error)).toEqual({ exact: [], similar, canOverride: false, kind: 'similar' });
 
     await act(async () => {
       await result.current.mutateAsync({ input: { name: 'free party' }, force: true });

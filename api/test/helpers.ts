@@ -125,6 +125,10 @@ export const party = (id: string, over: Partial<Party> = {}): Party => ({
   pin: null,
   industry: null,
   type: 'Existing Customer',
+  category: null,
+  status: 'Active',
+  mergedIntoId: null,
+  dupOverride: false,
   assignedUserId: null,
   remarks: null,
   ...audit,
@@ -744,7 +748,7 @@ export function crmFixtures() {
     id, companyName, contactPerson: 'Mehul', contactPerson2: null, designation: null, mobile, mobile2: null, whatsapp: mobile, email: null, website: null, city, state: 'Gujarat', pincode: null, address: null, gstin: null, pan: null,
     customerType: 'Dealer', estMonthlyReq: null, productsUsed: 'OSB', currentSupplier: null, approxPurchaseValue: null, preferredThickness: null, preferredSize: null, application: null, existingBrand: null, competitorBrand: null,
     paymentPreference: null, creditRequirement: null, territory: 'Gujarat', leadSource: 'IndiaMART', salesperson: 'Suresh Kumar', status: 'Active', priority: 'Warm', firstContactDate: '2026-09-01', lastContactDate: '2026-09-25', nextFollowUp: '2026-09-28', remarks: null,
-    leadId: null, salesCustomerId: null, ...audit, ...o,
+    leadId: null, salesCustomerId: null, partyId: null, ...audit, ...o,
   });
   const lead = (id: string, companyName: string, mobile: string, city: string, o: Partial<Lead> = {}): Lead => ({
     id, dateAdded: '2026-09-01', companyName, contactPerson: null, contactPerson2: null, mobile, mobile2: null, altMobile: null, whatsapp: null, email: null, city, state: 'Gujarat', pincode: null, address: null,

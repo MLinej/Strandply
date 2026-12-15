@@ -4,6 +4,8 @@ import {
   COURIER_STATUSES,
   COURIER_TYPES,
   DISPATCH_MODES,
+  PARTY_CATEGORIES,
+  PARTY_STATUSES,
   PARTY_TYPES,
   STOCK_STATUSES,
 } from '../../../contracts/sampletrack';
@@ -20,6 +22,8 @@ import {
   courierCreateBody,
   courierUpdateBody,
   partyCreateBody,
+  partyMergeBody,
+  partyStatusBody,
   partyUpdateBody,
   productCreateBody,
   productUpdateBody,
@@ -36,6 +40,8 @@ const partyQuery = z.object({
   ...paging,
   sort,
   type: z.enum(PARTY_TYPES).optional(),
+  category: z.enum(PARTY_CATEGORIES).optional(),
+  status: z.enum(PARTY_STATUSES).optional(),
   assignedUserId: z.string().max(64).optional(),
   city: z.string().max(100).optional(),
   state: z.string().max(100).optional(),
@@ -66,8 +72,23 @@ function toListQuery<T extends { q?: string; sort?: string; page?: number; pageS
   return { q, sort, page, pageSize, filters };
 }
 
+/** Where a party can be created or picked (spec §5): Samples, CRM and the Parties page all use the same master. */
+export const PARTY_USERS: PageKey[] = ['parties', 'requests', 'dispatch', 'crm_customers', 'crm_leads'];
+const SAMPLE_PAGES: PageKey[] = ['parties', 'requests', 'dispatch', 'tracking', 'reports'];
+const CRM_PAGES: PageKey[] = ['crm_customers', 'crm_followups', 'crm_leads', 'crm_pipeline', 'crm_dashboard', 'crm_reports'];
+
+const accessOf = (c: Context) => ({ master: requireAuthContext(c as never).permissions.actions.includes('party_master') });
+const checkQuery = z.object({
+  name: z.string().trim().min(1).max(200),
+  city: z.string().max(100).optional(),
+  state: z.string().max(100).optional(),
+  gst: z.string().max(20).optional(),
+  mobile: z.string().max(20).optional(),
+  excludeId: z.string().max(64).optional(),
+});
+
 export function partyRoutes(r: SecureRouter) {
-  r.get('/parties', policy.page('parties'), async (c) =>
+  r.get('/parties', policy.anyPage(['parties', 'crm_customers']), async (c) =>
     c.json(await c.var.services.parties.list(toListQuery(parseQuery(c, partyQuery)))),
   );
   r.get('/parties/export', policy.page('parties', 'export'), async (c) => {
@@ -75,15 +96,31 @@ export function partyRoutes(r: SecureRouter) {
     const bytes = await c.var.services.parties.exportXlsx(actor(c), query);
     return xlsxResponse(c, bytes, 'PartyDatabase', c.var.services.clock());
   });
-  r.get('/parties/assignees', policy.page('parties'), async (c) => c.json(await c.var.services.parties.assignees()));
-  r.get('/parties/:id', policy.page('parties'), async (c) => c.json(await c.var.services.parties.get(idParam(c))));
-  r.post('/parties', policy.page('parties', 'edit'), async (c) => {
-    const body = await parseJson(c, partyCreateBody);
-    return c.json(await c.var.services.parties.create(actor(c), body, { force: forceOf(c) }), 201);
+  r.get('/parties/assignees', policy.anyPage(PARTY_USERS), async (c) => c.json(await c.var.services.parties.assignees()));
+  // Duplicate check while a party is typed in (it runs again on save).
+  r.get('/parties/check', policy.anyPage(PARTY_USERS, 'edit'), async (c) => c.json(await c.var.services.parties.check(parseQuery(c, checkQuery), accessOf(c))));
+  r.get('/parties/review', policy.page('parties', 'party_master'), async (c) => c.json(await c.var.services.parties.reviewPairs()));
+  r.get('/parties/:id', policy.anyPage([...PARTY_USERS, ...SAMPLE_PAGES, ...CRM_PAGES]), async (c) => c.json(await c.var.services.parties.get(idParam(c))));
+  // Party 360°: samples and CRM parts follow what the user can see.
+  r.get('/parties/:id/profile', policy.anyPage([...SAMPLE_PAGES, ...CRM_PAGES]), async (c) => {
+    const pages = requireAuthContext(c as never).permissions.pages;
+    return c.json(await c.var.services.parties.profile(idParam(c), { samples: SAMPLE_PAGES.some((p) => pages.includes(p)), crm: CRM_PAGES.some((p) => pages.includes(p)) }));
   });
-  r.patch('/parties/:id', policy.page('parties', 'edit'), async (c) => {
+  r.post('/parties', policy.anyPage(PARTY_USERS, 'edit'), async (c) => {
+    const body = await parseJson(c, partyCreateBody);
+    return c.json(await c.var.services.parties.create(actor(c), body, { force: forceOf(c), access: accessOf(c) }), 201);
+  });
+  r.patch('/parties/:id', policy.anyPage(['parties', 'crm_customers'], 'edit'), async (c) => {
     const body = await parseJson(c, partyUpdateBody);
-    return c.json(await c.var.services.parties.update(actor(c), idParam(c), body, { force: forceOf(c) }));
+    return c.json(await c.var.services.parties.update(actor(c), idParam(c), body, { force: forceOf(c), access: accessOf(c) }));
+  });
+  r.post('/parties/:id/status', policy.page('parties', 'party_master'), async (c) => {
+    const body = await parseJson(c, partyStatusBody);
+    return c.json(await c.var.services.parties.setStatus(actor(c), idParam(c), body.status, body.reason));
+  });
+  r.post('/parties/:id/merge', policy.page('parties', 'party_master'), async (c) => {
+    const body = await parseJson(c, partyMergeBody);
+    return c.json(await c.var.services.parties.merge(actor(c), idParam(c), body.intoId, body.reason));
   });
   r.delete('/parties/:id', policy.page('parties', 'delete'), async (c) => {
     await c.var.services.parties.remove(actor(c), idParam(c));
@@ -161,8 +198,8 @@ export function cityRoutes(r: SecureRouter) {
   // The city master is shared: Settings (SampleTrack) and the Vendors masters both manage it.
   const MASTER: PageKey[] = ['settings', 'vendor_masters'];
   // The party and vendor forms need states and city options; the city masters need them too.
-  r.get('/states', policy.anyPage(['parties', 'vendors', ...MASTER]), async (c) => c.json(await c.var.services.cities.states()));
-  r.get('/cities/options', policy.anyPage(['parties', 'vendors', ...MASTER]), async (c) => c.json(await c.var.services.cities.options()));
+  r.get('/states', policy.anyPage([...PARTY_USERS, 'vendors', ...MASTER]), async (c) => c.json(await c.var.services.cities.states()));
+  r.get('/cities/options', policy.anyPage([...PARTY_USERS, 'vendors', ...MASTER]), async (c) => c.json(await c.var.services.cities.options()));
   // Vendor form: pincode → city and state.
   r.get('/cities/pincode/:pincode', policy.anyPage(['vendors', ...MASTER]), async (c) => {
     const pincode = c.req.param('pincode') ?? '';

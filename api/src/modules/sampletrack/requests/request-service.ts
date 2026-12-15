@@ -16,7 +16,7 @@ import type { DataLayer, ListQuery, NewRow, Repos, RequestPatch } from '../../..
 import type { ActivityService } from '../activity-service';
 import type { Actor } from '../actor';
 import { changedKeys, collectAll } from '../masters/common';
-import { ASSIGNEE_ROLES } from '../masters/party-service';
+import { ASSIGNEE_ROLES, assertOpenParty } from '../masters/party-service';
 import type { NotificationService } from '../notification-service';
 import { parseQty } from './qty';
 import type { RequestCreate, RequestLine, RequestUpdateInput } from './validation';
@@ -236,6 +236,7 @@ export class RequestService {
   private async requireParty(tx: Repos, partyId: string) {
     const party = await tx.parties.getById(partyId);
     if (!party) throw validationFailed('Invalid input', [{ path: 'partyId', message: 'Select an existing party' }]);
+    assertOpenParty(party);
     return party;
   }
 

@@ -15,7 +15,7 @@ import { RecordList } from '../components/RecordList';
 import { CUSTOMER_FIELDS, FOLLOWUP_FIELDS, OPP_FIELDS, TASK_FIELDS } from '../fields';
 import { CustomerPill, d, FollowupPill, inr, PriorityPill, QuotePill, StagePill, TaskPill, telLink, waLink } from '../ui';
 
-type Tab = 'overview' | 'opps' | 'fu' | 'quotes' | 'orders' | 'tasks' | 'timeline';
+type Tab = 'overview' | 'samples' | 'opps' | 'fu' | 'quotes' | 'orders' | 'tasks' | 'timeline';
 
 function Table({ head, rows, empty }: { head: string[]; rows: React.ReactNode[][]; empty: string }) {
   if (!rows.length) return <p className="py-4 text-sm text-muted">{empty}</p>;
@@ -71,7 +71,7 @@ function SalesLink({ c }: { c: CrmCustomer }) {
 
 /** One customer (legacy renderCustomer360). */
 function Customer360({ id, onBack }: { id: string; onBack: () => void }) {
-  const { canDo, user } = useSession();
+  const { canDo, can, user } = useSession();
   const v = useCustomer360(id).data;
   const [tab, setTab] = useState<Tab>('overview');
   const [form, setForm] = useState<'edit' | 'fu' | 'opp' | 'task' | null>(null);
@@ -80,6 +80,7 @@ function Customer360({ id, onBack }: { id: string; onBack: () => void }) {
   const c = v.customer;
   const tabs: { value: Tab; label: string }[] = [
     { value: 'overview', label: 'Overview' },
+    { value: 'samples', label: `Samples (${v.samples.length})` },
     { value: 'opps', label: `Opportunities (${v.opportunities.length})` },
     { value: 'fu', label: `Follow-ups (${v.followups.length})` },
     { value: 'quotes', label: `Quotations (${v.quotations.length})` },
@@ -91,7 +92,24 @@ function Customer360({ id, onBack }: { id: string; onBack: () => void }) {
     <div className="flex flex-col gap-3.5 p-6">
       <PageHeader
         title={c.companyName}
-        description={[c.city, c.state, c.customerType].filter(Boolean).join(' · ')}
+        description={
+          <>
+            {v.party && (
+              <>
+                {can('samples.parties') ? (
+                  <Link to={`/samples/parties?open=${v.party.id}`} className="font-mono hover:underline" title="Open in the Party Master">
+                    {v.party.code}
+                  </Link>
+                ) : (
+                  <span className="font-mono">{v.party.code}</span>
+                )}
+                {v.party.status !== 'Active' && ` (${v.party.status})`}
+                {' · '}
+              </>
+            )}
+            {[c.city, c.state, c.customerType].filter(Boolean).join(' · ')}
+          </>
+        }
         actions={
           <>
             <Button icon={ArrowLeft} onClick={onBack}>
@@ -149,6 +167,25 @@ function Customer360({ id, onBack }: { id: string; onBack: () => void }) {
                 ]}
               />
             </Card>
+          )}
+          {tab === 'samples' && (
+            <Table
+              head={['No.', 'Date', 'Status', 'Products', 'Courier / requested by', 'Delivered']}
+              rows={v.samples.map((r) => [
+                <Link to={r.kind === 'request' ? `/samples/requests?open=${r.id}` : `/samples/dispatch?open=${r.id}`} className="font-medium hover:underline">
+                  {r.no}
+                </Link>,
+                d(r.date),
+                r.status,
+                <span>
+                  {r.products || '—'}
+                  {r.linkedNo && <span className="block text-caption text-faint">for {r.linkedNo}</span>}
+                </span>,
+                r.detail ?? '—',
+                d(r.deliveredDate),
+              ])}
+              empty={v.party ? 'No samples requested or sent to this party yet.' : 'This profile isn’t linked to a party yet: edit it and pick the party to see its samples.'}
+            />
           )}
           {tab === 'opps' && (
             <Table
@@ -232,7 +269,9 @@ function Customer360({ id, onBack }: { id: string; onBack: () => void }) {
           <Card title="Sales" description={v.salesParty ? undefined : 'Link a Sales party to see their orders and invoices.'}>
             {v.sales && (
               <p className="mb-2 text-sm">
-                <strong className="tabular-nums">{inr(v.sales.invoicedPaise)}</strong> invoiced in {v.sales.invoices} invoice{v.sales.invoices === 1 ? '' : 's'} · {v.sales.orders} order{v.sales.orders === 1 ? '' : 's'}
+                <strong className="tabular-nums">{inr(v.sales.invoicedPaise)}</strong> invoiced in {v.sales.invoices} invoice
+                {v.sales.invoices === 1 ? '' : 's'} · {v.sales.orders} order
+                {v.sales.orders === 1 ? '' : 's'}
                 {v.sales.lastInvoice && <span className="text-muted"> · last {d(v.sales.lastInvoice)}</span>}
               </p>
             )}

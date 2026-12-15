@@ -117,7 +117,7 @@ export function crmRepos(db: Db) {
         'id', 'company_name', 'contact_person', 'contact_person2', 'designation', 'mobile', 'mobile2', 'whatsapp', 'email', 'website', 'city', 'state', 'pincode', 'address', 'gstin', 'pan',
         'customer_type', 'est_monthly_req', 'products_used', 'current_supplier', 'approx_purchase_value', 'preferred_thickness', 'preferred_size', 'application', 'existing_brand',
         'competitor_brand', 'payment_preference', 'credit_requirement', 'territory', 'lead_source', 'salesperson', 'status', 'priority', 'first_contact_date', 'last_contact_date',
-        'next_follow_up', 'remarks', 'lead_id', 'sales_customer_id',
+        'next_follow_up', 'remarks', 'lead_id', 'sales_customer_id', 'party_id',
       ],
       entity: 'crm_customers',
       search: ['company_name', 'contact_person', 'mobile', 'city', 'gstin'],

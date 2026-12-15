@@ -32,7 +32,7 @@ const lead: Lead = { id: 'crl-a', dateAdded: '2026-09-01', companyName: 'Gamma I
 const fu: FollowupView = { id: 'fu-1', customerId: 'crc-a', date: '2026-09-25', time: '10:00', type: 'Call', contactPerson: 'Mehul', salesperson: 'Suresh Kumar', discussion: 'Rates shared', customerResponse: null, nextAction: 'Call back', nextFollowUpDate: '2026-09-28', status: 'Pending', priority: 'Hot', ...audit, customerName: 'Alpha Ply', city: 'Ahmedabad', mobile: '9825011111', whatsapp: '9825011111', due: '2026-09-28' };
 const opp: OpportunityView = { id: 'op-1', customerId: 'crc-a', product: 'OSB', thickness: '12mm', size: null, quantity: '1 truck', estValuePaise: 30_000_000, expectedClosingDate: null, salesperson: 'Suresh Kumar', stage: 'Negotiation', probability: 50, competitor: null, currentSupplier: null, notes: null, reactivatedFrom: null, ...audit, customerName: 'Alpha Ply', city: 'Ahmedabad' };
 const c360: Customer360 = {
-  customer: { id: 'crc-a', companyName: 'Alpha Ply', contactPerson: 'Mehul', contactPerson2: null, designation: null, mobile: '9825011111', mobile2: null, whatsapp: '9825011111', email: null, website: null, city: 'Ahmedabad', state: 'Gujarat', pincode: null, address: null, gstin: null, pan: null, customerType: 'Dealer', estMonthlyReq: null, productsUsed: 'OSB', currentSupplier: null, approxPurchaseValue: null, preferredThickness: null, preferredSize: null, application: null, existingBrand: null, competitorBrand: null, paymentPreference: null, creditRequirement: null, territory: null, leadSource: 'IndiaMART', salesperson: 'Suresh Kumar', status: 'Active', priority: 'Hot', firstContactDate: '2026-09-01', lastContactDate: '2026-09-25', nextFollowUp: '2026-09-28', remarks: null, leadId: null, salesCustomerId: null, ...audit },
+  customer: { id: 'crc-a', companyName: 'Alpha Ply', contactPerson: 'Mehul', contactPerson2: null, designation: null, mobile: '9825011111', mobile2: null, whatsapp: '9825011111', email: null, website: null, city: 'Ahmedabad', state: 'Gujarat', pincode: null, address: null, gstin: null, pan: null, customerType: 'Dealer', estMonthlyReq: null, productsUsed: 'OSB', currentSupplier: null, approxPurchaseValue: null, preferredThickness: null, preferredSize: null, application: null, existingBrand: null, competitorBrand: null, paymentPreference: null, creditRequirement: null, territory: null, leadSource: 'IndiaMART', salesperson: 'Suresh Kumar', status: 'Active', priority: 'Hot', firstContactDate: '2026-09-01', lastContactDate: '2026-09-25', nextFollowUp: '2026-09-28', remarks: null, leadId: null, salesCustomerId: null, partyId: 'p-a', ...audit },
   salesParty: null,
   opportunities: [opp],
   followups: [fu],
@@ -42,6 +42,8 @@ const c360: Customer360 = {
   tasks: [],
   sales: null,
   timeline: [{ date: '2026-09-25', kind: 'Call', text: 'Rates shared' }],
+  party: { id: 'p-a', code: 'PTY-0007', name: 'Alpha Ply', status: 'Active' },
+  samples: [{ kind: 'dispatch', id: 'd-1', no: 'DSP-0009', date: '2026-09-20', status: 'Delivered', products: 'OSB 18mm 2 sheets', detail: 'DTDC · TRK1', deliveredDate: '2026-09-22', linkedNo: 'REQ-0004' }],
 };
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -93,8 +95,8 @@ describe('Leads', () => {
     const fetchFn = fakeApi();
     renderAt('/crm/leads?new=1');
     const dlg = await screen.findByRole('dialog', { name: 'Add lead' });
-    fireEvent.change(within(dlg).getByLabelText('Company / party name *'), { target: { value: 'Alpha Copy' } });
-    fireEvent.change(within(dlg).getByLabelText('Mobile *'), { target: { value: '9825011111' } });
+    fireEvent.change(within(dlg).getByLabelText('Company / party name'), { target: { value: 'Alpha Copy' } });
+    fireEvent.change(within(dlg).getByLabelText('Mobile'), { target: { value: '9825011111' } });
     expect(await within(dlg).findByText(/Possible duplicate: Customer with the same mobile: Alpha Ply/, {}, { timeout: 2000 })).toBeTruthy();
     fireEvent.click(within(dlg).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(writes(fetchFn)).toHaveLength(1));
@@ -121,7 +123,7 @@ describe('Opportunities', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Actions for Alpha Ply' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark won' }));
     const dlg = await screen.findByRole('dialog', { name: /Order won · Alpha Ply/ });
-    expect((within(dlg).getByLabelText('Order value * (₹)') as HTMLInputElement).value).toBe('300000');
+    expect((within(dlg).getByLabelText('Order value (₹)') as HTMLInputElement).value).toBe('300000');
     fireEvent.change(within(dlg).getByLabelText('Expected dispatch'), { target: { value: '2026-10-10' } });
     fireEvent.click(within(dlg).getByRole('button', { name: 'Mark won' }));
     await waitFor(() => expect(writes(fetchFn)).toHaveLength(1));
@@ -139,5 +141,10 @@ describe('Customer 360', () => {
     expect(screen.getByText('Rates shared')).toBeTruthy();
     fireEvent.click(screen.getByRole('tab', { name: /Opportunities \(1\)/ }));
     expect(screen.getByText('1 truck')).toBeTruthy();
+    // The Party Master link: its code, and the samples sent to the party.
+    expect(screen.getByText('PTY-0007')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: /Samples \(1\)/ }));
+    expect(screen.getByText('DSP-0009')).toBeTruthy();
+    expect(screen.getByText('for REQ-0004')).toBeTruthy();
   });
 });

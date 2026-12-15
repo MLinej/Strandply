@@ -5,6 +5,7 @@ import { businessDateOf } from '../lib/dates';
 // its name is recorded in the `upgrades` table. A fresh seed lists every upgrade as applied.
 import { ACTION_KEYS, PAGE_KEYS, type PermissionSet } from '../domain/access';
 import type { MemoryData } from '../repos/memory';
+import { setUpPartyMaster } from './party-master';
 import { REF_CITY_PINCODES } from './reference';
 
 export interface Upgrade {
@@ -365,6 +366,15 @@ UPGRADES.push({
         const date = day < `${y}-04-01` ? `${y}-04-01` : day > `${y + 1}-03-31` ? `${y + 1}-03-31` : day;
         return { id: `cons-${r.fy}-${r.key}`, date, key: r.key, qty: r.qty, remarks: `Total for FY ${r.fy}, as entered before consumption was recorded by date`, createdBy: r.createdBy, createdAt: r.createdAt, updatedAt: r.updatedAt, deletedAt: null };
       });
+  },
+});
+
+UPGRADES.push({
+  // Same as db/migrations/0014_party_master.sql: one Party Master shared by Samples and CRM.
+  name: '0024_party_master',
+  apply(data) {
+    setUpPartyMaster(data, new Date().toISOString());
+    grant(data, ['superadmin', 'admin'], [], ['party_master']);
   },
 });
 

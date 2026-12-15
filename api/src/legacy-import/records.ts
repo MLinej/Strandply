@@ -254,6 +254,7 @@ async function importCrm(ctx: ImportContext) {
     const id = newId();
     const mob = mobile10(c.mobile);
     await ctx.tx.crmCustomers.create({
+      partyId: null,
       id,
       companyName,
       contactPerson: text(c.contact_person, 100),

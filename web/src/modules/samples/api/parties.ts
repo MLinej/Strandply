@@ -7,6 +7,9 @@ import type {
   ListResult,
   PartyFilters,
   PartyInput,
+  PartyProfile,
+  PartyReviewPair,
+  PartyStatus,
   PartyView,
 } from '@contracts/sampletrack';
 import { api, downloadFile, isApiError } from '@/api/client';
@@ -33,6 +36,28 @@ export function useParty(id: string | undefined) {
   });
 }
 
+/** Party 360°: samples, CRM history and the timeline (CRM part null without CRM access). */
+export function usePartyProfile(id: string | undefined) {
+  return useQuery({ queryKey: [...stKeys.parties.detail(id ?? ''), 'profile'], queryFn: ({ signal }) => api<PartyProfile>(`${BASE}/${id}/profile`, { signal }), enabled: !!id });
+}
+
+/** The duplicate check, while a party is typed in. Runs once a name is there; the save checks again. */
+export function usePartyCheck(input: { name: string; city?: string; state?: string; gst?: string; mobile?: string; excludeId?: string }, enabled = true) {
+  const query = Object.fromEntries(Object.entries(input).filter(([, v]) => v && String(v).trim())) as Record<string, string>;
+  return useQuery({
+    enabled: enabled && (input.name ?? '').trim().length >= 3,
+    queryKey: [...stKeys.parties.all, 'check', query],
+    queryFn: ({ signal }) => api<DuplicatePartyDetails>(`${BASE}/check`, { query, signal }),
+    placeholderData: keepPreviousData,
+    staleTime: 10_000,
+  });
+}
+
+/** Look-alike pairs for a Party Master admin to merge. */
+export function usePartyReview(enabled: boolean) {
+  return useQuery({ enabled, queryKey: [...stKeys.parties.all, 'review'], queryFn: ({ signal }) => api<PartyReviewPair[]>(`${BASE}/review`, { signal }) });
+}
+
 /** Active marketing/admin/superadmin users, for the "Assigned to" dropdown. */
 export function usePartyAssignees() {
   return useQuery({
@@ -48,6 +73,8 @@ function useInvalidateParties() {
     void qc.invalidateQueries({ queryKey: stKeys.parties.all });
     // Cities used on parties feed the city dropdown.
     void qc.invalidateQueries({ queryKey: stKeys.geo.cityOptions });
+    // CRM profiles show the party's name, city, state, GSTIN and type.
+    void qc.invalidateQueries({ queryKey: ['cr'] });
   };
 }
 
@@ -74,6 +101,26 @@ export function useUpdateParty() {
   });
 }
 
+/** Active / Inactive / Under Review. Needs the Party Master permission. */
+export function useSetPartyStatus() {
+  const invalidate = useInvalidateParties();
+  return useMutation({ mutationFn: ({ id, status, reason }: { id: string; status: Exclude<PartyStatus, 'Merged'>; reason?: string }) => api<PartyView>(`${BASE}/${id}/status`, { method: 'POST', body: { status, reason } }), onSuccess: invalidate });
+}
+
+/** Folds party `id` into `intoId` (samples and CRM records move over). Needs the Party Master permission. */
+export function useMergeParty() {
+  const invalidate = useInvalidateParties();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, intoId, reason }: { id: string; intoId: string; reason: string }) => api<PartyView>(`${BASE}/${id}/merge`, { method: 'POST', body: { intoId, reason } }),
+    onSuccess: () => {
+      invalidate();
+      // Requests and dispatches move to the surviving party.
+      void qc.invalidateQueries({ queryKey: ['st'] });
+    },
+  });
+}
+
 /** Delete a party. Fails with ApiError 'in_use' (see inUseOf) while requests or dispatches use it. */
 export function useDeleteParty() {
   const invalidate = useInvalidateParties();
@@ -88,9 +135,14 @@ export function exportParties(query: Omit<PartyQuery, 'page' | 'pageSize'> = {})
   return downloadFile(`${BASE}/export`, query);
 }
 
-/** The similar parties from a 409 'possible_duplicate', or null. */
-export function duplicateOf(err: unknown): DuplicatePartyDetails | null {
-  return isApiError(err, 'possible_duplicate') ? (err.details as DuplicatePartyDetails) : null;
+/**
+ * The matches from a duplicate 409, or null: 'exact' (duplicate_party: pick the existing party, or an admin saves
+ * over it with a reason) or 'similar' (possible_duplicate: save again with force).
+ */
+export function duplicateOf(err: unknown): (DuplicatePartyDetails & { kind: 'exact' | 'similar' }) | null {
+  if (isApiError(err, 'duplicate_party')) return { ...(err.details as DuplicatePartyDetails), kind: 'exact' };
+  if (isApiError(err, 'possible_duplicate')) return { ...(err.details as DuplicatePartyDetails), kind: 'similar' };
+  return null;
 }
 
 /** The blocking request/dispatch counts from a 409 'in_use', or null. Shared by every master delete. */

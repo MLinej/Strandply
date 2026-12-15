@@ -186,7 +186,7 @@ const SECTIONS: { key: Section; title: string; items: readonly string[]; label: 
     key: 'actions',
     title: 'Actions',
     items: ACTION_KEYS,
-    label: { edit: 'Add and edit', delete: 'Delete', approve: 'Approve requests', print: 'Print', export: 'Export', dashboard_full: 'Full dashboard', vendor_approve: 'Approve vendors', purchase_approve: 'Approve purchases', stores_review: 'Review GRNs', stores_approve: 'Approve GRNs', stores_account: 'Account GRNs', production_review: 'Review production', production_approve: 'Approve production', sales_approve: 'Approve sales invoices', transport_approve: 'Approve freight', dwpas_approve: 'Approve work plans' },
+    label: { edit: 'Add and edit', delete: 'Delete', approve: 'Approve requests', print: 'Print', export: 'Export', dashboard_full: 'Full dashboard', vendor_approve: 'Approve vendors', purchase_approve: 'Approve purchases', stores_review: 'Review GRNs', stores_approve: 'Approve GRNs', stores_account: 'Account GRNs', production_review: 'Review production', production_approve: 'Approve production', sales_approve: 'Approve sales invoices', transport_approve: 'Approve freight', dwpas_approve: 'Approve work plans', party_master: 'Party Master (core details, merge)' },
   },
   {
     key: 'widgets',

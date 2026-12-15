@@ -18,7 +18,10 @@ const valid = {
   pin: '360002',
   industry: 'Furniture',
   type: 'New Lead',
+  category: 'Dealer',
 };
+/** What every new party needs besides a name. */
+const need = { city: 'Surat', state: 'Gujarat', category: 'Dealer' };
 
 describe('parties', () => {
   it('creates with normalised fields and logs it', async () => {
@@ -39,7 +42,8 @@ describe('parties', () => {
       createdBy: 'u-marketing',
     });
     const log = await t.data.repos.activity.list({ filters: { entityType: 'party' } });
-    expect(log.rows[0]).toMatchObject({ action: 'Create', details: 'Created party PTY-0003 Sharma Interiors', userRole: 'Marketing' });
+    expect(log.rows[0]).toMatchObject({ action: 'Create', details: 'Created party PTY-0003 Sharma Interiors (Rajkot, Gujarat) from Samples.', userRole: 'Marketing' });
+    expect(p).toMatchObject({ category: 'Dealer', status: 'Active', dupOverride: false, mergedIntoId: null, crmCustomerId: null });
   });
 
   it('validates GST, mobile, pincode, email and the name', async () => {
@@ -51,43 +55,157 @@ describe('parties', () => {
     });
     expect(bad.status).toBe(422);
     const paths = (await bad.json()).error.details.map((d: { path: string }) => d.path).sort();
-    expect(paths).toEqual(['email', 'gst', 'mobile', 'name', 'pin']);
+    // City, State and Party Type are needed for a new party (the duplicate check uses City + State).
+    expect(paths).toEqual(['category', 'city', 'email', 'gst', 'mobile', 'name', 'pin', 'state']);
 
-    const badGstFormat = await t.request('POST', P, { cookie, body: { name: 'X', gst: '24AAACS1234F1X5' } });
+    const badGstFormat = await t.request('POST', P, { cookie, body: { name: 'X', ...need, gst: '24AAACS1234F1X5' } });
     expect((await badGstFormat.json()).error.details[0].message).toMatch(/GSTIN/);
-    const unknownState = await t.request('POST', P, { cookie, body: { name: 'X', state: 'Atlantis' } });
+    const unknownState = await t.request('POST', P, { cookie, body: { name: 'X', ...need, state: 'Atlantis' } });
     expect(unknownState.status).toBe(422);
   });
 
   it('blank optional fields become null', async () => {
     const t = await makeTestApp();
     const p = await (
-      await t.request('POST', P, { cookie: await t.login('admin'), body: { name: 'Bare', gst: '', mobile: '', pin: '', email: '' } })
+      await t.request('POST', P, { cookie: await t.login('admin'), body: { name: 'Bare', ...need, gst: '', mobile: '', pin: '', email: '' } })
     ).json();
     expect(p).toMatchObject({ gst: null, mobile: null, pin: null, email: null, type: 'Existing Customer' });
   });
 
-  it('a similar name (case and spacing ignored) returns 409 with the match, and force=true saves anyway', async () => {
+  it('an exact Name + City + State match (case, spacing and punctuation ignored) is blocked; only a Party Master admin can save over it, with a reason', async () => {
     const t = await makeTestApp();
-    const cookie = await t.login('admin');
-    const dup = await t.request('POST', P, { cookie, body: { name: '  free   PARTY ' } });
+    const admin = await t.login('admin');
+    const mk = await t.login('marketing');
+    const body = { name: '  free   PARTY. ', city: 'rajkot', state: 'Gujarat', category: 'Dealer' };
+    const dup = await t.request('POST', P, { cookie: mk, body });
     expect(dup.status).toBe(409);
     const err = (await dup.json()).error;
-    expect(err.code).toBe('possible_duplicate');
-    expect(err.details.similar).toEqual([{ id: 'p-free', code: 'PTY-0001', name: 'Free Party', city: 'Rajkot', state: 'Gujarat', mobile: null, gst: null }]);
-
-    const forced = await t.request('POST', `${P}?force=true`, { cookie, body: { name: 'free party' } });
-    expect(forced.status).toBe(201);
+    expect(err.code).toBe('duplicate_party');
+    expect(err.details).toEqual({ exact: [{ id: 'p-free', code: 'PTY-0001', name: 'Free Party', city: 'Rajkot', state: 'Gujarat', mobile: null, gst: null, status: 'Active', reason: 'Same name, city and state' }], similar: [], canOverride: false });
+    // force=true is only for warnings; an exact match needs an override.
+    expect((await t.request('POST', `${P}?force=true`, { cookie: mk, body })).status).toBe(409);
+    expect((await t.request('POST', P, { cookie: mk, body: { ...body, overrideReason: 'Different owner' } })).status).toBe(403);
+    expect((await t.request('POST', P, { cookie: admin, body: { ...body, overrideReason: 'x' } })).status).toBe(422);
+    const saved = await t.request('POST', P, { cookie: admin, body: { ...body, overrideReason: 'Second branch, separate GST' } });
+    expect(saved.status).toBe(201);
+    expect(await saved.json()).toMatchObject({ dupOverride: true, status: 'Active' });
     const log = await t.data.repos.activity.list({ filters: { entityType: 'party', action: 'Create' } });
-    expect(log.rows[0]!.details).toMatch(/despite a similar name/);
+    expect(log.rows[0]!.details).toMatch(/Saved over exact match PTY-0001\. Reason: Second branch, separate GST/);
+    // The live check the form runs shows the same.
+    const check = await (await t.request('GET', `${P}/check?name=Free%20Party&city=Rajkot&state=gujarat`, { cookie: admin })).json();
+    expect(check.exact.map((m: { code: string }) => m.code).sort()).toEqual(['PTY-0001', 'PTY-0003']);
+    expect(check.canOverride).toBe(true);
+  });
+
+  it('the same name in another city or state is only a warning: force=true saves it, Under Review when not an admin', async () => {
+    const t = await makeTestApp();
+    for (const [where, role, status] of [[{ city: 'Ahmedabad', state: 'Gujarat' }, 'marketing', 'Under Review'], [{ city: 'Rajkot', state: 'Maharashtra' }, 'admin', 'Active']] as const) {
+      const cookie = await t.login(role);
+      const body = { name: 'Free Party', ...where, category: 'Dealer' };
+      const warn = await t.request('POST', P, { cookie, body });
+      expect(warn.status).toBe(409);
+      const err = (await warn.json()).error;
+      expect(err).toMatchObject({ code: 'possible_duplicate', message: 'A similar party already exists. Please verify the existing record before creating a new party.' });
+      expect(err.details.exact).toEqual([]);
+      expect(err.details.similar[0]).toMatchObject({ code: 'PTY-0001', reason: 'Same name in another city or state' });
+      const forced = await t.request('POST', `${P}?force=true`, { cookie, body });
+      expect(forced.status).toBe(201);
+      expect((await forced.json()).status).toBe(status);
+    }
+    const log = await t.data.repos.activity.list({ filters: { entityType: 'party', action: 'Create' } });
+    expect(log.rows.at(-1)!.details).toMatch(/Saved past the similar-party warning \(PTY-0001: Same name in another city or state\)\. Status: Under Review\./);
+  });
+
+  it('close spellings in the same city, the same GSTIN or the same mobile are warnings too; numbers keep names apart', async () => {
+    const t = await makeTestApp();
+    const cookie = await t.login('admin');
+    const first = await (await t.request('POST', P, { cookie, body: { name: 'ABC Plywood Pvt. Ltd.', ...need, gst: '24AAACS1234F1Z5', mobile: '9876543210' } })).json();
+    const reason = async (body: object) => {
+      const r = await t.request('GET', `${P}/check?${new URLSearchParams(body as Record<string, string>)}`, { cookie });
+      return (await r.json()).similar.map((m: { code: string; reason: string }) => `${m.code} ${m.reason}`);
+    };
+    expect(await reason({ name: 'M/s ABC Plywood', city: 'Surat', state: 'Gujarat' })).toEqual([`${first.code} Same name`]);
+    expect(await reason({ name: 'ABC Plywod', city: 'Surat', state: 'Gujarat' })).toEqual([`${first.code} Similar name in the same city`]);
+    expect(await reason({ name: 'ABC Plywood & Boards', city: 'Surat', state: 'Gujarat' })).toEqual([`${first.code} Similar name in the same city`]);
+    expect(await reason({ name: 'Xyz', gst: '24AAACS1234F1Z5' })).toEqual([`${first.code} Same GSTIN`]);
+    expect(await reason({ name: 'Xyz', mobile: '+91 98765 43210' })).toEqual([`${first.code} Same mobile`]);
+    expect(await reason({ name: 'ABC Plywood', city: 'Vapi', state: 'Gujarat' })).toEqual([`${first.code} Same name in another city or state`]);
+    expect(await reason({ name: 'Shop 12', city: 'Surat', state: 'Gujarat' })).toEqual([]);
+  });
+
+  it('only a Party Master admin changes core details once set; anyone who can edit fills a missing one; CRM gets the change', async () => {
+    const t = await makeTestApp();
+    const mk = await t.login('marketing');
+    const admin = await t.login('admin');
+    expect((await t.request('PATCH', `${P}/p-free`, { cookie: mk, body: { name: 'Free Party Two' } })).status).toBe(403);
+    expect((await t.request('PATCH', `${P}/p-free`, { cookie: mk, body: { category: 'Architect', contact: 'Asha' } })).status).toBe(200);
+    expect((await t.request('PATCH', `${P}/p-free`, { cookie: mk, body: { category: 'Dealer' } })).status).toBe(403);
+    expect((await t.request('PATCH', `${P}/p-free`, { cookie: mk, body: { city: null } })).status).toBe(422);
+    const crm = await (await t.request('POST', '/api/crm/customers', { cookie: admin, body: { partyId: 'p-free', mobile: '9876500000' } })).json();
+    expect(crm).toMatchObject({ companyName: 'Free Party', city: 'Rajkot', state: 'Gujarat', customerType: 'Architect', partyId: 'p-free' });
+    const renamed = await t.request('PATCH', `${P}/p-free`, { cookie: admin, body: { name: 'Free Party Boards', gst: '24AAACS1234F1Z5' } });
+    expect(renamed.status).toBe(200);
+    expect(await renamed.json()).toMatchObject({ crmCustomerId: crm.id });
+    expect(await t.data.repos.crmCustomers.getById(crm.id)).toMatchObject({ companyName: 'Free Party Boards', gstin: '24AAACS1234F1Z5' });
+    const log = await t.data.repos.activity.list({ filters: { entityType: 'party', entityId: 'p-free', action: 'Edit' } });
+    expect(log.rows[0]!.details).toBe('Updated party PTY-0001 Free Party Boards: Name "Free Party" → "Free Party Boards"; GSTIN "—" → "24AAACS1234F1Z5".');
+  });
+
+  it('status and merge are for Party Master admins; a merge moves samples and CRM records and keeps a trail', async () => {
+    const t = await makeTestApp();
+    const admin = await t.login('admin');
+    const mk = await t.login('marketing');
+    expect((await t.request('POST', `${P}/p-free/status`, { cookie: mk, body: { status: 'Inactive' } })).status).toBe(403);
+    expect((await t.request('POST', `${P}/p-free/status`, { cookie: admin, body: { status: 'Inactive', reason: 'Closed down' } })).status).toBe(200);
+    // An Inactive party can't get a new sample request; it leaves the picker.
+    const req = await t.request('POST', '/api/sampletrack/requests', { cookie: admin, body: { partyId: 'p-free', items: [{ productName: 'OSB', qty: '1' }] } });
+    expect(req.status).toBe(422);
+    expect((await req.json()).error.details[0].message).toBe('PTY-0001 Free Party is Inactive');
+    const pick = await (await t.request('GET', '/api/sampletrack/dispatches/party-options?q=party', { cookie: admin })).json();
+    expect(pick.map((p: { id: string }) => p.id)).toEqual(['p-used']);
+    await t.request('POST', `${P}/p-free/status`, { cookie: admin, body: { status: 'Active' } });
+
+    // Both have CRM profiles: p-used's follow-up moves onto p-free's profile.
+    const a = await (await t.request('POST', '/api/crm/customers', { cookie: admin, body: { partyId: 'p-used', mobile: '9876500001' } })).json();
+    const b = await (await t.request('POST', '/api/crm/customers', { cookie: admin, body: { partyId: 'p-free', mobile: '9876500002' } })).json();
+    expect((await t.request('POST', '/api/crm/customers', { cookie: admin, body: { partyId: 'p-free', mobile: '9876500003' } })).status).toBe(409);
+    await t.request('POST', '/api/crm/followups', { cookie: admin, body: { customerId: a.id, type: 'Call', discussion: 'Sent OSB sample' } });
+
+    expect((await t.request('POST', `${P}/p-used/merge`, { cookie: mk, body: { intoId: 'p-free', reason: 'Same firm' } })).status).toBe(403);
+    const merged = await t.request('POST', `${P}/p-used/merge`, { cookie: admin, body: { intoId: 'p-free', reason: 'Same firm' } });
+    expect(merged.status).toBe(200);
+    expect(await t.data.repos.parties.getById('p-used')).toMatchObject({ status: 'Merged', mergedIntoId: 'p-free' });
+    expect((await t.data.repos.requests.list({ filters: { partyId: 'p-free' } })).total).toBe(2);
+    expect((await t.data.repos.crmFollowups.listAll()).filter((f) => f.customerId === b.id)).toHaveLength(1);
+    expect(await t.data.repos.crmCustomers.getById(a.id)).toBeNull();
+    const log = await t.data.repos.activity.list({ filters: { entityType: 'party', entityId: 'p-used' } });
+    expect(log.rows[0]!.details).toBe('Merged party PTY-0002 Used Party into PTY-0001 Free Party: moved 2 sample request(s), 1 dispatch(es) and 1 CRM record(s) onto its CRM profile. Reason: Same firm');
+    // Merged parties leave the list, can't be edited, and the profile shows both sides.
+    expect((await (await t.request('GET', P, { cookie: admin })).json()).rows.map((p: { id: string }) => p.id)).toEqual(['p-free']);
+    expect((await t.request('PATCH', `${P}/p-used`, { cookie: admin, body: { contact: 'X' } })).status).toBe(409);
+    const profile = await (await t.request('GET', `${P}/p-free/profile`, { cookie: admin })).json();
+    expect(profile.mergedFrom.map((p: { code: string }) => p.code)).toEqual(['PTY-0002']);
+    expect(profile.samples.map((s: { no: string }) => s.no).sort()).toEqual(['DSP-0001', 'REQ-0001', 'REQ-0002']);
+    expect(profile.crm).toMatchObject({ customerId: b.id, followups: [{ discussion: 'Sent OSB sample' }] });
+    expect(profile.timeline.map((e: { module: string }) => e.module)).toEqual(expect.arrayContaining(['Party', 'Samples', 'CRM']));
+    // Without CRM pages (dispatch) the profile has no CRM part.
+    const dsp = await (await t.request('GET', `${P}/p-free/profile`, { cookie: await t.login('dispatch') })).json();
+    expect(dsp.crm).toBeNull();
+    // The review list pairs look-alikes for merging.
+    await t.request('POST', `${P}?force=true`, { cookie: admin, body: { name: 'Free Party Ltd', city: 'Vapi', state: 'Gujarat', category: 'Dealer' } });
+    const review = await (await t.request('GET', `${P}/review`, { cookie: admin })).json();
+    expect(review).toEqual([expect.objectContaining({ reason: 'Same name in another city or state', a: expect.objectContaining({ code: 'PTY-0001' }) })]);
   });
 
   it('renaming onto an existing name is also checked, but other edits are not', async () => {
     const t = await makeTestApp();
     const cookie = await t.login('admin');
-    expect((await t.request('PATCH', `${P}/p-used`, { cookie, body: { name: 'FREE PARTY' } })).status).toBe(409);
-    expect((await t.request('PATCH', `${P}/p-used`, { cookie, body: { name: 'FREE PARTY' } })).status).toBe(409);
+    // Used Party is in Halvad: the same name there is a warning, not a block.
+    const warn = await t.request('PATCH', `${P}/p-used`, { cookie, body: { name: 'FREE PARTY' } });
+    expect((await warn.json()).error.code).toBe('possible_duplicate');
     expect((await t.request('PATCH', `${P}/p-used?force=1`, { cookie, body: { name: 'FREE PARTY' } })).status).toBe(200);
+    // Moving it to Rajkot as well makes it an exact match: blocked.
+    expect((await (await t.request('PATCH', `${P}/p-used?force=1`, { cookie, body: { city: 'Rajkot' } })).json()).error.code).toBe('duplicate_party');
     // Saving a party under its own name is not a duplicate of itself.
     expect((await t.request('PATCH', `${P}/p-free`, { cookie, body: { name: 'Free Party', remarks: 'ok' } })).status).toBe(200);
   });
@@ -99,7 +217,7 @@ describe('parties', () => {
       body: { city: 'Rajkot', pin: '360001', remarks: 'VIP' },
     });
     const log = await t.data.repos.activity.list({ filters: { action: 'Edit', entityType: 'party' } });
-    expect(log.rows[0]!.details).toBe('Updated party Free Party: pin, remarks');
+    expect(log.rows[0]!.details).toBe('Updated party PTY-0001 Free Party: Pincode "—" → "360001"; Remarks "—" → "VIP".');
   });
 
   it('assignee must be an active marketing/admin/superadmin user; the name is joined onto lists', async () => {
@@ -120,7 +238,7 @@ describe('parties', () => {
     const t = await makeTestApp();
     const cookie = await t.login('admin');
     for (let i = 0; i < 12; i++) {
-      await t.request('POST', P, { cookie, body: { name: `Lead ${String(i).padStart(2, '0')}`, type: 'New Lead', city: 'Surat' } });
+      expect((await t.request('POST', P, { cookie, body: { name: `Lead ${String(i).padStart(2, '0')}`, type: 'New Lead', ...need } })).status).toBe(201);
     }
     const page1 = await (await t.request('GET', P, { cookie })).json();
     expect(page1.total).toBe(14);
@@ -163,16 +281,16 @@ describe('parties', () => {
   it('codes count up and are never reused; a second mobile is validated and can be searched', async () => {
     const t = await makeTestApp();
     const mk = await t.login('marketing');
-    const a = await (await t.request('POST', P, { cookie: mk, body: { name: 'Alpha Boards', mobile: '9876500001', mobile2: '+91 91234 56789' } })).json();
+    const a = await (await t.request('POST', P, { cookie: mk, body: { name: 'Alpha Boards', ...need, mobile: '9876500001', mobile2: '+91 91234 56789' } })).json();
     expect(a).toMatchObject({ code: 'PTY-0003', mobile: '9876500001', mobile2: '9123456789' });
     await t.request('DELETE', `${P}/${a.id}`, { cookie: await t.login('admin') });
-    const b = await (await t.request('POST', P, { cookie: mk, body: { name: 'Beta Boards' } })).json();
+    const b = await (await t.request('POST', P, { cookie: mk, body: { name: 'Beta Boards', ...need } })).json();
     expect(b.code).toBe('PTY-0004');
     // A failed save doesn't use up a code.
-    expect((await t.request('POST', P, { cookie: mk, body: { name: 'Gamma', mobile2: '12345' } })).status).toBe(422);
-    const same = await t.request('POST', P, { cookie: mk, body: { name: 'Gamma', mobile: '9876500003', mobile2: '9876500003' } });
+    expect((await t.request('POST', P, { cookie: mk, body: { name: 'Gamma', ...need, mobile2: '12345' } })).status).toBe(422);
+    const same = await t.request('POST', P, { cookie: mk, body: { name: 'Gamma', ...need, mobile: '9876500003', mobile2: '9876500003' } });
     expect((await same.json()).error.details[0].path).toBe('mobile2');
-    const c = await (await t.request('POST', P, { cookie: mk, body: { name: 'Gamma', mobile2: '9000000003' } })).json();
+    const c = await (await t.request('POST', P, { cookie: mk, body: { name: 'Gamma', ...need, mobile2: '9000000003' } })).json();
     expect(c.code).toBe('PTY-0005');
     // Editing can't change the code, and the same-number check uses the saved first mobile.
     const edited = await (await t.request('PATCH', `${P}/${c.id}`, { cookie: mk, body: { code: 'PTY-9999', contact: 'Gita' } })).json();
@@ -191,7 +309,7 @@ describe('parties', () => {
 
     // More than 20 other parties contain "12" (here in their mobile): PTY-0012 still comes first for "12".
     for (let i = 6; i <= 40; i++) {
-      await t.request('POST', P, { cookie: mk, body: { name: `Aaa ${99 - i}`, mobile: `91200000${String(i).padStart(2, '0')}` } });
+      await t.request('POST', P, { cookie: mk, body: { name: `Aaa ${99 - i}`, ...need, mobile: `91200000${String(i).padStart(2, '0')}` } });
     }
     const twelve = await pick('12');
     expect(twelve).toHaveLength(20);

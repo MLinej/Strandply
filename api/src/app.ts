@@ -104,7 +104,8 @@ export function createServices({ data, config, clock = systemClock, blobs = new 
   const stock = new StockService(data, activity, company, clock);
   const electricityReports = new ElectricityReportService(data, electricity, activity, clock);
   const crmRecords = new CrmRecordService(data, activity, clock);
-  const crmFlow = new CrmWorkflowService(data, crmRecords, activity, clock);
+  const parties = new PartyService(data, activity, clock);
+  const crmFlow = new CrmWorkflowService(data, crmRecords, parties, activity, clock);
   const freight = new FreightService(data, activity, clock);
   const permissions = new PermissionService(data, activity, clock, config.permissionCacheMs);
   return {
@@ -112,7 +113,7 @@ export function createServices({ data, config, clock = systemClock, blobs = new 
     permissions,
     users: new UserService(data, activity, clock, config.argon2, permissions),
     auth: new AuthService(data, activity, clock, config),
-    parties: new PartyService(data, activity, clock),
+    parties,
     couriers: new CourierService(data, activity, clock),
     products: new ProductService(data, activity, clock),
     cities: new CityService(data, activity, clock),

@@ -1,8 +1,11 @@
 // CRM module contracts (legacy Marketing & Sales CRM: legacy/crm/index.html). Shared by the API and the web app.
 // Money is integer paise.
 
-export const CUSTOMER_TYPES = ['Dealer', 'Distributor', 'Architect', 'Contractor', 'Builder', 'Furniture Manufacturer', 'Plywood/Hardware Dealer', 'Project Customer', 'Other'] as const;
-export type CustomerType = (typeof CUSTOMER_TYPES)[number];
+import { PARTY_CATEGORIES, type PartyCategory, type PartySampleRow, type PartyStatus } from './party';
+
+/** The Party Master's party types. */
+export const CUSTOMER_TYPES = PARTY_CATEGORIES;
+export type CustomerType = PartyCategory;
 export const LEAD_STAGES = ['New Lead', 'Contacted', 'Qualified', 'Product Discussion', 'Sample Required', 'Sample Sent', 'Follow-Up', 'Quotation', 'Negotiation', 'Order Won', 'Order Lost'] as const;
 export type LeadStage = (typeof LEAD_STAGES)[number];
 /** Stages that count as qualified (legacy dashboard / source performance). */
@@ -129,6 +132,8 @@ export interface CrmCustomer extends Audit {
   leadId: string | null;
   /** The Sales party master record, once they buy (their Sales orders and invoices show on the 360 view). */
   salesCustomerId: string | null;
+  /** The Party Master record (st_parties): its name, city, state, GSTIN and type are copied here and kept in step. */
+  partyId: string | null;
 }
 
 export interface CrmCustomerFilters {
@@ -333,6 +338,10 @@ export interface Customer360 {
   /** From the linked Sales party, when there is one. */
   sales: CustomerSales | null;
   timeline: { date: string; kind: string; text: string }[];
+  /** The Party Master record behind this profile. */
+  party: { id: string; code: string; name: string; status: PartyStatus } | null;
+  /** Sample requests and dispatches sent to the party (empty without Samples access). */
+  samples: PartySampleRow[];
 }
 
 export interface Named {

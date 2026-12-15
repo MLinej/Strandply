@@ -6,26 +6,29 @@ import type { ListQuery } from '../types';
 import { listPage, PgSoftTable, type Db } from './db';
 
 const AUDIT = ['created_by', 'created_at', 'updated_at', 'deleted_at'];
-const PARTY_COLS = ['id', 'code', 'name', 'contact', 'mobile', 'mobile2', 'email', 'gst', 'address', 'city', 'state', 'pin', 'industry', 'type', 'assigned_user_id', 'remarks', ...AUDIT];
+const PARTY_COLS = ['id', 'code', 'name', 'contact', 'mobile', 'mobile2', 'email', 'gst', 'address', 'city', 'state', 'pin', 'industry', 'type', 'category', 'status', 'merged_into_id', 'dup_override', 'assigned_user_id', 'remarks', ...AUDIT];
 const COURIER_COLS = ['id', 'name', 'type', 'contact', 'mobile', 'email', 'coverage', 'tracking_url_template', 'rating', 'status', 'remarks', ...AUDIT];
 const PRODUCT_COLS = ['id', 'code', 'name', 'board_type', 'thickness_mm', 'size', 'category', 'unit_price_paise', 'stock_status', 'description', ...AUDIT];
 const CITY_COLS = ['id', 'city', 'state_id', 'is_custom', 'pincodes', ...AUDIT];
 
 export class PgPartyRepo extends PgSoftTable<Party> implements PartyRepo {
   constructor(db: Db) {
-    super(db, 'st_parties', PARTY_COLS, 'parties');
+    // The exact-duplicate key (migration 0014): a second normal save of the same Name + City + State fails here.
+    super(db, 'st_parties', PARTY_COLS, 'parties', { st_parties_dup_key_uq: 'dupKey' });
   }
 
   list(query: ListQuery<PartyFilters>) {
     return listPage<Party>(this.db(), query, {
       from: this.table,
       columns: this.cols,
-      where: (sql) => [sql`deleted_at IS NULL`],
+      where: (sql) => [sql`deleted_at IS NULL`, ...(query.filters?.status ? [] : [sql`status <> 'Merged'`])],
       search: ['code', 'name', 'contact', 'mobile', 'mobile2', 'email', 'gst', 'city', 'state'],
-      sortable: { code: { col: 'code' }, name: { col: 'name', text: true }, city: { col: 'city', text: true }, state: { col: 'state', text: true }, type: { col: 'type', text: true }, createdAt: { col: 'created_at' } },
+      sortable: { code: { col: 'code' }, name: { col: 'name', text: true }, city: { col: 'city', text: true }, state: { col: 'state', text: true }, type: { col: 'type', text: true }, status: { col: 'status', text: true }, createdAt: { col: 'created_at' } },
       defaultSort: 'name',
       filters: {
         type: 'type',
+        category: 'category',
+        status: 'status',
         assignedUserId: 'assigned_user_id',
         city: (sql, v) => sql`norm_name(city) = norm_name(${String(v)})`,
         state: (sql, v) => sql`norm_name(state) = norm_name(${String(v)})`,
@@ -42,6 +45,18 @@ export class PgPartyRepo extends PgSoftTable<Party> implements PartyRepo {
   async findByName(name: string, excludeId?: string) {
     const sql = this.db();
     return [...(await sql<Party[]>`SELECT ${sql(this.cols)} FROM st_parties WHERE deleted_at IS NULL AND norm_name(name) = norm_name(${name}) AND id <> ${excludeId ?? ''} ORDER BY created_at, id`)];
+  }
+
+  async listAll() {
+    const sql = this.db();
+    return [...(await sql<Party[]>`SELECT ${sql(this.cols)} FROM st_parties WHERE deleted_at IS NULL ORDER BY created_at, id`)];
+  }
+
+  async relinkSamples(fromId: string, toId: string, at: string) {
+    const sql = this.db();
+    const r = await sql`UPDATE st_requests SET party_id = ${toId}, updated_at = ${at} WHERE party_id = ${fromId} AND deleted_at IS NULL`;
+    const d = await sql`UPDATE st_dispatches SET party_id = ${toId}, updated_at = ${at} WHERE party_id = ${fromId} AND deleted_at IS NULL`;
+    return { requests: r.count, dispatches: d.count };
   }
 
   /** One entry per (city, state) ignoring case and spacing; the first party's spelling wins. */

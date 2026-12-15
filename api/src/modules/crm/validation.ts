@@ -60,7 +60,9 @@ export const leadUpdateBody = z.object(leadFields).partial();
 export const duplicateQuery = z.object({ companyName: t(160), mobile: t(20), email: t(160), city: t(80), except: z.string().max(64).optional() });
 
 const customerFields = {
-  companyName: name('Company name'),
+  /** The Party Master record. Name, city, state, GSTIN and type are taken from it. */
+  partyId: id.optional(),
+  companyName: name('Company name').optional(),
   contactPerson: t(),
   contactPerson2: t(),
   designation: t(80),
@@ -102,6 +104,9 @@ const customerFields = {
   remarks: t(1000),
   salesCustomerId: nullableBlank(id),
 };
+/** Lead → customer: link an existing party, or (no partyId) make one from the lead. */
+export const convertBody = z.object({ partyId: id.optional(), overrideReason: t(500) }).prefault({});
+
 export const customerCreateBody = z.object({ ...customerFields, status: customerFields.status.default('Active'), priority: customerFields.priority.default('Warm') });
 export const customerUpdateBody = z.object(customerFields).partial();
 

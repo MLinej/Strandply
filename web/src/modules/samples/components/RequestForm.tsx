@@ -152,7 +152,7 @@ export function RequestForm({ open, request, onClose, onSaved }: { open: boolean
         <div className="grid gap-3 sm:grid-cols-3">
           <Input label="Date" type="date" value={date} onChange={(e) => setDate(e.target.value)} error={errors.date} />
           <div className="sm:col-span-2">
-            <PartyPicker required value={party} onChange={setParty} error={errors.partyId} />
+            <PartyPicker required allowCreate value={party} onChange={setParty} error={errors.partyId} />
           </div>
           <Input label="Purpose" placeholder="Testing, exhibition, client visit…" value={purpose} onChange={(e) => setPurpose(e.target.value)} />
           <Select

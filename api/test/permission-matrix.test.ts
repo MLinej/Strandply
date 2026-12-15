@@ -94,9 +94,15 @@ const MASTER_CASES: Case[] = [
   // Parties
   { method: 'GET', route: `${ST}/parties`, path: `${ST}/parties`, allowed: PARTY_ROLES, ok: 200 },
   { method: 'GET', route: `${ST}/parties/export`, path: `${ST}/parties/export`, allowed: ADMINS, ok: 200 },
-  { method: 'GET', route: `${ST}/parties/assignees`, path: `${ST}/parties/assignees`, allowed: PARTY_ROLES, ok: 200 },
-  { method: 'GET', route: `${ST}/parties/:id`, path: `${ST}/parties/p-free`, allowed: PARTY_ROLES, ok: 200 },
-  { method: 'POST', route: `${ST}/parties`, path: `${ST}/parties`, body: { name: 'Brand New Party' }, allowed: PARTY_ROLES, ok: 201 },
+  // Samples (requests, dispatch) and CRM create and pick parties from the one Party Master.
+  { method: 'GET', route: `${ST}/parties/assignees`, path: `${ST}/parties/assignees`, allowed: [...PARTY_ROLES, 'dispatch'], ok: 200 },
+  { method: 'GET', route: `${ST}/parties/check`, path: `${ST}/parties/check?name=Free%20Party&city=Rajkot&state=Gujarat`, allowed: [...PARTY_ROLES, 'dispatch'], ok: 200 },
+  { method: 'GET', route: `${ST}/parties/review`, path: `${ST}/parties/review`, allowed: ADMINS, ok: 200 },
+  { method: 'GET', route: `${ST}/parties/:id`, path: `${ST}/parties/p-free`, allowed: ALL, ok: 200 },
+  { method: 'GET', route: `${ST}/parties/:id/profile`, path: `${ST}/parties/p-free/profile`, allowed: ALL, ok: 200 },
+  { method: 'POST', route: `${ST}/parties`, path: `${ST}/parties`, body: { name: 'Brand New Party', city: 'Surat', state: 'Gujarat', category: 'Dealer' }, allowed: [...PARTY_ROLES, 'dispatch'], ok: 201 },
+  { method: 'POST', route: `${ST}/parties/:id/status`, path: `${ST}/parties/p-free/status`, body: { status: 'Inactive' }, allowed: ADMINS, ok: 200 },
+  { method: 'POST', route: `${ST}/parties/:id/merge`, path: `${ST}/parties/p-free/merge`, body: { intoId: 'p-used', reason: 'Same firm' }, allowed: ADMINS, ok: 200 },
   { method: 'PATCH', route: `${ST}/parties/:id`, path: `${ST}/parties/p-free`, body: { remarks: 'x' }, allowed: PARTY_ROLES, ok: 200 },
   { method: 'DELETE', route: `${ST}/parties/:id`, path: `${ST}/parties/p-free`, allowed: ADMINS, ok: 204 },
   // Couriers
@@ -127,8 +133,8 @@ const MASTER_CASES: Case[] = [
   { method: 'DELETE', route: `${ST}/products/:id`, path: `${ST}/products/prod-osb-12-8x4`, allowed: ADMINS, ok: 204 },
   // States and cities
   // Party and vendor forms: management reaches them through the vendors page.
-  { method: 'GET', route: `${ST}/states`, path: `${ST}/states`, allowed: [...PARTY_ROLES, 'management'], ok: 200 },
-  { method: 'GET', route: `${ST}/cities/options`, path: `${ST}/cities/options`, allowed: [...PARTY_ROLES, 'management'], ok: 200 },
+  { method: 'GET', route: `${ST}/states`, path: `${ST}/states`, allowed: [...PARTY_ROLES, 'management', 'dispatch'], ok: 200 },
+  { method: 'GET', route: `${ST}/cities/options`, path: `${ST}/cities/options`, allowed: [...PARTY_ROLES, 'management', 'dispatch'], ok: 200 },
   { method: 'GET', route: `${ST}/cities`, path: `${ST}/cities`, allowed: ADMINS, ok: 200 },
   { method: 'GET', route: `${ST}/cities/export`, path: `${ST}/cities/export`, allowed: ADMINS, ok: 200 },
   { method: 'POST', route: `${ST}/cities`, path: `${ST}/cities`, body: { city: 'Tankara', stateId: 'state-24' }, allowed: ADMINS, ok: 201 },
@@ -606,7 +612,7 @@ const CR_MGMT: Role[] = ['superadmin', 'admin', 'management'];
 const leadsCsv = () => csv('Company Name,Mobile,City\nDelta Traders,9825099999,Baroda\n');
 const crKinds: { path: string; id: string; read: Role[]; write: Role[]; create?: object; patch: object; deleteId: string; deleteOk: number }[] = [
   { path: 'leads', id: 'crl-a', read: CR_ALL, write: CR_WORK, create: { companyName: 'Delta Traders', mobile: '9825099999', city: 'Baroda' }, patch: { stage: 'Contacted' }, deleteId: 'crl-a', deleteOk: 204 },
-  { path: 'customers', id: 'crc-a', read: CR_ALL, write: CR_WORK, create: { companyName: 'Epsilon Ply', mobile: '9825088888' }, patch: { priority: 'Cold' }, deleteId: 'crc-b', deleteOk: 409 },
+  { path: 'customers', id: 'crc-a', read: CR_ALL, write: CR_WORK, create: { partyId: 'p-free', mobile: '9825088888' }, patch: { priority: 'Cold' }, deleteId: 'crc-b', deleteOk: 409 },
   { path: 'followups', id: 'fu-1', read: CR_ALL, write: CR_WORK, create: { customerId: 'crc-a', discussion: 'Asked for samples' }, patch: { status: 'Completed' }, deleteId: 'fu-3', deleteOk: 204 },
   { path: 'tasks', id: 't-1', read: CR_ALL, write: CR_WORK, create: { type: 'Site Visit', dueDate: '2026-10-05' }, patch: { status: 'Completed' }, deleteId: 't-1', deleteOk: 204 },
   { path: 'opportunities', id: 'op-1', read: CR_ALL, write: CR_WORK, create: { customerId: 'crc-b', product: 'S-OSB' }, patch: { probability: 70 }, deleteId: 'op-2', deleteOk: 204 },

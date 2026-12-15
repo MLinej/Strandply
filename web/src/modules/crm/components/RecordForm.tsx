@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Button, Combo, Input, Modal, Select, Textarea, useToast } from '@/components/ui';
+import { useParty } from '../../samples/api';
 import { errorMessage, fieldErrors } from '../../samples/ui/errors';
+import { PartyPicker, type PickedParty } from '../../samples/ui/PartyPicker';
 import { useCrmMeta, useSaveRecord, type CrmKind, type CrmViews } from '../api';
 import { rupeesText, toPaise } from '../ui';
 
@@ -11,7 +13,7 @@ import { rupeesText, toPaise } from '../ui';
 export interface FieldDef {
   key: string;
   label: string;
-  type?: 'text' | 'textarea' | 'date' | 'time' | 'number' | 'money' | 'select' | 'customer' | 'checkbox' | 'section';
+  type?: 'text' | 'textarea' | 'date' | 'time' | 'number' | 'money' | 'select' | 'customer' | 'party' | 'checkbox' | 'section';
   options?: readonly string[] | 'sources' | 'lostReasons' | 'products' | 'salespersons' | 'campaigns';
   /** Option shown for "none". */
   placeholder?: string;
@@ -23,6 +25,30 @@ export interface FieldDef {
 }
 
 type Values = Record<string, string | boolean>;
+
+/** The Party Master picker (with "Add new party") for a partyId field. Locked once the record is linked. */
+function PartyField({ label, value, locked, error, hint, onChange }: { label: string; value: string; locked: boolean; error?: string; hint?: string; onChange: (id: string) => void }) {
+  const [picked, setPicked] = useState<PickedParty | null>(null);
+  const saved = useParty(value && picked?.id !== value ? value : undefined).data;
+  const shown = picked?.id === value ? picked : saved ? { id: saved.id, code: saved.code, name: saved.name, city: saved.city } : null;
+  return (
+    <div className="sm:col-span-3">
+      <PartyPicker
+        label={label}
+        required
+        allowCreate
+        disabled={locked}
+        value={value ? shown : null}
+        onChange={(p) => {
+          setPicked(p);
+          onChange(p?.id ?? '');
+        }}
+        error={error}
+      />
+      {hint && <p className="mt-1 text-caption text-faint">{hint}</p>}
+    </div>
+  );
+}
 
 const toText = (f: FieldDef, v: unknown): string | boolean => {
   if (f.type === 'checkbox') return v === undefined ? true : !!v;
@@ -142,7 +168,7 @@ export function RecordForm<K extends CrmKind>({
       <form id={id} noValidate onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-3 [&>*]:min-w-0">
         {fields.map((f) => {
           const span = f.wide ? 'sm:col-span-3' : '';
-          const label = f.required ? `${f.label} *` : f.label;
+          const label = f.label; // Field draws the asterisk for required fields.
           const val = v[f.key];
           const err = errors[f.key];
           switch (f.type) {
@@ -178,6 +204,8 @@ export function RecordForm<K extends CrmKind>({
                   <Combo required={f.required} label={label} value={String(val ?? '') || null} options={customers} onChange={(x) => set(f.key, x ?? '')} error={err} placeholder="Search customer" />
                 </div>
               );
+            case 'party':
+              return <PartyField key={f.key} label={f.label} value={String(val ?? '')} locked={!!(record as Record<string, unknown> | null)?.[f.key]} error={err} hint={f.hint} onChange={(x) => set(f.key, x)} />;
             case 'checkbox':
               return (
                 <label key={f.key} className="flex items-center gap-2 self-end pb-2 text-base">

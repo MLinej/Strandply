@@ -33,13 +33,20 @@ export type PartyPatch = Patch<
   | 'pin'
   | 'industry'
   | 'type'
+  | 'category'
+  | 'status'
+  | 'mergedIntoId'
+  | 'dupOverride'
   | 'assignedUserId'
   | 'remarks'
 >;
 
 export interface PartyRepo {
   getById(id: string): Promise<Party | null>;
-  /** Searches code, name, contact, both mobiles, email, gst, city and state. Sortable: code, name (default), city, state, type, createdAt. */
+  /**
+   * Searches code, name, contact, both mobiles, email, gst, city and state. Sortable: code, name (default), city, state, type, status, createdAt.
+   * Merged parties are left out unless the status filter asks for them.
+   */
   list(query: ListQuery<PartyFilters>): Promise<ListResult<Party>>;
   /** The live party with this code (PTY-0012), if any. */
   getByCode(code: string): Promise<Party | null>;
@@ -50,6 +57,10 @@ export interface PartyRepo {
   softDelete(id: string, at: string): Promise<boolean>;
   /** Distinct (city, state) pairs used by live parties, for the city dropdown. */
   usedCities(): Promise<{ city: string; state: string | null }[]>;
+  /** Every live party (merged ones too), for the duplicate check and review. */
+  listAll(): Promise<Party[]>;
+  /** Moves every sample request and dispatch of `fromId` to `toId` (a merge). Returns how many moved. */
+  relinkSamples(fromId: string, toId: string, at: string): Promise<{ requests: number; dispatches: number }>;
 }
 
 // ── Couriers (st_couriers) ───────────────────────────────────────────

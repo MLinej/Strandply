@@ -12,13 +12,14 @@ import {
 } from '../../contracts/crm';
 import { isoNow, type Clock } from '../../lib/clock';
 import { newId } from '../../lib/crypto';
-import { conflict, notFound } from '../../lib/errors';
+import { conflict, notFound, validationFailed } from '../../lib/errors';
 import { readFirstSheet } from '../../lib/spreadsheet';
 import type { DataLayer } from '../../repos';
 import type { ActivityService } from '../sampletrack/activity-service';
 import type { Actor } from '../sampletrack/actor';
 import { followupViews, isOpenFollowup, nextNo, quotationViews, taskViews, today, withCustomer } from './common';
 import type { CrmRecordService } from './record-service';
+import { assertOpenParty, crmIdentity, type PartyAccess, type PartyService } from '../sampletrack/masters/party-service';
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- inputs are validated by zod at the route */
 type Input = Record<string, any>;
@@ -45,6 +46,7 @@ export class CrmWorkflowService {
   constructor(
     private readonly data: DataLayer,
     private readonly records: CrmRecordService,
+    private readonly parties: PartyService,
     private readonly activity: ActivityService,
     private readonly clock: Clock,
   ) {}
@@ -55,17 +57,61 @@ export class CrmWorkflowService {
     return duplicateHits(rec, leads, customers, rec.except);
   }
 
-  /** Lead → customer profile; the lead keeps a link and moves on from "New Lead" (legacy convertToCustomer). */
-  async convert(actor: Actor, leadId: string) {
+  /**
+   * Lead → customer profile; the lead keeps a link and moves on from "New Lead" (legacy convertToCustomer).
+   * The profile hangs off a Party Master record: the one picked (`partyId`), or a new one made from the lead's
+   * name, city, state and type, through the same duplicate check as everywhere else (409 duplicate_party /
+   * possible_duplicate: pick the existing party, or send force / overrideReason).
+   */
+  async convert(actor: Actor, leadId: string, opts: { partyId?: string; force?: boolean; overrideReason?: string | null; access: PartyAccess } = { access: { master: false } }) {
     const c = await this.data.uow.run(async (tx) => {
       const l = await tx.crmLeads.getById(leadId);
       if (!l) throw notFound('Lead');
       if (l.customerId) throw conflict('converted', `${l.companyName} is already a customer`);
       const at = isoNow(this.clock);
       const now = today(this.clock);
+      let party;
+      if (opts.partyId) {
+        party = await tx.parties.getById(opts.partyId);
+        if (!party) throw validationFailed('Invalid input', [{ path: 'partyId', message: 'Pick an existing party' }]);
+        assertOpenParty(party);
+      } else {
+        const missing = [!l.city && 'city', !l.state && 'state', !l.customerType && 'customer type'].filter(Boolean);
+        if (missing.length) throw validationFailed('Invalid input', [{ path: 'partyId', message: `Fill in the lead's ${missing.join(', ')} first, or pick an existing party` }]);
+        party = await this.parties.createIn(
+          tx,
+          actor,
+          {
+            name: l.companyName,
+            contact: l.contactPerson,
+            mobile: normMobile(l.mobile),
+            mobile2: normMobile(l.mobile2),
+            email: l.email,
+            gst: null,
+            address: l.address,
+            city: l.city!,
+            state: l.state!,
+            pin: l.pincode && /^[1-9]\d{5}$/.test(l.pincode) ? l.pincode : null,
+            industry: null,
+            type: 'New Lead',
+            category: l.customerType!,
+            assignedUserId: null,
+            remarks: null,
+            overrideReason: opts.overrideReason ?? null,
+          },
+          { force: opts.force, access: opts.access, source: `CRM lead ${l.companyName}` },
+        );
+      }
+      // The party is already a CRM customer (one profile per party): the lead joins that profile.
+      const existing = (await tx.crmCustomers.listAll()).find((x) => x.partyId === party.id);
+      if (existing) {
+        await tx.crmLeads.update(l.id, { customerId: existing.id, stage: l.stage === 'New Lead' ? 'Contacted' : l.stage, updatedAt: at });
+        await this.activity.record(tx, actor, { action: 'Edit', entityType: 'crm_customer', entityId: existing.id, details: `Linked lead ${l.companyName} to existing customer ${existing.companyName} (party ${party.code})` });
+        return existing;
+      }
       const cust = await tx.crmCustomers.create({
         id: newId(),
-        companyName: l.companyName,
+        ...crmIdentity(party),
         contactPerson: l.contactPerson,
         contactPerson2: l.contactPerson2,
         designation: null,
@@ -74,13 +120,9 @@ export class CrmWorkflowService {
         whatsapp: l.whatsapp,
         email: l.email,
         website: null,
-        city: l.city,
-        state: l.state,
         pincode: l.pincode,
         address: l.address,
-        gstin: null,
         pan: null,
-        customerType: l.customerType,
         estMonthlyReq: null,
         productsUsed: l.product,
         currentSupplier: null,
@@ -103,12 +145,13 @@ export class CrmWorkflowService {
         remarks: l.remarks,
         leadId: l.id,
         salesCustomerId: null,
+        partyId: party.id,
         createdBy: actor.id,
         createdAt: at,
         updatedAt: at,
       });
       await tx.crmLeads.update(l.id, { customerId: cust.id, stage: l.stage === 'New Lead' ? 'Contacted' : l.stage, updatedAt: at });
-      await this.activity.record(tx, actor, { action: 'Create', entityType: 'crm_customer', entityId: cust.id, details: `Converted lead ${l.companyName} to a customer` });
+      await this.activity.record(tx, actor, { action: 'Create', entityType: 'crm_customer', entityId: cust.id, details: `Converted lead ${l.companyName} to a customer (party ${party.code})` });
       return cust;
     });
     return this.records.view('customers', c);
@@ -317,7 +360,7 @@ export class CrmWorkflowService {
   }
 
   /** Everything about one customer (legacy renderCustomer360), plus Sales orders and invoices when linked to a Sales party. */
-  async customer360(id: string): Promise<Customer360> {
+  async customer360(id: string, see: { samples: boolean } = { samples: false }): Promise<Customer360> {
     const r = this.data.repos;
     const customer = await r.crmCustomers.getById(id);
     if (!customer) throw notFound('Customer');
@@ -354,6 +397,17 @@ export class CrmWorkflowService {
       ...won.map((x) => ({ date: x.orderDate, kind: 'Order won', text: `${x.orderNo} ${x.quantity ?? ''} ${x.product}: ${money(x.orderValuePaise)}`.replace(/\s+/g, ' ') })),
       ...lost.map((x) => ({ date: x.lostDate, kind: 'Order lost', text: `${x.product}: ${x.lostReason}` })),
     ].sort((a, b) => b.date.localeCompare(a.date));
-    return { customer, salesParty, opportunities, followups, quotations, won, lost, tasks, sales, timeline };
+    const p = customer.partyId ? await r.parties.getById(customer.partyId) : null;
+    const samples = p && see.samples ? await this.parties.samplesOf(r, p.id) : [];
+    for (const s of samples) timeline.push({ date: s.date, kind: s.kind === 'request' ? 'Sample requested' : 'Sample dispatched', text: `${s.no}: ${s.products || '—'} (${s.status})` });
+    timeline.sort((a, b) => b.date.localeCompare(a.date));
+    const party = p ? { id: p.id, code: p.code, name: p.name, status: p.status } : null;
+    return { customer, salesParty, opportunities, followups, quotations, won, lost, tasks, sales, timeline, party, samples };
   }
+}
+
+/** A lead's mobile as the Party Master stores it (10 digits), or null when it isn't an Indian mobile. */
+function normMobile(raw: string | null | undefined): string | null {
+  const d = (raw ?? '').replace(/[\s\-().]/g, '').replace(/^(\+91|91|0)(?=\d{10}$)/, '');
+  return /^[6-9]\d{9}$/.test(d) ? d : null;
 }

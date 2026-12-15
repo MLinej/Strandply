@@ -1,170 +1,65 @@
-import { Building2, Download, Eye, Pencil, Plus, Search, Trash2 } from 'lucide-react';
-import { useEffect, useId, useState, type FormEvent } from 'react';
-import { INDUSTRIES, PARTY_TYPES, type DuplicatePartyDetails, type PartyInput, type PartyType, type PartyView } from '@contracts/sampletrack';
+import { Building2, Copy, Download, Eye, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { PARTY_CATEGORIES, PARTY_STATUSES, PARTY_TYPES, type PartyCategory, type PartyReviewPair, type PartyStatus, type PartyType, type PartyView } from '@contracts/sampletrack';
 import { useSession } from '@/app/session';
 import { Button, DataTable, EmptyState, Input, MenuItem, MenuSeparator, Modal, MultiSelect, Pagination, Select, type Column, useToast } from '@/components/ui';
-import {
-  duplicateOf,
-  exportParties,
-  inUseOf,
-  stateForCity,
-  useCityOptions,
-  useCreateParty,
-  useDeleteParty,
-  useParty,
-  useParties,
-  usePartyAssignees,
-  useStates,
-  useUpdateParty,
-} from '../api';
+import { exportParties, inUseOf, useDeleteParty, useParties, usePartyReview } from '../api';
+import { PartyForm } from '../components/PartyForm';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
-import { DetailList } from '../ui/DetailList';
-import { errorMessage, fieldErrors } from '../ui/errors';
+import { errorMessage } from '../ui/errors';
 import { multiParam, useSearchParam, useUrlState } from '../ui/list-state';
 import { PageHeader } from '../ui/PageHeader';
 import { RowMenu, runAndClose } from '../ui/RowMenu';
 import { sortMapping } from '../ui/table-sort';
+import { PartyProfile, PartyStatusPill } from './PartyProfile';
 
 const PAGE_SIZE = 10;
-const SORT = sortMapping({ code: 'code', name: 'name', city: 'city', type: 'type' });
-type Form = Required<{ [K in keyof PartyInput]: string }>;
-const EMPTY: Form = { name: '', contact: '', mobile: '', mobile2: '', email: '', gst: '', address: '', city: '', state: '', pin: '', industry: 'Furniture', type: 'Existing Customer', assignedUserId: '', remarks: '' };
+const SORT = sortMapping({ code: 'code', name: 'name', city: 'city', type: 'type', status: 'status' });
 
-const typeTone = (t: PartyType) => (t === 'New Lead' ? <span className="rounded-full bg-purple-light px-2 text-label font-semibold text-purple">New lead</span> : <span className="rounded-full bg-green-light px-2 text-label font-semibold text-green">Customer</span>);
+const typeTone = (t: PartyType) =>
+  t === 'New Lead' ? <span className="rounded-full bg-purple-light px-2 text-label font-semibold text-purple">New lead</span> : <span className="rounded-full bg-green-light px-2 text-label font-semibold text-green">Customer</span>;
 
-function PartyForm({ open, party, onClose, onSaved }: { open: boolean; party: PartyView | null; onClose: () => void; onSaved: (p: PartyView) => void }) {
-  const toast = useToast();
-  const create = useCreateParty();
-  const update = useUpdateParty();
-  const states = useStates().data ?? [];
-  const cities = useCityOptions().data;
-  const assignees = usePartyAssignees().data ?? [];
-  const cityList = useId();
-  const [f, setF] = useState<Form>(EMPTY);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [duplicate, setDuplicate] = useState<DuplicatePartyDetails | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    setErrors({});
-    setDuplicate(null);
-    setF(
-      party
-        ? (Object.fromEntries(Object.keys(EMPTY).map((k) => [k, (party as unknown as Record<string, string | null>)[k] ?? ''])) as Form)
-        : EMPTY,
-    );
-  }, [open, party]);
-
-  const set = (k: keyof Form) => (v: string) => setF((x) => ({ ...x, [k]: v }));
-
-  function onCity(city: string) {
-    // Legacy onCityChange: picking a known city fills its state.
-    setF((x) => ({ ...x, city, state: stateForCity(cities, city) ?? x.state }));
-  }
-
-  async function save(force = false) {
-    if (!f.name.trim()) {
-      setErrors({ name: 'Party name is required' });
-      return;
-    }
-    const input = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.trim() === '' ? null : v.trim()])) as unknown as PartyInput;
-    input.type = f.type as PartyType;
-    try {
-      const saved = party ? await update.mutateAsync({ id: party.id, input, force }) : await create.mutateAsync({ input, force });
-      toast({ tone: 'success', title: party ? `${saved.name} updated` : `${saved.name} added` });
-      onSaved(saved);
-    } catch (err) {
-      const dup = duplicateOf(err);
-      if (dup) {
-        setDuplicate(dup);
-        return;
-      }
-      setErrors(fieldErrors(err));
-      toast({ tone: 'error', title: 'Couldn’t save the party', description: errorMessage(err) });
-    }
-  }
-
+/** Look-alike parties for a Party Master admin to open and merge (Common Party Master §9). */
+function ReviewDialog({ open, onClose, onOpen }: { open: boolean; onClose: () => void; onOpen: (id: string) => void }) {
+  const q = usePartyReview(open);
+  const pairs = q.data ?? [];
+  const cell = (m: PartyReviewPair['a']) => (
+    <button type="button" className="text-left hover:underline" onClick={() => onOpen(m.id)}>
+      <span className="mr-1.5 font-mono text-sm text-muted">{m.code}</span>
+      <strong>{m.name}</strong>
+      <span className="block text-caption text-faint">
+        {[m.city, m.state].filter(Boolean).join(', ') || 'no city'}
+        {m.status !== 'Active' ? ` · ${m.status}` : ''}
+      </span>
+    </button>
+  );
   return (
-    <>
-      <Modal
-        open={open}
-        onClose={onClose}
-        size="lg"
-        closeOnBackdrop={false}
-        title={party ? `Edit ${party.name}` : 'Add party'}
-        description={party ? `Party code ${party.code}` : 'A party code (PTY-0001…) is given when you save.'}
-        footer={
-          <>
-            <Button onClick={onClose}>Cancel</Button>
-            <Button variant="primary" type="submit" form="party-form" loading={create.isPending || update.isPending}>
-              {party ? 'Save changes' : 'Add party'}
-            </Button>
-          </>
-        }
-      >
-        <form
-          id="party-form"
-          noValidate
-          className="grid gap-3 sm:grid-cols-2"
-          onSubmit={(e: FormEvent) => {
-            e.preventDefault();
-            void save();
-          }}
-        >
-          <Input required label="Company / party name" value={f.name} onChange={(e) => set('name')(e.target.value)} error={errors.name} containerClassName="sm:col-span-2" />
-          <Input label="Contact person" value={f.contact} onChange={(e) => set('contact')(e.target.value)} />
-          <Input label="Email" type="email" value={f.email} onChange={(e) => set('email')(e.target.value)} error={errors.email} />
-          <Input label="Mobile" inputMode="tel" placeholder="98765 43210" value={f.mobile} onChange={(e) => set('mobile')(e.target.value)} error={errors.mobile} />
-          <Input label="Mobile 2" inputMode="tel" placeholder="Optional" value={f.mobile2} onChange={(e) => set('mobile2')(e.target.value)} error={errors.mobile2} />
-          <Input label="GST number" placeholder="24AAACG1234F1Z5" value={f.gst} onChange={(e) => set('gst')(e.target.value.toUpperCase())} error={errors.gst} />
-          <Input label="Address" placeholder="Plot / building, street, area" value={f.address} onChange={(e) => set('address')(e.target.value)} containerClassName="sm:col-span-2" />
-          <div>
-            <Input label="City" list={cityList} placeholder="Type or pick" value={f.city} onChange={(e) => onCity(e.target.value)} />
-            <datalist id={cityList}>
-              {(cities ?? []).map((c) => (
-                <option key={`${c.city}|${c.state}`} value={c.city}>
-                  {c.state ?? ''}
-                </option>
-              ))}
-            </datalist>
-          </div>
-          <Select label="State" placeholder="Select state" options={states.map((s) => ({ value: s.name, label: s.name }))} value={f.state} onChange={(e) => set('state')(e.target.value)} error={errors.state} />
-          <Input label="Pincode" inputMode="numeric" maxLength={6} value={f.pin} onChange={(e) => set('pin')(e.target.value)} error={errors.pin} />
-          <Select label="Industry" options={INDUSTRIES.map((i) => ({ value: i, label: i }))} value={f.industry} onChange={(e) => set('industry')(e.target.value)} />
-          <Select label="Type" options={PARTY_TYPES.map((t) => ({ value: t, label: t }))} value={f.type} onChange={(e) => set('type')(e.target.value)} />
-          <Select
-            label="Assigned to"
-            placeholder="Nobody"
-            options={assignees.map((a) => ({ value: a.id, label: `${a.name} · ${a.role}` }))}
-            value={f.assignedUserId}
-            onChange={(e) => set('assignedUserId')(e.target.value)}
-            error={errors.assignedUserId}
-          />
-          <Input label="Remarks" value={f.remarks} onChange={(e) => set('remarks')(e.target.value)} containerClassName="sm:col-span-2" />
-        </form>
-      </Modal>
-      <ConfirmDialog
-        open={!!duplicate}
-        title="A similar party already exists"
-        confirmLabel="Save anyway"
-        busy={create.isPending || update.isPending}
-        onClose={() => setDuplicate(null)}
-        onConfirm={() => {
-          setDuplicate(null);
-          void save(true);
-        }}
-      >
-        {duplicate?.similar.map((s) => (
-          <p key={s.id}>
-            <span className="mr-1.5 font-mono text-sm">{s.code}</span>
-            <strong className="text-ink">{s.name}</strong>
-            {[s.city, s.state].filter(Boolean).length ? ` · ${[s.city, s.state].filter(Boolean).join(', ')}` : ''}
-            {s.mobile ? ` · ${s.mobile}` : ''}
-          </p>
-        ))}
-        <p className="mt-2">Save this one as a separate party anyway?</p>
-      </ConfirmDialog>
-    </>
+    <Modal open={open} onClose={onClose} size="xl" title="Possible duplicate parties" description="Same rules as the duplicate check. Open a party and use “Merge into…” to fold one into the other; nothing is merged automatically.">
+      {q.isLoading ? (
+        <p className="text-base text-muted">Checking…</p>
+      ) : pairs.length === 0 ? (
+        <p className="text-base text-muted">No look-alike parties found.</p>
+      ) : (
+        <table className="w-full text-sm">
+          <thead className="text-label font-semibold uppercase tracking-label text-muted">
+            <tr>
+              <th className="py-1 text-left">Party</th>
+              <th className="py-1 text-left">Looks like</th>
+              <th className="py-1 text-left">Why</th>
+            </tr>
+          </thead>
+          <tbody>
+            {pairs.map((x) => (
+              <tr key={`${x.a.id}|${x.b.id}`} className="border-t border-divider align-top">
+                <td className="py-1.5 pr-2">{cell(x.a)}</td>
+                <td className="py-1.5 pr-2">{cell(x.b)}</td>
+                <td className="py-1.5 text-muted">{x.reason}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Modal>
   );
 }
 
@@ -172,15 +67,23 @@ function PartyForm({ open, party, onClose, onSaved }: { open: boolean; party: Pa
 export function PartiesPage() {
   const toast = useToast();
   const { canDo } = useSession();
-  const url = useUrlState(['type'] as const);
+  const url = useUrlState(['type', 'category', 'status'] as const);
   const [search, setSearch] = useSearchParam(url);
-  const query = { q: url.q || undefined, sort: url.sort || undefined, page: url.page, pageSize: PAGE_SIZE, filters: { type: (url.values.type || undefined) as PartyType | undefined } };
-  const list = useParties(query);
+  const query = {
+    q: url.q || undefined,
+    sort: url.sort || undefined,
+    page: url.page,
+    pageSize: PAGE_SIZE,
+    filters: { type: (url.values.type || undefined) as PartyType | undefined, category: (url.values.category || undefined) as PartyCategory | undefined, status: (url.values.status || undefined) as PartyStatus | undefined },
+  };
+  const list = useParties(query, { enabled: !url.open });
   const [form, setForm] = useState<PartyView | 'new' | null>(null);
   const [toDelete, setToDelete] = useState<PartyView | null>(null);
+  const [review, setReview] = useState(false);
   const remove = useDeleteParty();
-  const opened = useParty(url.open ?? undefined);
   const canEdit = canDo('edit');
+  const master = canDo('party_master');
+  if (url.open) return <PartyProfile id={url.open} onBack={() => url.set({ open: null, page: url.page })} onOpen={(id) => url.set({ open: id })} />;
 
   async function onDelete() {
     if (!toDelete) return;
@@ -190,29 +93,29 @@ export function PartiesPage() {
       if (url.open === toDelete.id) url.set({ open: null });
     } catch (err) {
       const used = inUseOf(err);
-      toast({
-        tone: 'error',
-        title: 'Can’t delete this party',
-        description: used ? `It is used by ${used.requests} request(s) and ${used.dispatches} dispatch(es).` : errorMessage(err),
-      });
+      toast({ tone: 'error', title: 'Can’t delete this party', description: used ? `It is used by ${used.requests} request(s) and ${used.dispatches} dispatch(es).` : errorMessage(err) });
     }
     setToDelete(null);
   }
 
   const columns: Column<PartyView>[] = [
     { id: 'code', header: 'Code', width: '96px', sortValue: (p) => p.code, className: 'font-mono text-sm text-muted', cell: (p) => p.code },
-    { id: 'name', header: 'Party', sortValue: (p) => p.name, cell: (p) => <span className="font-semibold">{p.name}</span> },
-    { id: 'contact', header: 'Contact', width: '150px', cell: (p) => p.contact ?? '—' },
     {
-      id: 'mobile',
-      header: 'Mobile',
-      width: '118px',
-      className: 'font-mono text-sm',
-      cell: (p) => (p.mobile || p.mobile2 ? [p.mobile, p.mobile2].filter(Boolean).map((m) => <div key={m}>{m}</div>) : '—'),
+      id: 'name',
+      header: 'Party',
+      sortValue: (p) => p.name,
+      cell: (p) => (
+        <span className="flex flex-col leading-tight">
+          <span className="font-semibold">{p.name}</span>
+          <span className="text-caption text-faint">{[p.category ?? 'Type not set', p.crmCustomerId ? 'In CRM' : null].filter(Boolean).join(' · ')}</span>
+        </span>
+      ),
     },
+    { id: 'contact', header: 'Contact', width: '150px', cell: (p) => p.contact ?? '—' },
+    { id: 'mobile', header: 'Mobile', width: '118px', className: 'font-mono text-sm', cell: (p) => (p.mobile || p.mobile2 ? [p.mobile, p.mobile2].filter(Boolean).map((m) => <div key={m}>{m}</div>) : '—') },
     { id: 'city', header: 'City', width: '170px', sortValue: (p) => p.city, cell: (p) => [p.city, p.state].filter(Boolean).join(', ') || '—' },
-    { id: 'industry', header: 'Industry', width: '130px', className: 'text-muted', cell: (p) => p.industry ?? '—' },
-    { id: 'type', header: 'Type', width: '96px', sortValue: (p) => p.type, cell: (p) => typeTone(p.type) },
+    { id: 'type', header: 'Relationship', width: '110px', sortValue: (p) => p.type, cell: (p) => typeTone(p.type) },
+    { id: 'status', header: 'Status', width: '110px', sortValue: (p) => p.status, cell: (p) => <PartyStatusPill s={p.status} /> },
     { id: 'assigned', header: 'Assigned to', width: '140px', className: 'text-muted', cell: (p) => p.assignedUserName ?? '—' },
     {
       id: 'actions',
@@ -246,16 +149,20 @@ export function PartiesPage() {
     },
   ];
 
-  const p = opened.data;
-  const filtered = !!(url.q || url.values.type);
+  const filtered = !!(url.q || url.values.type || url.values.category || url.values.status);
 
   return (
     <div className="flex flex-col gap-3.5 p-6">
       <PageHeader
-        title="Parties"
-        description="Customers and leads that samples are sent to."
+        title="Party Master"
+        description="One record per party, shared by Samples and CRM. Open a party for its samples, follow-ups and history."
         actions={
           <>
+            {master && (
+              <Button icon={Copy} onClick={() => setReview(true)}>
+                Review duplicates
+              </Button>
+            )}
             {canDo('export') && (
               <Button icon={Download} onClick={() => exportParties({ q: query.q, sort: query.sort, filters: query.filters }).catch((err) => toast({ tone: 'error', title: 'Export failed', description: errorMessage(err) }))}>
                 Export Excel
@@ -271,7 +178,23 @@ export function PartiesPage() {
       />
       <div className="flex flex-wrap items-center gap-2.5">
         <Input aria-label="Search parties" icon={Search} placeholder="Code, name, contact, mobile, GST or city" value={search} onChange={(e) => setSearch(e.target.value)} containerClassName="w-[320px]" />
-        <MultiSelect aria-label="Type" placeholder="All types" options={PARTY_TYPES.map((t) => ({ value: t, label: t }))} {...multiParam(url, 'type')} containerClassName="w-[200px]" />
+        <Select
+          aria-label="Party type"
+          placeholder="All party types"
+          options={PARTY_CATEGORIES.map((t) => ({ value: t, label: t }))}
+          value={url.values.category ?? ''}
+          onChange={(e) => url.set({ category: e.target.value || null, page: 1 })}
+          containerClassName="w-[190px]"
+        />
+        <Select
+          aria-label="Status"
+          placeholder="All but merged"
+          options={PARTY_STATUSES.map((t) => ({ value: t, label: t }))}
+          value={url.values.status ?? ''}
+          onChange={(e) => url.set({ status: e.target.value || null, page: 1 })}
+          containerClassName="w-[160px]"
+        />
+        <MultiSelect aria-label="Relationship" placeholder="Customers and leads" options={PARTY_TYPES.map((t) => ({ value: t, label: t }))} {...multiParam(url, 'type')} containerClassName="w-[200px]" />
       </div>
       <DataTable
         label="Parties"
@@ -293,7 +216,7 @@ export function PartiesPage() {
                 <Button
                   onClick={() => {
                     setSearch('');
-                    url.set({ q: null, type: null });
+                    url.set({ q: null, type: null, category: null, status: null });
                   }}
                 >
                   Clear filters
@@ -305,42 +228,29 @@ export function PartiesPage() {
         footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={PAGE_SIZE} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
       />
 
-      <Modal
-        open={!!url.open}
-        onClose={() => url.set({ open: null, page: url.page })}
-        title={p?.name ?? 'Party'}
-        description={p ? `${p.code} · ${p.type}${p.industry ? ` · ${p.industry}` : ''}` : undefined}
-        footer={
-          p &&
-          canEdit && (
-            <Button icon={Pencil} onClick={() => setForm(p)}>
-              Edit
-            </Button>
-          )
-        }
-      >
-        {p ? (
-          <DetailList
-            items={[
-              { label: 'Contact', value: p.contact },
-              { label: 'Mobile', value: p.mobile },
-              { label: 'Mobile 2', value: p.mobile2 },
-              { label: 'Email', value: p.email },
-              { label: 'GST', value: p.gst },
-              { label: 'Address', value: [p.address, p.city, p.state].filter(Boolean).join(', ') + (p.pin ? ` — ${p.pin}` : '') || '—', wide: true },
-              { label: 'Type', value: typeTone(p.type) },
-              { label: 'Assigned to', value: p.assignedUserName },
-              { label: 'Remarks', value: p.remarks, wide: true },
-            ]}
-          />
-        ) : (
-          <p className="text-base text-muted">{opened.isError ? errorMessage(opened.error) : 'Loading…'}</p>
-        )}
-      </Modal>
-
-      <PartyForm open={form !== null} party={form === 'new' ? null : form} onClose={() => setForm(null)} onSaved={(saved) => { setForm(null); url.set({ open: saved.id, page: url.page }); }} />
+      <PartyForm
+        open={form !== null}
+        party={form === 'new' ? null : form}
+        onClose={() => setForm(null)}
+        onSaved={(saved) => {
+          setForm(null);
+          url.set({ open: saved.id, page: url.page });
+        }}
+        onUseExisting={(m) => {
+          setForm(null);
+          url.set({ open: m.id, page: url.page });
+        }}
+      />
+      <ReviewDialog
+        open={review}
+        onClose={() => setReview(false)}
+        onOpen={(id) => {
+          setReview(false);
+          url.set({ open: id });
+        }}
+      />
       <ConfirmDialog open={!!toDelete} title={`Delete ${toDelete?.name ?? ''}?`} confirmLabel="Delete" danger busy={remove.isPending} onConfirm={onDelete} onClose={() => setToDelete(null)}>
-        A party used by a request or dispatch can’t be deleted.
+        A party used by a request or dispatch, or with a CRM profile, can’t be deleted. Mark it Inactive instead.
       </ConfirmDialog>
     </div>
   );

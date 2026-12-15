@@ -37,6 +37,7 @@ export interface ActivityFilters {
   entityType: string;
   /** Entity types starting with this (e.g. "purchase_" for the Purchase audit trail). */
   entityPrefix: string;
+  entityId: string;
   /** Inclusive lower bound on createdAt (ISO timestamp or YYYY-MM-DD). */
   from: string;
   /** Exclusive upper bound on createdAt (ISO timestamp or YYYY-MM-DD). */

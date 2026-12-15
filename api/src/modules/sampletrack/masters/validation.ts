@@ -3,6 +3,7 @@ import {
   boardTypeOf,
   COURIER_STATUSES,
   COURIER_TYPES,
+  PARTY_CATEGORIES,
   PARTY_TYPES,
   sampleSizeOf,
   STOCK_STATUSES,
@@ -77,14 +78,28 @@ const partyFields = {
   pin,
   industry: optionalText(60),
   type: z.enum(PARTY_TYPES),
+  category: z.enum(PARTY_CATEGORIES, 'Pick the party type'),
   assignedUserId: optionalText(64),
   remarks: optionalText(1000),
+  overrideReason: optionalText(500),
 };
 
-export const partyCreateBody = z.object({ ...partyFields, type: partyFields.type.default('Existing Customer') });
+const required = (label: string) => z.string(`${label} is required`).trim().min(1, `${label} is required`).max(100);
+
+/** City, State and Party Type are needed for a new party: City + State are part of the duplicate check (spec §14). */
+export const partyCreateBody = z.object({
+  ...partyFields,
+  city: required('City'),
+  state: required('State'),
+  type: partyFields.type.default('Existing Customer'),
+});
+/** City and State can be changed but not cleared. */
 export const partyUpdateBody = z
-  .object({ ...partyFields, name: partyFields.name.optional(), type: partyFields.type.optional() })
+  .object({ ...partyFields, name: partyFields.name.optional(), city: required('City'), state: required('State'), type: partyFields.type.optional() })
   .partial();
+
+export const partyStatusBody = z.object({ status: z.enum(['Active', 'Inactive', 'Under Review'], 'Pick a status'), reason: optionalText(500) });
+export const partyMergeBody = z.object({ intoId: z.string().trim().min(1, 'Pick the party to keep').max(64), reason: z.string().trim().min(3, 'Give a reason for the merge').max(500) });
 
 const trackingTemplate = nullableBlank(
   z

@@ -23,9 +23,10 @@ export class MemoryPartyRepo extends SoftTable<Party> implements PartyRepo {
   }
 
   async list(query: ListQuery<PartyFilters>) {
-    return listRows(this.live(), query, {
+    const rows = query.filters?.status ? this.live() : this.live().filter((p) => p.status !== 'Merged');
+    return listRows(rows, query, {
       searchFields: ['code', 'name', 'contact', 'mobile', 'mobile2', 'email', 'gst', 'city', 'state'],
-      sortable: ['code', 'name', 'city', 'state', 'type', 'createdAt'],
+      sortable: ['code', 'name', 'city', 'state', 'type', 'status', 'createdAt'],
       defaultSort: 'name',
       customFilters: {
         city: (r, v) => !!r.city && normName(r.city) === normName(String(v)),
@@ -42,6 +43,17 @@ export class MemoryPartyRepo extends SoftTable<Party> implements PartyRepo {
   async findByName(name: string, excludeId?: string) {
     const n = normName(name);
     return structuredClone(this.live().filter((p) => p.id !== excludeId && normName(p.name) === n));
+  }
+
+  async listAll() {
+    return structuredClone(this.live());
+  }
+
+  async relinkSamples(fromId: string, toId: string, at: string) {
+    const moved = { requests: 0, dispatches: 0 };
+    for (const r of this.store.tables.requests.values()) if (r.partyId === fromId && r.deletedAt === null) Object.assign(r, { partyId: toId, updatedAt: at }) && moved.requests++;
+    for (const d of this.store.tables.dispatches.values()) if (d.partyId === fromId && d.deletedAt === null) Object.assign(d, { partyId: toId, updatedAt: at }) && moved.dispatches++;
+    return moved;
   }
 
   async usedCities() {

@@ -136,8 +136,10 @@ export type PageKey = (typeof PAGE_KEYS)[number];
  * `sales_approve` = approve or reject sales invoices (the legacy invoice approval).
  * `transport_approve` = approve or reject freight (the legacy Accounts approval of a rate comparison).
  * `dwpas_approve` = approve or reopen a day's work plan (the legacy dept head / production head steps).
+ * `party_master` = change a party's core details (name, city, state, GSTIN, type) and status, save over an exact
+ *   duplicate with a reason, and merge parties (Common Party Master spec §7).
  */
-export const ACTION_KEYS = ['edit', 'delete', 'approve', 'print', 'export', 'dashboard_full', 'vendor_approve', 'purchase_approve', 'stores_review', 'stores_approve', 'stores_account', 'production_review', 'production_approve', 'sales_approve', 'transport_approve', 'dwpas_approve'] as const;
+export const ACTION_KEYS = ['edit', 'delete', 'approve', 'print', 'export', 'dashboard_full', 'vendor_approve', 'purchase_approve', 'stores_review', 'stores_approve', 'stores_account', 'production_review', 'production_approve', 'sales_approve', 'transport_approve', 'dwpas_approve', 'party_master'] as const;
 export type ActionKey = (typeof ACTION_KEYS)[number];
 
 export const WIDGET_KEYS = ['total', 'pending', 'delivered', 'delayed', 'parties', 'couriers'] as const;

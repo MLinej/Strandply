@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx';
 import { describe, expect, it } from 'vitest';
-import { makeTestApp } from './helpers';
+import { makeTestApp, party } from './helpers';
 
 const ST = '/api/sampletrack';
 
@@ -56,8 +56,9 @@ describe('states and city master', () => {
   it('party dropdown = built-in + custom + cities used on parties, each with its state', async () => {
     const t = await makeTestApp();
     const cookie = await t.login('admin');
-    await t.request('POST', `${ST}/parties`, { cookie, body: { name: 'Far Away', city: 'Port Blair', state: 'Andaman & Nicobar Islands' } });
-    await t.request('POST', `${ST}/parties`, { cookie, body: { name: 'No State', city: 'Rajkot' } });
+    await t.request('POST', `${ST}/parties`, { cookie, body: { name: 'Far Away', city: 'Port Blair', state: 'Andaman & Nicobar Islands', category: 'Dealer' } });
+    // A party saved before City + State were required.
+    await t.data.repos.parties.create({ ...party('p-nostate', { code: 'PTY-0099', name: 'No State', city: 'Rajkot' }) });
     const options = await (await t.request('GET', `${ST}/cities/options`, { cookie: await t.login('marketing') })).json();
     const find = (city: string) => options.filter((o: { city: string }) => o.city === city);
     expect(find('Rajkot')).toEqual([{ city: 'Rajkot', state: 'Gujarat', source: 'builtin' }]); // the party copy adds nothing

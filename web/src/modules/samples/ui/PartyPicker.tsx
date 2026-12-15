@@ -1,8 +1,10 @@
 import { clsx } from 'clsx';
-import { Search, X } from 'lucide-react';
+import { Plus, Search, X } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { controlBoxClass, Field } from '@/components/ui/Field';
 import { useDispatchPartyOptions } from '../api';
+import { PartyForm } from '../components/PartyForm';
 import { useDebounced } from './list-state';
 
 export interface PickedParty {
@@ -29,6 +31,7 @@ export function PartyPicker({
   placeholder = 'Party code, name or mobile',
   className,
   required,
+  allowCreate = false,
 }: {
   /** null: no visible label (the input is still named "Party" for screen readers). */
   label?: string | null;
@@ -40,6 +43,8 @@ export function PartyPicker({
   className?: string;
   /** Red asterisk after the label. */
   required?: boolean;
+  /** Offer "Add new party" (the shared Party Master form, with its duplicate check). */
+  allowCreate?: boolean;
 }) {
   const id = useId();
   const listId = `${id}-list`;
@@ -49,6 +54,27 @@ export function PartyPicker({
   const q = useDebounced(text, 200);
   const options = useDispatchPartyOptions(q).data ?? [];
   const inputRef = useRef<HTMLInputElement>(null);
+  const [adding, setAdding] = useState<string | null>(null);
+  // Portalled: the picker sits inside other forms (request, dispatch, CRM), and a form inside a form is invalid HTML.
+  const addForm =
+    allowCreate &&
+    createPortal(
+      <PartyForm
+        open={adding !== null}
+        party={null}
+        initial={{ name: adding ?? '' }}
+        onClose={() => setAdding(null)}
+        onSaved={(p) => {
+          setAdding(null);
+          choose({ id: p.id, code: p.code, name: p.name, city: p.city, mobile: p.mobile });
+        }}
+        onUseExisting={(m) => {
+          setAdding(null);
+          choose({ id: m.id, code: m.code, name: m.name, city: m.city, mobile: m.mobile });
+        }}
+      />,
+      document.body,
+    );
 
   function choose(p: PickedParty) {
     onChange(p);
@@ -60,10 +86,14 @@ export function PartyPicker({
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       setOpen(true);
-      setActive((a) => Math.min(a + 1, options.length - 1));
+      setActive((a) => Math.min(a + 1, options.length - (allowCreate ? 0 : 1)));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       setActive((a) => Math.max(a - 1, 0));
+    } else if (e.key === 'Enter' && open && allowCreate && active === options.length) {
+      e.preventDefault();
+      setOpen(false);
+      setAdding(text.trim());
     } else if (e.key === 'Enter' && open && options[active]) {
       e.preventDefault();
       choose(options[active]!);
@@ -130,7 +160,24 @@ export function PartyPicker({
           />
         </div>
         {open && (
-          <ul id={listId} role="listbox" className="absolute left-0 right-0 top-full z-20 mt-1 max-h-60 overflow-y-auto rounded border border-border bg-card py-1 shadow-overlay">
+          <ul id={listId} role="listbox" className="absolute left-0 right-0 top-full z-20 mt-1 flex max-h-60 flex-col overflow-y-auto rounded border border-border bg-card py-1 shadow-overlay">
+            {allowCreate && (
+              <li
+                id={`${listId}-${options.length}`}
+                role="option"
+                aria-selected={active === options.length}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  setOpen(false);
+                  setAdding(text.trim());
+                }}
+                onMouseEnter={() => setActive(options.length)}
+                className={clsx('order-last flex cursor-pointer items-center gap-1.5 border-t border-divider px-3 py-1.5 text-base font-medium text-primary', active === options.length && 'bg-page')}
+              >
+                <Plus size={14} aria-hidden /> Add new party
+                {text.trim() ? ` “${text.trim()}”` : ''}
+              </li>
+            )}
             {options.length === 0 ? (
               <li className="px-3 py-2 text-base text-muted">{q ? 'No party matches' : 'Type to search'}</li>
             ) : (
@@ -155,6 +202,7 @@ export function PartyPicker({
           </ul>
         )}
       </div>
+      {addForm}
     </Field>
   );
 }

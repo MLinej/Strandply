@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { CUSTOMER_TYPES, LEAD_STAGES, type Lead, type LeadImportResult } from '@contracts/crm';
 import { useSession } from '@/app/session';
-import { Button, Card, MenuItem, Modal, Pill, Select, useToast, type Column } from '@/components/ui';
+import { Button, Card, Input, MenuItem, Modal, Pill, Select, useToast, type Column } from '@/components/ui';
+import { duplicateOf } from '../../samples/api';
 import { errorMessage } from '../../samples/ui/errors';
 import { useDebounced } from '../../samples/ui/list-state';
 import { fetchDuplicates, useConvertLead, useCrmMeta, useImportLeads, useLeadStages } from '../api';
@@ -166,7 +167,24 @@ export function LeadsPage() {
   const { canDo } = useSession();
   const convert = useConvertLead();
   const [importing, setImporting] = useState(false);
+  const [dup, setDup] = useState<{ lead: Lead; d: NonNullable<ReturnType<typeof duplicateOf>> } | null>(null);
+  const [reason, setReason] = useState('');
   const filters = useLeadFilters();
+  /** Converts the lead. Its party is the one picked, or made from the lead through the Party Master's duplicate check. */
+  const run = (lead: Lead, opts: { partyId?: string; force?: boolean; overrideReason?: string } = {}) =>
+    void convert
+      .mutateAsync({ id: lead.id, ...opts })
+      .then((c) => {
+        setDup(null);
+        setReason('');
+        toast({ tone: 'success', title: `${c.companyName} is now a customer` });
+        navigate(`/crm/customers?open=${c.id}`);
+      })
+      .catch((err) => {
+        const d = duplicateOf(err);
+        if (d) return setDup({ lead, d });
+        toast({ tone: 'error', title: 'Couldn’t convert', description: errorMessage(err) });
+      });
   return (
     <>
       <RecordList
@@ -204,13 +222,7 @@ export function LeadsPage() {
                 icon={UserPlus}
                 onClick={() => {
                   close();
-                  void convert
-                    .mutateAsync(l.id)
-                    .then((c) => {
-                      toast({ tone: 'success', title: `${c.companyName} is now a customer` });
-                      navigate(`/crm/customers?open=${c.id}`);
-                    })
-                    .catch((err) => toast({ tone: 'error', title: 'Couldn’t convert', description: errorMessage(err) }));
+                  run(l);
                 }}
               >
                 Convert to customer
@@ -220,6 +232,50 @@ export function LeadsPage() {
         }
       />
       <ImportDialog open={importing} onClose={() => setImporting(false)} />
+      <Modal
+        open={!!dup}
+        onClose={() => setDup(null)}
+        size="md"
+        title={dup?.d.kind === 'exact' ? `${dup.lead.companyName} is already in the Party Master` : 'A similar party already exists'}
+        description="Link the customer to the existing party, so Samples and CRM share one record."
+        footer={
+          <>
+            <Button onClick={() => setDup(null)}>Cancel</Button>
+            {dup?.d.kind === 'similar' && (
+              <Button variant="primary" loading={convert.isPending} onClick={() => run(dup.lead, { force: true })}>
+                It’s a different party: create it
+              </Button>
+            )}
+            {dup?.d.kind === 'exact' && dup.d.canOverride && (
+              <Button variant="primary" disabled={reason.trim().length < 5} loading={convert.isPending} onClick={() => run(dup.lead, { force: true, overrideReason: reason.trim() })}>
+                Create a separate party
+              </Button>
+            )}
+          </>
+        }
+      >
+        <ul className="divide-y divide-divider text-base">
+          {[...(dup?.d.exact ?? []).map((m) => ({ ...m, reason: 'Same name, city and state' })), ...(dup?.d.similar ?? [])].map((m) => (
+            <li key={m.id} className="flex items-center gap-2 py-1.5">
+              <span className="min-w-0 flex-1">
+                <span className="mr-1.5 font-mono text-sm text-muted">{m.code}</span>
+                <strong>{m.name}</strong>
+                <span className="text-muted"> · {[m.city, m.state].filter(Boolean).join(', ')}</span>
+                <span className="block text-caption text-faint">
+                  {m.reason}
+                  {m.status !== 'Active' ? ` · ${m.status}` : ''}
+                </span>
+              </span>
+              {m.status !== 'Inactive' && m.status !== 'Merged' && (
+                <Button size="sm" loading={convert.isPending} onClick={() => run(dup!.lead, { partyId: m.id })}>
+                  Use this party
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+        {dup?.d.kind === 'exact' && dup.d.canOverride && <Input label="Why is this a separate party? (admin override, logged)" value={reason} onChange={(e) => setReason(e.target.value)} containerClassName="mt-3" />}
+      </Modal>
     </>
   );
 }

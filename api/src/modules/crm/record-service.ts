@@ -4,6 +4,7 @@ import { newId } from '../../lib/crypto';
 import { conflict, HttpError, notFound } from '../../lib/errors';
 import { UniqueViolationError, type CrmTable, type DataLayer, type ListQuery, type Repos } from '../../repos';
 import type { ActivityService } from '../sampletrack/activity-service';
+import { assertOpenParty, crmIdentity } from '../sampletrack/masters/party-service';
 import type { Actor } from '../sampletrack/actor';
 import { badRef, followupViews, nextNo, quotationViews, taskViews, today, withCustomer } from './common';
 
@@ -76,9 +77,24 @@ const customer: KindSpec<CrmCustomer> = {
   entity: 'crm_customer',
   async build(tx, i, before, ctx) {
     if (i.salesCustomerId && !(await tx.salesCustomers.getById(i.salesCustomerId))) throw badRef('salesCustomerId', 'Unknown Sales party');
+    // Name, city, state, GSTIN and type come from the Party Master (one shared record, spec §3.2); edit them there.
+    const partyId: string | null = i.partyId ?? before?.partyId ?? null;
+    if (!partyId) {
+      // A profile saved before the Party Master and never linked keeps its own fields until it is.
+      if (before) return { ...pick(i, CUSTOMER_KEYS), companyName: i.companyName ?? before.companyName, partyId: null, mobile: i.mobile, status: i.status, priority: i.priority, firstContactDate: before.firstContactDate, lastContactDate: before.lastContactDate, leadId: before.leadId } as Omit<CrmCustomer, 'id' | 'createdBy' | 'createdAt' | 'updatedAt' | 'deletedAt'>;
+      throw badRef('partyId', 'Pick the party (or add it) first');
+    }
+    const party = await tx.parties.getById(partyId);
+    if (!party) throw badRef('partyId', 'Unknown party');
+    if (partyId !== before?.partyId) {
+      assertOpenParty(party);
+      const other = (await tx.crmCustomers.listAll()).find((c) => c.partyId === partyId && c.id !== before?.id);
+      if (other) throw conflict('party_has_profile', `${party.code} ${party.name} already has a CRM profile. Open that one.`);
+    }
     return {
       ...pick(i, CUSTOMER_KEYS),
-      companyName: i.companyName,
+      ...crmIdentity(party),
+      partyId,
       mobile: i.mobile,
       status: i.status,
       priority: i.priority,

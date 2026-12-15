@@ -101,6 +101,7 @@ export class PgActivityRepo implements ActivityRepo {
         userId: 'user_id',
         action: 'action',
         entityType: 'entity_type',
+        entityId: 'entity_id',
         // A bare YYYY-MM-DD means midnight UTC (every session runs in UTC).
         from: (sql, v) => sql`created_at >= ${String(v)}::timestamptz`,
         to: (sql, v) => sql`created_at < ${String(v)}::timestamptz`,
