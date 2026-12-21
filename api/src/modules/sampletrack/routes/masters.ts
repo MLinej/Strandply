@@ -73,7 +73,8 @@ function toListQuery<T extends { q?: string; sort?: string; page?: number; pageS
 }
 
 /** Where a party can be created or picked (spec §5): Samples, CRM and the Parties page all use the same master. */
-export const PARTY_USERS: PageKey[] = ['parties', 'requests', 'dispatch', 'crm_customers', 'crm_leads'];
+/** Pages that pick or add Party Master parties: Samples, CRM and the Sales party master and order forms. */
+export const PARTY_USERS: PageKey[] = ['parties', 'requests', 'dispatch', 'crm_customers', 'crm_leads', 'sales_masters', 'sales_proforma', 'sales_orders'];
 const SAMPLE_PAGES: PageKey[] = ['parties', 'requests', 'dispatch', 'tracking', 'reports'];
 const CRM_PAGES: PageKey[] = ['crm_customers', 'crm_followups', 'crm_leads', 'crm_pipeline', 'crm_dashboard', 'crm_reports'];
 

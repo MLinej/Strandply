@@ -66,6 +66,9 @@ const customerFields = {
 };
 export const customerCreateBody = z.object({
   ...customerFields,
+  /** The Party Master party; without it the typed details find or make one. */
+  partyId: id.optional(),
+  name: customerFields.name.optional(),
   dealerType: customerFields.dealerType.default('Dealer'),
   group: customerFields.group.default('SUNDRY DEBTORS'),
   country: customerFields.country.default('India'),
@@ -73,7 +76,7 @@ export const customerCreateBody = z.object({
   creditLimitPaise: customerFields.creditLimitPaise.default(0),
   taxTypes: customerFields.taxTypes.default({}),
   active: customerFields.active.default(true),
-});
+}).refine((b) => b.partyId || b.name, { path: ['name'], message: 'Customer name is required' });
 export const customerUpdateBody = z.object(customerFields).partial();
 
 const itemFields = {

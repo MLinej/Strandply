@@ -5,7 +5,7 @@ import { businessDateOf } from '../lib/dates';
 // its name is recorded in the `upgrades` table. A fresh seed lists every upgrade as applied.
 import { ACTION_KEYS, PAGE_KEYS, type PermissionSet } from '../domain/access';
 import type { MemoryData } from '../repos/memory';
-import { setUpPartyMaster } from './party-master';
+import { setUpPartyMaster, setUpSalesParties } from './party-master';
 import { REF_CITY_PINCODES } from './reference';
 
 export interface Upgrade {
@@ -375,6 +375,14 @@ UPGRADES.push({
   apply(data) {
     setUpPartyMaster(data, new Date().toISOString());
     grant(data, ['superadmin', 'admin'], [], ['party_master']);
+  },
+});
+
+UPGRADES.push({
+  // Same as db/migrations/0015_sales_party_master.sql: Sales parties come from the Party Master.
+  name: '0025_sales_party_master',
+  apply(data) {
+    setUpSalesParties(data, new Date().toISOString());
   },
 });
 

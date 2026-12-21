@@ -45,7 +45,7 @@ class PgMappedTable<T extends { id: string }> implements SalesTable<T> {
 
 const CUSTOMER_COLS = [
   'id', 'name', 'code', 'dealer_type', 'gstin', 'pan', 'account_group', 'address', 'city', 'state', 'country', 'pincode', 'contact_person', 'mobile1',
-  'mobile2', 'email', 'credit_days', 'credit_limit_paise', 'transport_pref', 'payment_terms', 'tax_type_llp', 'tax_type_osb', 'active', ...AUDIT,
+  'mobile2', 'email', 'credit_days', 'credit_limit_paise', 'transport_pref', 'payment_terms', 'tax_type_llp', 'tax_type_osb', 'active', 'party_id', ...AUDIT,
 ];
 
 const customerFlat = ({ group, taxTypes, ...rest }: Partial<Customer>) => ({

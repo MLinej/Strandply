@@ -84,19 +84,6 @@ export const badRef = (path: string, message: string) => validationFailed('Inval
 export const partyTaxType = (c: Pick<Customer, 'gstin' | 'taxTypes'>, firm: Firm, s: SalesSettings): SalesTaxType =>
   c.gstin ? taxTypeFor(c.gstin, s.firmStateCodes[firm]) : (c.taxTypes[firm] ?? 'SG+CG');
 
-/** Bill-to and ship-to (blank ship-to = bill-to). New documents need active parties. */
-export async function resolveParties(tx: Repos, billToId: string, shipToId: string | null | undefined, opts: { requireActive: boolean }) {
-  const bill = await tx.salesCustomers.getById(billToId);
-  if (!bill) throw badRef('billToId', 'Unknown party');
-  const ship = shipToId && shipToId !== billToId ? await tx.salesCustomers.getById(shipToId) : bill;
-  if (!ship) throw badRef('shipToId', 'Unknown party');
-  if (opts.requireActive) {
-    if (!bill.active) throw badRef('billToId', `${bill.name} is inactive`);
-    if (!ship.active) throw badRef('shipToId', `${ship.name} is inactive`);
-  }
-  return { bill, ship, refs: { billToId: bill.id, billTo: bill.name, shipToId: ship.id, shipTo: ship.name, state: ship.state, city: ship.city } };
-}
-
 type LineInput = { itemId?: string | null; itemName?: string | null; brand?: string | null; pcs: number; qtySqm: number; ratePaise: number; weightKg?: number };
 
 /** Order / proforma lines: master items are copied in so the document keeps them as they were. */

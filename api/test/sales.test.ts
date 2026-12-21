@@ -11,7 +11,7 @@ async function admin() {
   const cookie = await t.login('admin');
   const call = (method: string, path: string, body?: unknown) => t.request(method, `${SL}${path}`, { cookie, body });
   const json = async (method: string, path: string, body?: unknown) => (await call(method, path, body)).json();
-  return { t, call, json };
+  return { t, cookie, call, json };
 }
 const paths = async (res: Response) => ((await res.json()) as { error: { details: { path: string }[] } }).error.details.map((d) => d.path);
 const line = (pcs: number, qtySqm: number, ratePaise = 44000) => ({ itemId: 'sli-1', pcs, qtySqm, ratePaise });
@@ -52,12 +52,16 @@ describe('calculations', () => {
 
 describe('party and item masters', () => {
   it('a GSTIN sets both firms’ tax types; without one the entered type is kept; names are unique', async () => {
-    const { call, json } = await admin();
+    const { t, cookie, call, json } = await admin();
     const guj = await json('POST', '/customers', { name: 'RAJKOT PLY', gstin: '24ccccc2222c1z5', taxTypes: { llp: 'IGST' } });
     expect(guj).toMatchObject({ gstin: '24CCCCC2222C1Z5', taxTypes: { llp: 'SG+CG', osb: 'IGST' }, group: 'SUNDRY DEBTORS', dealerType: 'Dealer', active: true });
     const none = await json('POST', '/customers', { name: 'CASH PARTY', taxTypes: { osb: 'IGST' } });
     expect(none.taxTypes).toEqual({ llp: 'SG+CG', osb: 'IGST' });
-    expect((await json('PATCH', `/customers/${none.id}`, { gstin: '27DDDDD3333D1Z5' })).taxTypes).toEqual({ llp: 'IGST', osb: 'SG+CG' });
+    // Every Sales record belongs to a Party Master party (made here from what was typed); its GSTIN is changed there.
+    expect(none.partyId).toBeTruthy();
+    expect(await paths(await call('PATCH', `/customers/${none.id}`, { gstin: '27DDDDD3333D1Z5' }))).toEqual(['gstin']);
+    expect((await t.request('PATCH', `/api/sampletrack/parties/${none.partyId}`, { cookie, body: { gst: '27DDDDD3333D1Z5' } })).status).toBe(200);
+    expect((await json('GET', `/customers/${none.id}`)).taxTypes).toEqual({ llp: 'IGST', osb: 'SG+CG' });
     expect((await call('POST', '/customers', { name: 'rajkot  ply' })).status).toBe(409);
     expect(await paths(await call('POST', '/customers', { name: 'X', gstin: '24ABC' }))).toEqual(['gstin']);
     // On documents: can't be deleted.
@@ -89,7 +93,41 @@ describe('party and item masters', () => {
     expect((await call('POST', '/weights', { itemId: 'sli-1', effectiveDate: '2026-10-01', weightKg: 20 })).status).toBe(404);
     const opts = await json('GET', '/options');
     expect(opts.prices).toHaveLength(2);
-    expect(opts.customers.map((c: { id: string }) => c.id)).toEqual(['slc-g', 'slc-m', 'slc-x']);
+    // Party Master parties not used in Sales yet come as party refs, next to the Sales records.
+    expect(opts.customers.map((c: { id: string }) => c.id)).toEqual(['party:p-free', 'slc-g', 'slc-m', 'slc-x', 'party:p-used']);
+  });
+
+  it('a Party Master party used on a document gets its Sales record then, once', async () => {
+    const { t, cookie, json } = await admin();
+    const opt = (await json('GET', '/options')).customers.find((c: { id: string }) => c.id === 'party:p-free');
+    expect(opt).toMatchObject({ name: 'Free Party', city: 'Rajkot', state: 'Gujarat', partyId: 'p-free', partyCode: 'PTY-0001', taxTypes: { llp: 'SG+CG', osb: 'IGST' } });
+    const pi = await json('POST', '/proformas', { firm: 'llp', date: '2026-09-28', billToId: 'party:p-free', lines: [line(5, 14.884)] });
+    const rec = await t.data.repos.salesCustomers.getById(pi.billToId);
+    expect(rec).toMatchObject({ name: 'Free Party', city: 'Rajkot', state: 'Gujarat', partyId: 'p-free', taxTypes: { llp: 'SG+CG', osb: 'IGST' } });
+    expect(pi).toMatchObject({ billTo: 'Free Party', shipToId: rec!.id, taxType: 'SG+CG' });
+    const ids = (await json('GET', '/options')).customers.map((c: { id: string }) => c.id);
+    expect(ids).toContain(rec!.id);
+    expect(ids).not.toContain('party:p-free');
+    // Picking the party ref again (an open form) reuses the record.
+    const pi2 = await json('POST', '/proformas', { firm: 'llp', date: '2026-09-28', billToId: 'party:p-free', lines: [line(1, 2.9768)] });
+    expect(pi2.billToId).toBe(rec!.id);
+    // Renaming the party renames its Sales record.
+    await t.request('PATCH', '/api/sampletrack/parties/p-free', { cookie, body: { name: 'Free Party Traders' } });
+    expect((await t.data.repos.salesCustomers.getById(rec!.id))!.name).toBe('Free Party Traders');
+    // An inactive party can't be picked.
+    await t.data.repos.parties.update('p-free', { status: 'Inactive', updatedAt: '2026-10-01T00:00:00.000Z' });
+    expect((await json('GET', '/options')).customers.some((c: { partyId: string }) => c.partyId === 'p-free')).toBe(false);
+  });
+
+  it('merging parties moves the Sales record; a party used in Sales can’t be deleted', async () => {
+    const { t, cookie, json } = await admin();
+    const pi = await json('POST', '/proformas', { firm: 'llp', date: '2026-09-28', billToId: 'party:p-free', lines: [line(5, 14.884)] });
+    const st = (method: string, path: string, body?: unknown) => t.request(method, `/api/sampletrack/parties${path}`, { cookie, body });
+    expect((await st('DELETE', '/p-free')).status).toBe(409);
+    expect((await st('POST', '/p-free/merge', { intoId: 'p-used', reason: 'same firm' })).status).toBe(200);
+    expect(await t.data.repos.salesCustomers.getById(pi.billToId)).toMatchObject({ partyId: 'p-used', name: 'Used Party', city: 'Halvad' });
+    // The proforma keeps the name it was made with.
+    expect((await json('GET', `/proformas/${pi.id}`)).billTo).toBe('Free Party');
   });
 });
 

@@ -1,3 +1,4 @@
+import { salesRecordOf, syncSalesRecord } from '../../sales/party-link';
 import { quoteTotals } from '../../../contracts/crm';
 import {
   CLOSED_PARTY_STATUSES,
@@ -194,7 +195,10 @@ export class PartyService {
         if (gate.override) patch.dupOverride = true;
       }
       const updated = (await tx.parties.update(id, { ...pick(patch, [...changed, ...(patch.dupOverride ? ['dupOverride' as const] : [])] as (keyof Party)[]), updatedAt: isoNow(this.clock) } as PartyPatch))!;
-      if (changed.some((k) => CORE.includes(k as keyof Party))) await this.syncCrm(tx, updated);
+      if (changed.some((k) => CORE.includes(k as keyof Party))) {
+        await this.syncCrm(tx, updated);
+        await syncSalesRecord(tx, updated, isoNow(this.clock));
+      }
       const names = await this.assigneeNames(tx, [before.assignedUserId, updated.assignedUserId]);
       const val = (k: string, p: Party) => (k === 'assignedUserId' ? names.get(p.assignedUserId ?? '') ?? show(p.assignedUserId) : show(p[k as keyof Party]));
       await this.activity.record(tx, actor, {
@@ -240,7 +244,7 @@ export class PartyService {
       if (into.status === 'Merged') throw validationFailed('Invalid input', [{ path: 'intoId', message: `${into.code} is itself merged; pick the party it was merged into` }]);
       const at = isoNow(this.clock);
       const moved = await tx.parties.relinkSamples(fromId, intoId, at);
-      const crmNote = await this.mergeCrm(tx, from, into, at);
+      const crmNote = (await this.mergeCrm(tx, from, into, at)) + (await this.mergeSales(tx, from, into, at));
       // Parties merged into `from` earlier now point at the survivor too.
       for (const p of (await tx.parties.listAll()).filter((p) => p.mergedIntoId === fromId)) await tx.parties.update(p.id, { mergedIntoId: intoId, updatedAt: at });
       await tx.parties.update(fromId, { status: 'Merged', mergedIntoId: intoId, updatedAt: at });
@@ -285,6 +289,22 @@ export class PartyService {
     return ` and ${n} CRM record(s) onto its CRM profile`;
   }
 
+  /**
+   * Sales: the merged party's Sales record moves to the survivor; when both have one, the merged party's record keeps
+   * its documents but is unlinked and made inactive, so new documents use the survivor's.
+   */
+  private async mergeSales(tx: Repos, from: Party, into: Party, at: string): Promise<string> {
+    const a = await salesRecordOf(tx, from.id);
+    if (!a) return '';
+    if (!(await salesRecordOf(tx, into.id))) {
+      await tx.salesCustomers.update(a.id, { partyId: into.id, updatedAt: at });
+      await syncSalesRecord(tx, into, at);
+      return ' and its Sales record';
+    }
+    await tx.salesCustomers.update(a.id, { partyId: null, active: false, updatedAt: at });
+    return `; its Sales record ${a.name} is now inactive (its documents stay as they are)`;
+  }
+
   /** Keeps the CRM profile's copy of the identity fields in step with the party. */
   private async syncCrm(tx: Repos, p: Party) {
     const at = isoNow(this.clock);
@@ -300,6 +320,7 @@ export class PartyService {
       if ((await tx.crmCustomers.listAll()).some((c) => c.partyId === id)) {
         throw conflict('in_use', `${party.name} has a CRM profile. Mark the party Inactive instead.`);
       }
+      if (await salesRecordOf(tx, id)) throw conflict('in_use', `${party.name} is used in Sales. Mark the party Inactive instead.`);
       await tx.parties.softDelete(id, isoNow(this.clock));
       await this.activity.record(tx, actor, {
         action: 'Delete',

@@ -713,6 +713,7 @@ export const DEMO_CUSTOMERS: Bare<Customer>[] = CUSTOMER_ROWS.map(([name, gstin,
   paymentTerms: null,
   taxTypes: { llp, osb },
   active: true,
+  partyId: null,
 }));
 
 export const DEMO_SALES_ORDERS: Bare<SalesOrder>[] = [

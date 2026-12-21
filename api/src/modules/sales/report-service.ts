@@ -1,5 +1,5 @@
 import { matches } from '../../lib/validate';
-import type { CompanyBlock } from '../../contracts/sampletrack';
+import { CLOSED_PARTY_STATUSES, type CompanyBlock } from '../../contracts/sampletrack';
 import {
   APPROVAL_LABEL,
   boardTons,
@@ -30,6 +30,8 @@ import {
   type ReportTable,
   type SalesDashboard,
   type SalesMeta,
+  PARTY_REF,
+  type Customer,
   type SalesOptions,
   type ProformaView,
   type SalesInvoiceView,
@@ -43,6 +45,7 @@ import type { ActivityService } from '../sampletrack/activity-service';
 import type { Actor } from '../sampletrack/actor';
 import type { CompanyService } from '../sampletrack/settings/company-service';
 import { currentFy, fyOptions, readSettings, today } from './common';
+import { dealerTypeOf, taxTypesFrom } from './party-link';
 import type { SalesDocumentService } from './document-service';
 import type { SalesMasterService } from './master-service';
 
@@ -95,14 +98,40 @@ export class SalesReportService {
   }
 
   /** Active parties and items, and every price entry, for document forms. */
+  /**
+   * Bill-to / ship-to choices are the open Party Master parties: a party's Sales record when it has one (if active),
+   * else the party itself as a PARTY_REF id. Old Sales records not linked to a party still show.
+   */
   async options(): Promise<SalesOptions> {
     const r = this.data.repos;
-    const [customers, items, prices] = await Promise.all([r.salesCustomers.listAll(), r.salesItems.listAll(), r.salesPrices.listAll()]);
+    const [customers, items, prices, parties, states, s] = await Promise.all([r.salesCustomers.listAll(), r.salesItems.listAll(), r.salesPrices.listAll(), r.parties.listAll(), r.states.listAll(), readSettings(r)]);
+    const gstCode = new Map(states.map((x) => [x.name.toLowerCase(), x.gstCode]));
+    const byParty = new Map(customers.filter((c) => c.partyId).map((c) => [c.partyId!, c]));
+    const view = (c: Customer, partyCode: string | null) => ({ id: c.id, name: c.name, city: c.city, state: c.state, gstin: c.gstin, taxTypes: c.taxTypes, paymentTerms: c.paymentTerms, dealerType: c.dealerType, partyId: c.partyId, partyCode });
+    const out: SalesOptions['customers'] = [];
+    for (const p of parties) {
+      if (p.deletedAt || CLOSED_PARTY_STATUSES.includes(p.status)) continue;
+      const c = byParty.get(p.id);
+      if (c) {
+        if (c.active) out.push(view(c, p.code));
+        continue;
+      }
+      out.push({
+        id: `${PARTY_REF}${p.id}`,
+        name: p.name,
+        city: p.city,
+        state: p.state,
+        gstin: p.gst,
+        taxTypes: taxTypesFrom(p.gst?.slice(0, 2) || (p.state ? (gstCode.get(p.state.toLowerCase()) ?? null) : null), s),
+        paymentTerms: null,
+        dealerType: dealerTypeOf(p),
+        partyId: p.id,
+        partyCode: p.code,
+      });
+    }
+    for (const c of customers) if (c.active && !c.partyId) out.push(view(c, null));
     return {
-      customers: customers
-        .filter((c) => c.active)
-        .sort((a, b) => a.name.localeCompare(b.name))
-        .map((c) => ({ id: c.id, name: c.name, city: c.city, state: c.state, gstin: c.gstin, taxTypes: c.taxTypes, paymentTerms: c.paymentTerms, dealerType: c.dealerType })),
+      customers: out.sort((a, b) => a.name.localeCompare(b.name)),
       items: items.filter((i) => i.active).sort((a, b) => a.name.localeCompare(b.name)),
       prices: prices.map((p) => ({ itemId: p.itemId, effectiveDate: p.effectiveDate, ratePaise: p.ratePaise })),
     };

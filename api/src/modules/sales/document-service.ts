@@ -32,7 +32,8 @@ import { conflict, HttpError, notFound, validationFailed } from '../../lib/error
 import type { DataLayer, ListQuery, Repos } from '../../repos';
 import type { ActivityService } from '../sampletrack/activity-service';
 import type { Actor } from '../sampletrack/actor';
-import { badRef, buildOrderLines, nameMap, nextNo, partyTaxType, readSettings, resolveParties, today } from './common';
+import { badRef, buildOrderLines, nameMap, nextNo, partyTaxType, readSettings, today } from './common';
+import { resolveParties } from './party-link';
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- inputs are validated by zod at the route */
 type Input = Record<string, any>;
@@ -124,15 +125,17 @@ export class SalesDocumentService {
   }
 
   /** Parties, lines and tax for a proforma or order. */
-  private async orderBody(tx: Repos, firm: SalesOrder['firm'], i: Input, requireActive: boolean) {
-    const [{ bill, refs }, lines, s] = await Promise.all([resolveParties(tx, i.billToId, i.shipToId, { requireActive }), buildOrderLines(tx, i.lines), readSettings(tx)]);
+  private async orderBody(tx: Repos, actor: Actor, firm: SalesOrder['firm'], i: Input, requireActive: boolean) {
+    // Parties first: a Party Master party used in Sales for the first time gets its Sales record here.
+    const { bill, refs } = await resolveParties(tx, i.billToId, i.shipToId, { requireActive, at: isoNow(this.clock), actorId: actor.id });
+    const [lines, s] = await Promise.all([buildOrderLines(tx, i.lines), readSettings(tx)]);
     const taxType = partyTaxType(bill, firm, s);
     return { ...refs, lines, taxType, totalPaise: docTotals(lines, i.freightPaise, taxType, i.gstPct).total };
   }
 
   async createProforma(actor: Actor, input: Input): Promise<ProformaView> {
     const row = await this.data.uow.run(async (tx) => {
-      const body = await this.orderBody(tx, input.firm, input, true);
+      const body = await this.orderBody(tx, actor, input.firm, input, true);
       const at = isoNow(this.clock);
       const p = await tx.proformas.create({
         id: newId(),
@@ -169,7 +172,7 @@ export class SalesDocumentService {
       if (before.status === 'confirmed') throw conflict('locked', `${before.piNo} is confirmed as ${before.soNo} and can no longer be edited`);
       if (before.status === 'cancelled') throw conflict('locked', `${before.piNo} is cancelled. Reopen it to edit.`);
       const m = { ...before, ...defined(patch) };
-      const body = await this.orderBody(tx, before.firm, m, false);
+      const body = await this.orderBody(tx, actor, before.firm, m, false);
       const updated = (await tx.proformas.update(id, {
         date: m.date,
         validUntil: m.validUntil ?? null,
@@ -280,7 +283,7 @@ export class SalesDocumentService {
 
   async createOrder(actor: Actor, input: Input): Promise<SalesOrderView> {
     const row = await this.data.uow.run(async (tx) => {
-      const body = await this.orderBody(tx, input.firm, input, true);
+      const body = await this.orderBody(tx, actor, input.firm, input, true);
       const at = isoNow(this.clock);
       const o = await tx.salesOrders.create({
         id: newId(),
@@ -318,7 +321,7 @@ export class SalesDocumentService {
       if (!before) throw notFound('Sales order');
       const invoiced = (await invoicedBySo(tx)).nos.get(id) ?? [];
       const m = { ...before, ...defined(patch) };
-      const body = await this.orderBody(tx, before.firm, m, false);
+      const body = await this.orderBody(tx, actor, before.firm, m, false);
       const key = (o: { billToId: string | null; shipToId: string | null; lines: SalesOrder['lines'] }) =>
         JSON.stringify([o.billToId, o.shipToId, o.lines.map((l) => [l.itemId, l.itemName, l.pcs, l.qtySqm, l.ratePaise])]);
       if (invoiced.length && key(body) !== key(before)) throw conflict('invoiced', `${before.soNo} has invoices (${invoiced.join(', ')}), so its parties and items can’t change`);

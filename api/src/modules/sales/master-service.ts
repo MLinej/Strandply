@@ -20,11 +20,17 @@ import {
 } from '../../contracts/sales';
 import { isoNow, type Clock } from '../../lib/clock';
 import { newId } from '../../lib/crypto';
-import { conflict, HttpError, notFound } from '../../lib/errors';
+import { conflict, HttpError, notFound, validationFailed } from '../../lib/errors';
 import { UniqueViolationError, type DataLayer, type ListQuery, type Repos } from '../../repos';
 import type { ActivityService } from '../sampletrack/activity-service';
 import type { Actor } from '../sampletrack/actor';
+import { CLOSED_PARTY_STATUSES, partyKey, type Party } from '../../contracts/sampletrack';
+import { formatPartyCode, PARTY_COUNTER } from '../sampletrack/masters/party-service';
 import { badRef, readSettings, SETTING_KEYS } from './common';
+import { salesIdentity, salesRecordOf } from './party-link';
+
+const GSTIN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+const mobile10 = (s: string | null | undefined) => (s ?? '').replace(/\D/g, '').match(/([6-9]\d{9})$/)?.[1] ?? null;
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- inputs are validated by zod at the route */
 type Input = Record<string, any>;
@@ -62,40 +68,92 @@ export class SalesMasterService {
     return { llp: given.llp ?? before?.taxTypes.llp ?? 'SG+CG', osb: given.osb ?? before?.taxTypes.osb ?? 'SG+CG' };
   }
 
+  /**
+   * The Party Master party a new Sales record belongs to: the one picked, else the party with the same Name + City +
+   * State that has no Sales record yet, else a new party made from what was typed.
+   */
+  private async partyFor(tx: Repos, actor: Actor, input: Input, at: string): Promise<Party> {
+    if (input.partyId) {
+      const p = await tx.parties.getById(input.partyId);
+      if (!p || p.deletedAt) throw badRef('partyId', 'Pick an existing party');
+      if (CLOSED_PARTY_STATUSES.includes(p.status)) throw badRef('partyId', `${p.code} ${p.name} is ${p.status === 'Merged' ? 'merged into another party' : 'Inactive'}`);
+      return p;
+    }
+    const state = input.state ? ((await tx.states.getByName(input.state))?.name ?? input.state) : null;
+    const key = partyKey(input.name, input.city, state);
+    const live = (await tx.parties.listAll()).filter((p) => !p.deletedAt && p.status !== 'Merged');
+    const sameKey = key ? live.filter((p) => partyKey(p.name, p.city, p.state) === key) : [];
+    const inSales = new Set((await tx.salesCustomers.listAll()).map((c) => c.partyId));
+    const free = sameKey.filter((p) => !inSales.has(p.id) && p.status !== 'Inactive').sort((a, b) => Number(a.dupOverride) - Number(b.dupOverride))[0];
+    if (free) return free;
+    const clash = sameKey.length > 0;
+    const gst = input.gstin ?? null;
+    const p = await tx.parties.create({
+      id: newId(),
+      code: formatPartyCode(await tx.counters.next(PARTY_COUNTER, at)),
+      name: input.name,
+      contact: input.contactPerson ?? null,
+      mobile: mobile10(input.mobile1),
+      mobile2: mobile10(input.mobile2),
+      email: input.email ?? null,
+      gst: gst && GSTIN.test(gst) ? gst : null,
+      address: input.address ?? null,
+      city: input.city ?? null,
+      state,
+      pin: input.pincode ?? null,
+      industry: null,
+      type: 'Existing Customer',
+      category: input.dealerType === 'OEM' ? 'OEM' : input.dealerType === 'Distributor' ? 'Distributor' : input.dealerType === 'Dealer' ? 'Dealer' : 'Other',
+      status: clash ? 'Under Review' : 'Active',
+      mergedIntoId: null,
+      dupOverride: clash,
+      assignedUserId: null,
+      remarks: null,
+      createdBy: actor.id,
+      createdAt: at,
+      updatedAt: at,
+    });
+    await this.activity.record(tx, actor, { action: 'Create', entityType: 'party', entityId: p.id, details: `Created party ${p.code} ${p.name}${p.city ? ` (${[p.city, p.state].filter(Boolean).join(', ')})` : ''} from Sales.${clash ? ' Same name and place as an existing party: waits for review.' : ''}` });
+    return p;
+  }
+
   async createCustomer(actor: Actor, input: Input): Promise<Customer> {
     return this.data.uow.run(async (tx) => {
       const s = await readSettings(tx);
       const at = isoNow(this.clock);
-      const gstin = input.gstin ?? null;
       try {
+        const party = await this.partyFor(tx, actor, input, at);
+        const had = await salesRecordOf(tx, party.id);
+        if (had) throw conflict('party_in_sales', `${party.code} ${party.name} is already in Sales as ${had.name}. Edit that one.`);
+        const given = { llp: input.taxTypes?.llp ?? 'SG+CG', osb: input.taxTypes?.osb ?? 'SG+CG' } as const;
+        const ident = await salesIdentity(tx, party, s, { taxTypes: given });
         const c = await tx.salesCustomers.create({
           id: newId(),
-          name: input.name,
+          ...ident,
+          // Typed in here: the name as typed (a clash is an error, as before); picked from the Party Master: its name.
+          name: input.partyId ? ident.name : input.name,
           code: input.code ?? null,
           dealerType: input.dealerType,
-          gstin,
           pan: input.pan ?? null,
           group: input.group,
-          address: input.address ?? null,
-          city: input.city ?? null,
-          state: input.state ?? null,
+          address: input.address ?? party.address,
           country: input.country,
-          pincode: input.pincode ?? null,
-          contactPerson: input.contactPerson ?? null,
-          mobile1: input.mobile1 ?? null,
-          mobile2: input.mobile2 ?? null,
-          email: input.email ?? null,
+          pincode: input.pincode ?? party.pin,
+          contactPerson: input.contactPerson ?? party.contact,
+          mobile1: input.mobile1 ?? party.mobile,
+          mobile2: input.mobile2 ?? party.mobile2,
+          email: input.email ?? party.email,
           creditDays: input.creditDays,
           creditLimitPaise: input.creditLimitPaise,
           transportPref: input.transportPref ?? null,
           paymentTerms: input.paymentTerms ?? null,
-          taxTypes: this.taxTypes(gstin, input.taxTypes ?? {}, null, s),
           active: input.active,
+          partyId: party.id,
           createdBy: actor.id,
           createdAt: at,
           updatedAt: at,
         });
-        await this.activity.record(tx, actor, { action: 'Create', entityType: 'sales_customer', entityId: c.id, details: `Added party ${c.name}${c.gstin ? ` (${c.gstin})` : ''}` });
+        await this.activity.record(tx, actor, { action: 'Create', entityType: 'sales_customer', entityId: c.id, details: `Added party ${c.name}${c.gstin ? ` (${c.gstin})` : ''} (${party.code})` });
         return c;
       } catch (err) {
         if (err instanceof UniqueViolationError) throw conflict('name_taken', 'Another party already has that name');
@@ -108,9 +166,17 @@ export class SalesMasterService {
     return this.data.uow.run(async (tx) => {
       const before = await tx.salesCustomers.getById(id);
       if (!before) throw notFound('Party');
+      if (before.partyId) {
+        // Linked to the Party Master: its name, city, state and GSTIN are changed there.
+        const fixed = (['name', 'city', 'state', 'gstin'] as const).filter((k) => patch[k] !== undefined && (patch[k] ?? null) !== (before[k] ?? null));
+        if (fixed.length) {
+          const p = await tx.parties.getById(before.partyId);
+          throw validationFailed('Invalid input', fixed.map((k) => ({ path: k, message: `Comes from the Party Master${p ? ` (${p.code})` : ''}: change it there` })));
+        }
+      }
       const s = await readSettings(tx);
       const gstin = patch.gstin === undefined ? before.gstin : patch.gstin;
-      const { taxTypes, ...rest } = patch;
+      const { taxTypes, partyId: _ignored, ...rest } = patch;
       try {
         const c = (await tx.salesCustomers.update(id, { ...defined(rest), taxTypes: this.taxTypes(gstin, taxTypes ?? {}, before, s), updatedAt: isoNow(this.clock) }))!;
         await this.activity.record(tx, actor, { action: 'Edit', entityType: 'sales_customer', entityId: id, details: `Edited party ${c.name}` });

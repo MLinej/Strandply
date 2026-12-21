@@ -1,3 +1,4 @@
+import { PARTY_USERS } from './masters';
 import type { Context } from 'hono';
 import { z } from 'zod';
 import { policy, requireAuthContext } from '../../../auth/guards';
@@ -27,7 +28,7 @@ export function dispatchRoutes(r: SecureRouter) {
   // Pickers for the dispatch form. The dispatch role has neither the Parties nor the Requests page.
   // The party search also serves the request form (marketing has the Requests page, not Dispatch).
   // CRM uses the same party search when a customer profile is linked to a party (one picker everywhere, spec §5.3).
-  r.get('/dispatches/party-options', policy.anyPage(['dispatch', 'requests', 'parties', 'crm_customers', 'crm_leads'], 'edit'), async (c) => {
+  r.get('/dispatches/party-options', policy.anyPage(PARTY_USERS, 'edit'), async (c) => {
     const { q } = parseQuery(c, z.object({ q: paging.q }));
     return c.json(await c.var.services.dispatches.partyOptions(q));
   });

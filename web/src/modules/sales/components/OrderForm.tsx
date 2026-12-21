@@ -104,7 +104,8 @@ export function OrderForm({ kind, open, doc, onClose, onSaved }: { kind: Kind; o
   const items = opts?.items ?? [];
   const itemById = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   const customers = opts?.customers ?? [];
-  const partyOptions = useMemo(() => customers.map((c) => ({ id: c.id, label: c.name, hint: [c.city, c.state].filter(Boolean).join(', ') || null })), [customers]);
+  // The Party Master's open parties (a party not used in Sales yet gets its Sales record when the document is saved).
+  const partyOptions = useMemo(() => customers.map((c) => ({ id: c.id, label: c.name, hint: [c.partyCode, [c.city, c.state].filter(Boolean).join(', ')].filter(Boolean).join(' · ') || null })), [customers]);
   // Parties no longer active still show on old documents.
   const partyOpts = useMemo(() => {
     const extra = doc ? [doc.billToId && !partyOptions.some((p) => p.id === doc.billToId) ? { id: doc.billToId, label: doc.billTo } : null, doc.shipToId && !partyOptions.some((p) => p.id === doc.shipToId) ? { id: doc.shipToId, label: doc.shipTo } : null] : [];
@@ -250,7 +251,7 @@ export function OrderForm({ kind, open, doc, onClose, onSaved }: { kind: Kind; o
           )}
         </div>
         <div className="grid gap-3 sm:grid-cols-2 [&>*]:min-w-0">
-          <Combo required label="Bill to" value={f.billToId} options={partyOpts} onChange={setBillTo} error={errors.billToId} disabled={locked} placeholder="Search party name or city" />
+          <Combo required label="Bill to" value={f.billToId} options={partyOpts} onChange={setBillTo} error={errors.billToId} disabled={locked} placeholder="Search party name, code or city" />
           <div className="flex flex-col gap-1">
             <Combo label="Ship to" value={f.shipToId} options={partyOpts} onChange={(id) => set('shipToId', id)} error={errors.shipToId} disabled={locked} placeholder="Same as bill to" />
             {!locked && f.shipToId && f.shipToId !== f.billToId && (

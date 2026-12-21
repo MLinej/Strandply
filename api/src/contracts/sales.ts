@@ -73,7 +73,16 @@ export interface Customer extends Audit {
   paymentTerms: string | null;
   taxTypes: Record<Firm, SalesTaxType>;
   active: boolean;
+  /** The Party Master party (st_parties) this Sales record belongs to; name, city, state and GSTIN come from it. */
+  partyId: string | null;
 }
+
+/**
+ * A Sales party picker id for a Party Master party that has no Sales record yet: `party:<party id>`. Saving a
+ * document with it makes the Sales record from the party.
+ */
+export const PARTY_REF = 'party:';
+export const partyRefOf = (id: string | null | undefined) => (id?.startsWith(PARTY_REF) ? id.slice(PARTY_REF.length) : null);
 
 export interface CustomerFilters {
   state: string;
@@ -513,7 +522,8 @@ export interface EmailDraft {
 
 /** What document forms need to pick parties and items and prefill rates (weights come with the items). */
 export interface SalesOptions {
-  customers: Pick<Customer, 'id' | 'name' | 'city' | 'state' | 'gstin' | 'taxTypes' | 'paymentTerms' | 'dealerType'>[];
+  /** Party Master parties (open ones) with their Sales details; `id` is a Sales record id, or a PARTY_REF for a party not used in Sales yet. */
+  customers: (Pick<Customer, 'id' | 'name' | 'city' | 'state' | 'gstin' | 'taxTypes' | 'paymentTerms' | 'dealerType' | 'partyId'> & { partyCode: string | null })[];
   items: SalesItem[];
   prices: Pick<PriceEntry, 'itemId' | 'effectiveDate' | 'ratePaise'>[];
 }

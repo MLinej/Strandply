@@ -600,6 +600,7 @@ export function salesFixtures() {
     paymentTerms: '30 Days',
     taxTypes: { llp: gstin?.startsWith('24') ? 'SG+CG' : 'IGST', osb: gstin?.startsWith('27') ? 'SG+CG' : 'IGST' },
     active: true,
+    partyId: null,
     ...audit,
     ...over,
   });

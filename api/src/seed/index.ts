@@ -1,4 +1,4 @@
-import { setUpPartyMaster } from './party-master';
+import { setUpPartyMaster, setUpSalesParties } from './party-master';
 import type { MemoryData } from '../repos/memory';
 import { DEMO_COURIERS, DEMO_DISPATCH_HISTORY, DEMO_DISPATCHES, DEMO_PARTIES, DEMO_REQUEST_ITEMS, DEMO_REQUESTS } from './demo.dev';
 import { REF_CITIES, REF_CITY_PINCODES, REF_PRODUCTS, REF_STATES } from './reference';
@@ -143,5 +143,6 @@ export function buildSeed({ devUsers, at = new Date().toISOString() }: SeedOptio
   };
   // CRM demo customers hang off Party Master records, as after migration 0014.
   setUpPartyMaster(data, at);
+  setUpSalesParties(data, at);
   return data;
 }

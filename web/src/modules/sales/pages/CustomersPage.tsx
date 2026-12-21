@@ -5,7 +5,9 @@ import { DEALER_TYPES, FIRM_LABEL, gstinStateCode, SALES_TAX_TYPES, taxTypeFor, 
 import { useSession } from '@/app/session';
 import { Button, DataTable, EmptyState, Input, MenuItem, MenuSeparator, Modal, MultiSelect, Pagination, Pill, Select, Textarea, type Column, useToast } from '@/components/ui';
 import { formatDate } from '@/lib/format';
+import { useParty } from '../../samples/api';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
+import { PartyPicker, type PickedParty } from '../../samples/ui/PartyPicker';
 import { errorMessage, fieldErrors } from '../../samples/ui/errors';
 import { listParam, multiParam, useSearchParam, useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
@@ -25,8 +27,18 @@ function CustomerForm({ open, customer, onClose }: { open: boolean; customer: Cu
   const save = useSaveCustomer();
   const [f, setF] = useState<Form>(EMPTY);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // The Party Master party: picked for a new record, or the one an existing record belongs to.
+  const [picked, setPicked] = useState<PickedParty | null>(null);
+  const partyId = customer?.partyId ?? picked?.id ?? null;
+  const party = useParty(partyId ?? undefined).data;
+  // Name, city, state and GSTIN come from the party.
+  useEffect(() => {
+    if (party && open) setF((x) => ({ ...x, name: customer?.name ?? party.name, city: party.city ?? '', state: party.state ?? '', gstin: party.gst ?? '', ...(customer ? {} : { address: x.address || (party.address ?? ''), pincode: x.pincode || (party.pin ?? ''), contactPerson: x.contactPerson || (party.contact ?? ''), mobile1: x.mobile1 || (party.mobile ?? ''), mobile2: x.mobile2 || (party.mobile2 ?? ''), email: x.email || (party.email ?? '') }) }));
+  }, [party?.id, party?.updatedAt, open]);
+  const linked = !!partyId;
   useEffect(() => {
     if (!open) return;
+    setPicked(null);
     setErrors({});
     setF(
       customer
@@ -50,8 +62,10 @@ function CustomerForm({ open, customer, onClose }: { open: boolean; customer: Cu
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!f.name.trim()) return setErrors({ name: 'Customer name is required' });
-    const input: Record<string, unknown> = Object.fromEntries(FIELDS.filter((k) => k !== 'creditLimit').map((k) => [k, f[k].trim() || null]));
+    if (!linked && !f.name.trim()) return setErrors({ name: 'Customer name is required' });
+    // Linked to the Party Master: name, city, state and GSTIN are changed there, not sent from here.
+    const input: Record<string, unknown> = Object.fromEntries(FIELDS.filter((k) => k !== 'creditLimit' && !(linked && (k === 'name' || k === 'city' || k === 'state' || k === 'gstin'))).map((k) => [k, f[k].trim() || null]));
+    if (!customer && picked) input.partyId = picked.id;
     Object.assign(input, {
       dealerType: f.dealerType,
       group: f.group.trim() || 'SUNDRY DEBTORS',
@@ -89,11 +103,37 @@ function CustomerForm({ open, customer, onClose }: { open: boolean; customer: Cu
       }
     >
       <form id="customer-form" noValidate onSubmit={onSubmit} className="flex flex-col gap-3">
+        {!customer && (
+          <PartyPicker
+            label="Party (from the Party Master)"
+            placeholder="Search a party, or add a new one"
+            allowCreate
+            value={picked}
+            onChange={(p) => {
+              setPicked(p);
+              setErrors((e) => ({ ...e, partyId: '' }));
+            }}
+            error={errors.partyId}
+          />
+        )}
+        {linked ? (
+          <p className="text-sm text-muted">
+            {party ? (
+              <>
+                <span className="font-mono">{party.code}</span> · name, city, state and GSTIN come from the Party Master; change them there.
+              </>
+            ) : (
+              'Loading the party…'
+            )}
+          </p>
+        ) : (
+          !customer && <p className="text-sm text-muted">Or type the party here: it’s added to the Party Master (or linked to the same Name + City + State there).</p>
+        )}
         <div className="grid gap-3 sm:grid-cols-3 [&>*]:min-w-0">
-          <Input required label="Customer name" value={f.name} onChange={(e) => set('name', e.target.value)} error={errors.name} containerClassName="sm:col-span-2" />
+          <Input required label="Customer name" value={f.name} onChange={(e) => set('name', e.target.value)} error={errors.name} disabled={linked} containerClassName="sm:col-span-2" />
           <Input label="Customer code" value={f.code} onChange={(e) => set('code', e.target.value)} />
           <Select label="Type" options={DEALER_TYPES.map((d) => ({ value: d, label: d }))} value={f.dealerType} onChange={(e) => set('dealerType', e.target.value as DealerType)} />
-          <Input label="GSTIN" value={f.gstin} onChange={(e) => set('gstin', e.target.value.toUpperCase())} error={errors.gstin} />
+          <Input label="GSTIN" value={f.gstin} onChange={(e) => set('gstin', e.target.value.toUpperCase())} error={errors.gstin} disabled={linked} />
           <Input label="PAN" value={f.pan} onChange={(e) => set('pan', e.target.value.toUpperCase())} error={errors.pan} />
           <Input label="Account group" value={f.group} onChange={(e) => set('group', e.target.value)} />
           {hasGstin ? (
@@ -109,8 +149,8 @@ function CustomerForm({ open, customer, onClose }: { open: boolean; customer: Cu
         </div>
         <Textarea label="Address" rows={2} value={f.address} onChange={(e) => set('address', e.target.value)} />
         <div className="grid gap-3 sm:grid-cols-4 [&>*]:min-w-0">
-          <Input label="City" value={f.city} onChange={(e) => set('city', e.target.value)} />
-          <Input label="State" value={f.state} onChange={(e) => set('state', e.target.value)} />
+          <Input label="City" value={f.city} onChange={(e) => set('city', e.target.value)} error={errors.city} disabled={linked} />
+          <Input label="State" value={f.state} onChange={(e) => set('state', e.target.value)} error={errors.state} disabled={linked} />
           <Input label="Country" value={f.country} onChange={(e) => set('country', e.target.value)} />
           <Input label="Pincode" inputMode="numeric" value={f.pincode} onChange={(e) => set('pincode', e.target.value)} error={errors.pincode} />
           <Input label="Contact person" value={f.contactPerson} onChange={(e) => set('contactPerson', e.target.value)} />
