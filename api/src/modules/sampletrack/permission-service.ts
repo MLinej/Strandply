@@ -18,7 +18,7 @@ import {
 } from '../../domain/access';
 import { conflict, forbidden, notFound, validationFailed } from '../../lib/errors';
 import { isoNow, type Clock } from '../../lib/clock';
-import type { DataLayer, RolePermissionsRow } from '../../repos';
+import type { DataLayer, RolePermissionsRow, User } from '../../repos';
 import { defaultRolePermissionRows } from '../../seed/role-permissions';
 import type { ActivityService } from './activity-service';
 import type { Actor } from './actor';
@@ -91,6 +91,16 @@ export class PermissionService {
     if (row) return clonePermissionSet(row.permissions);
     // A built-in role without a stored row has its defaults; a deleted or unknown role has no access.
     return clonePermissionSet(isBuiltinRole(role) ? DEFAULT_ROLE_PERMISSIONS[role] : NO_PERMISSIONS);
+  }
+
+  /**
+   * What a user may do: their own permissions if they were given any, else their role's. Managing users, teams and
+   * roles is for people who see the whole organisation.
+   */
+  async effectiveFor(user: Pick<User, 'role' | 'viewLevel' | 'permissions'>): Promise<PermissionSet> {
+    const set = user.permissions && !LOCKED_ROLES.includes(user.role) ? await this.rows().then(() => normalizePermissionSet(user.permissions!)) : await this.effective(user.role);
+    if (user.viewLevel !== 'organisation' && user.role !== 'superadmin') set.pages = set.pages.filter((p) => p !== 'users');
+    return set;
   }
 
   /** True for a built-in role or one that was added and not deleted. */
@@ -263,7 +273,7 @@ export class PermissionService {
   }
 }
 
-function describeDiff(before: PermissionSet, after: PermissionSet): string {
+export function describeDiff(before: PermissionSet, after: PermissionSet): string {
   const parts: string[] = [];
   const section = <K extends string>(name: string, keys: readonly K[], a: K[], b: K[]) => {
     const added = keys.filter((k) => !a.includes(k) && b.includes(k));

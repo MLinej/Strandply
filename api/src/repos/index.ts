@@ -3,6 +3,7 @@ import type { RolePermissionRepo } from './role-permissions';
 import type { SessionRepo } from './sessions';
 import type { CityRepo, CourierRepo, PartyRepo, ProductRepo, StateRepo, UsageRepo } from './masters';
 import type { SettingsRepo } from './settings';
+import type { TeamRepo } from './teams';
 import type { UserRepo } from './users';
 import type { TncRepo, VendorCategoryRepo, VendorProductRepo, VendorRepo } from './vendors';
 import type { ConsumptionRepo, OpeningStockRepo, PurchaseDocumentRepo, PurchaseEntryRepo, PurchaseOrderRepo, PurchaseReturnRepo, PurchaseTypeRepo } from './purchase';
@@ -20,6 +21,7 @@ import type { CounterRepo, DispatchRepo, NotificationRepo, RequestRepo } from '.
 
 export * from './types';
 export * from './users';
+export * from './teams';
 export * from './sessions';
 export * from './role-permissions';
 export * from './activity';
@@ -39,10 +41,12 @@ export * from './maintenance';
 export * from './electricity';
 export * from './complaints';
 export * from './dwpas';
+export { unscoped, viewScope } from './scoped';
 
 /** Every repo the app uses. Routes and services receive this, never a concrete implementation. */
 export interface Repos {
   users: UserRepo;
+  teams: TeamRepo;
   sessions: SessionRepo;
   rolePermissions: RolePermissionRepo;
   activity: ActivityRepo;

@@ -24,6 +24,7 @@ import { writeXlsx, type SheetSpec } from '../../lib/spreadsheet';
 import type { DataLayer } from '../../repos';
 import type { ActivityService } from '../sampletrack/activity-service';
 import type { Actor } from '../sampletrack/actor';
+import { salespeople } from '../sampletrack/people';
 import type { CompanyService } from '../sampletrack/settings/company-service';
 import { followupViews, isOpenFollowup, quotationViews, readSettings, SETTING_KEYS, today, withCustomer } from './common';
 import type { CrmRecordService } from './record-service';
@@ -60,7 +61,7 @@ export class CrmReportService {
     return {
       ...s,
       products: products.filter((p) => p.active).map((p) => p.name).sort(),
-      salespersons: people.filter((p) => p.active).map((p) => p.name).sort(),
+      salespersons: await salespeople(r, people.filter((p) => p.active).map((p) => p.name)),
       campaigns: campaigns.map((c) => c.name).sort(),
       customers: customers
         .filter((c) => c.status !== 'Archived')

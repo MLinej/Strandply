@@ -167,6 +167,8 @@ export interface PartyMatch {
   mobile: string | null;
   status: PartyStatus;
   reason: string;
+  /** The signed-in user can't see this party: only its code is given, so they can ask for it. */
+  hidden?: boolean;
 }
 
 /**

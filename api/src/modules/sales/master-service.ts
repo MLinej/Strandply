@@ -21,7 +21,7 @@ import {
 import { isoNow, type Clock } from '../../lib/clock';
 import { newId } from '../../lib/crypto';
 import { conflict, HttpError, notFound, validationFailed } from '../../lib/errors';
-import { UniqueViolationError, type DataLayer, type ListQuery, type Repos } from '../../repos';
+import { UniqueViolationError, unscoped, viewScope, type DataLayer, type ListQuery, type Repos } from '../../repos';
 import type { ActivityService } from '../sampletrack/activity-service';
 import type { Actor } from '../sampletrack/actor';
 import { CLOSED_PARTY_STATUSES, partyKey, type Party } from '../../contracts/sampletrack';
@@ -85,6 +85,10 @@ export class SalesMasterService {
     const sameKey = key ? live.filter((p) => partyKey(p.name, p.city, p.state) === key) : [];
     const inSales = new Set((await tx.salesCustomers.listAll()).map((c) => c.partyId));
     const free = sameKey.filter((p) => !inSales.has(p.id) && p.status !== 'Inactive').sort((a, b) => Number(a.dupOverride) - Number(b.dupOverride))[0];
+    // A limited user may not take over a party they can't see by typing its name.
+    if (viewScope() && sameKey.length && !(await tx.parties.getById((free ?? sameKey[0]!).id))) {
+      throw conflict('party_hidden', `This party already exists (${(free ?? sameKey[0]!).code}) but is not assigned to you. Ask your manager or an admin to assign it to you.`);
+    }
     if (free) return free;
     const clash = sameKey.length > 0;
     const gst = input.gstin ?? null;
@@ -310,7 +314,7 @@ export class SalesMasterService {
 
   /** Stock by specification, with what pending orders of the same firm and spec have reserved (legacy fg_inventory). */
   async listFg(firm?: Firm, grade?: string | string[]): Promise<FgStockView[]> {
-    const [rows, orders] = await Promise.all([this.repos().fgStock.listAll(), this.repos().salesOrders.listAll()]);
+    const [rows, orders] = await Promise.all([this.repos().fgStock.listAll(), unscoped(() => this.repos().salesOrders.listAll())]); // stock is reserved by everyone's orders
     const reserved = new Map<string, number>();
     for (const o of orders)
       if (isOpenSo(o.status))
@@ -360,7 +364,7 @@ export class SalesMasterService {
   // ── Inter-company ─────────────────────────────────────────────────
 
   private async icViews(rows: Intercompany[]): Promise<IntercompanyView[]> {
-    const llp = new Set((await this.repos().salesInvoices.listAll()).filter((i) => i.firm === 'llp').map((i) => i.invNo.toLowerCase()));
+    const llp = new Set((await unscoped(() => this.repos().salesInvoices.listAll())).filter((i) => i.firm === 'llp').map((i) => i.invNo.toLowerCase()));
     return rows.map((r) => ({ ...r, taxPaise: r.cgstPaise + r.sgstPaise + r.igstPaise, matched: llp.has(r.billingDoc.toLowerCase()) }));
   }
 

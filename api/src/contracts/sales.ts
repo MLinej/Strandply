@@ -530,6 +530,8 @@ export interface SalesOptions {
 
 export interface SalesMeta {
   settings: SalesSettings;
+  /** For the sales person picker: the settings list, plus users who see only their own or their team's records. */
+  salesPeople: string[];
   firms: { id: Firm; label: string }[];
   dealerTypes: readonly DealerType[];
   soStatuses: { id: SoStatus; label: string }[];

@@ -348,6 +348,7 @@ export const MODULES: ModuleDef[] = [
     phase: 0,
     pages: [
       { slug: 'users', label: 'Users', perm: 'admin.users', built: true },
+      { slug: 'teams', label: 'Teams', perm: 'admin.teams', built: true },
       { slug: 'roles', label: 'Roles & permissions', perm: 'admin.users', built: true },
       { slug: 'activity', label: 'Activity log', perm: 'admin.users', built: true },
       { slug: 'settings', label: 'Company settings', perm: 'admin.settings', built: true },

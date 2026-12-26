@@ -20,12 +20,15 @@ function MatchRow({ m, onUse }: { m: PartyMatch; onUse?: (m: PartyMatch) => void
       <span className="min-w-0 flex-1">
         <span className="mr-1.5 font-mono text-sm text-muted">{m.code}</span>
         <strong className="text-ink">{m.name}</strong>
-        <span className="text-muted"> · {[m.city, m.state].filter(Boolean).join(', ') || 'no city'}</span>
+        {!m.hidden && <span className="text-muted"> · {[m.city, m.state].filter(Boolean).join(', ') || 'no city'}</span>}
         {m.gst && <span className="text-faint"> · {m.gst}</span>}
         {m.status !== 'Active' && <span className="text-faint"> · {m.status}</span>}
-        <span className="block text-caption text-faint">{m.reason}</span>
+        <span className="block text-caption text-faint">
+          {m.reason}
+          {m.hidden && ' · Ask your manager or an admin to assign it to you.'}
+        </span>
       </span>
-      {onUse && !closed && (
+      {onUse && !closed && !m.hidden && (
         <Button size="sm" onClick={() => onUse(m)}>
           Use this party
         </Button>

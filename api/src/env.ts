@@ -3,6 +3,7 @@ import type { User, Session } from './repos';
 import type { AuthService } from './auth/auth-service';
 import type { ActivityService } from './modules/sampletrack/activity-service';
 import type { PermissionService } from './modules/sampletrack/permission-service';
+import type { TeamService } from './modules/sampletrack/team-service';
 import type { UserService } from './modules/sampletrack/user-service';
 import type { AppConfig } from './config';
 import type { CityService } from './modules/sampletrack/masters/city-service';
@@ -56,7 +57,7 @@ import type { HubService } from './modules/hub/hub-service';
 export interface AuthContext {
   user: User;
   session: Session;
-  /** Effective SampleTrack permissions for user.role, resolved once per request. */
+  /** What the user may do: their own permissions, else their role's. Resolved once per request. */
   permissions: PermissionSet;
 }
 
@@ -64,6 +65,7 @@ export interface Services {
   auth: AuthService;
   permissions: PermissionService;
   users: UserService;
+  teams: TeamService;
   activity: ActivityService;
   parties: PartyService;
   couriers: CourierService;

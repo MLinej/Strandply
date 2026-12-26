@@ -1,4 +1,4 @@
-import type { PermissionSet, Role } from '../domain/access';
+import { ACTION_KEYS, PAGE_KEYS, type PermissionSet, type Role } from '../domain/access';
 
 /**
  * Firms a signed-in user works in. There is one unit, Strandply LLP (decided 2026-12-07): the OSB Unit choice is gone
@@ -19,9 +19,15 @@ const VENDOR_PAGES = {
  * (`<module>.view`, `<module>.<page>`; `*` = everything). Each new module adds its mapping here,
  * so the server stays the single source of truth for what the sidebar shows.
  */
-export function erpPermissions(role: Role, st: PermissionSet): string[] {
-  if (role === 'superadmin' || role === 'admin') return ['*'];
+export function erpPermissions(role: Role, st: PermissionSet, managesTeam = false): string[] {
+  // An admin whose own permissions leave something out gets the exact list instead.
+  if (role === 'superadmin' || (role === 'admin' && st.pages.length === PAGE_KEYS.length && st.actions.length === ACTION_KEYS.length)) return ['*'];
   const out = new Set<string>();
+  // Admin → Teams: every team for those who manage users, their own for a team's manager.
+  if (managesTeam || st.pages.includes('users')) {
+    out.add('admin.view');
+    out.add('admin.teams');
+  }
   for (const page of st.pages) {
     if (page === 'users') {
       out.add('admin.view');

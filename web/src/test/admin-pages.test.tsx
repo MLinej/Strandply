@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { PublicUser, RolePermissionsView } from '@contracts/admin';
+import type { PublicUser, RolePermissionsView, TeamView, UserPermissionsView } from '@contracts/admin';
 import { SessionProvider, type SessionUser } from '@/app/session';
 import { ToastProvider } from '@/components/ui';
 import { routes } from '@/router';
@@ -37,6 +37,9 @@ const user = (over: Partial<PublicUser>): PublicUser => ({
   role: 'marketing',
   roleLabel: 'Marketing',
   status: 'Active',
+  viewLevel: 'organisation',
+  teamId: null,
+  ownPermissions: false,
   createdAt: '2026-10-01T00:00:00Z',
   updatedAt: '2026-10-01T00:00:00Z',
   ...over,
@@ -54,13 +57,27 @@ const perms = (role: RolePermissionsView['role'], pages: string[], locked = fals
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
-function fakeApi() {
+const team: TeamView = { id: 't1', name: 'Marketing', managerId: 'u-mgr', managerName: 'Meena Manager', members: [user({ viewLevel: 'user', teamId: 't1' })], updatedAt: '2026-10-01T00:00:00Z' };
+/** Meena may give requests, parties and edit; Ankit also has the settings page, which she can't touch. */
+const ankit: UserPermissionsView = {
+  user: team.members[0]!,
+  permissions: { pages: ['requests', 'settings'], actions: ['edit'], widgets: [] },
+  role: { pages: ['requests', 'parties'], actions: ['edit'], widgets: [] },
+  own: true,
+  grantable: { pages: ['requests', 'parties'], actions: ['edit'], widgets: [] },
+  locked: null,
+};
+
+function fakeApi({ canManage = true } = {}) {
   const fn = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     const method = init?.method ?? 'GET';
     if (url.startsWith('/api/sampletrack/users/stats')) return json({ total: 1, active: 1, inactive: 0, byRole: { superadmin: 0, admin: 0, dispatch: 0, marketing: 1, management: 0 } });
     if (url.startsWith('/api/sampletrack/users?')) return json({ rows: [user({})], total: 1 });
     if (url === '/api/sampletrack/users/u1/toggle-status') return json(user({ status: 'Inactive' }));
+    if (url === '/api/sampletrack/teams' && method === 'GET') return json({ rows: [team], canManage });
+    if (url === '/api/sampletrack/users/u1/permissions') return json(method === 'PUT' ? { ...ankit, permissions: JSON.parse(String(init!.body)).permissions } : ankit);
+    if (url === '/api/sampletrack/users' && method === 'POST') return json(user({ id: 'u1', name: 'New Person' }), 201);
     if (url === '/api/sampletrack/role-permissions' && method === 'GET')
       return json({ rows: [perms('superadmin', [], true), perms('marketing', ['dashboard'])] });
     if (url.startsWith('/api/sampletrack/role-permissions/')) return json(perms('marketing', JSON.parse(String(init!.body)).pages));
@@ -122,6 +139,47 @@ describe('Users page', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Deactivate' }));
     await waitFor(() => expect(calls(fetchFn, 'POST').map((c) => c.url)).toContain('/api/sampletrack/users/u1/toggle-status'));
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('View levels, teams and own permissions', () => {
+  it('a new user gets a view level and a team, then their permissions', async () => {
+    const fetchFn = fakeApi();
+    renderAt('/admin/users', admin);
+    fireEvent.click(await screen.findByRole('button', { name: 'Add user' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add user' });
+    fireEvent.change(within(dialog).getByLabelText('Full name'), { target: { value: 'New Person' } });
+    fireEvent.change(within(dialog).getByLabelText('Username'), { target: { value: 'newp' } });
+    fireEvent.change(within(dialog).getByLabelText('Password'), { target: { value: 'long-enough' } });
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Team' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add and set permissions' }));
+    expect(await within(dialog).findByText('Pick the team whose records they see')).toBeTruthy();
+    expect(calls(fetchFn, 'POST')).toHaveLength(0);
+    fireEvent.change(within(dialog).getByLabelText('Team', { selector: 'select' }), { target: { value: 't1' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add and set permissions' }));
+    await waitFor(() => expect(calls(fetchFn, 'POST')).toHaveLength(1));
+    expect(JSON.parse(String(calls(fetchFn, 'POST')[0]!.body.body))).toMatchObject({ viewLevel: 'team', teamId: 't1' });
+    expect(await screen.findByRole('dialog', { name: 'Ankit Marketing’s permissions' })).toBeTruthy();
+  });
+
+  it('a manager sees their team and changes only what they have themselves', async () => {
+    const fetchFn = fakeApi({ canManage: false });
+    renderAt('/admin/teams', { ...management, id: 'u-mgr', permissions: ['admin.view', 'admin.teams'] });
+    fireEvent.click(await screen.findByRole('button', { name: 'Permissions of Ankit Marketing' }));
+    expect(screen.queryByRole('button', { name: 'Add team' })).toBeNull();
+    const dialog = await screen.findByRole('dialog', { name: 'Ankit Marketing’s permissions' });
+    const box = (name: string) => within(dialog).getByRole('checkbox', { name }) as HTMLInputElement;
+    await within(dialog).findByRole('checkbox', { name: 'Settings' });
+    expect([box('Settings').checked, box('Settings').disabled]).toEqual([true, true]);
+    fireEvent.click(box('Sample requests'));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Same as Marketing' }));
+    expect([box('Sample requests').checked, box('Parties').checked, box('Settings').checked]).toEqual([true, true, true]);
+    fireEvent.click(box('Add and edit'));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save permissions' }));
+    await waitFor(() => expect(calls(fetchFn, 'PUT')).toHaveLength(1));
+    const sent = JSON.parse(String(calls(fetchFn, 'PUT')[0]!.body.body)).permissions;
+    expect([...sent.pages].sort()).toEqual(['parties', 'requests', 'settings']);
+    expect(sent.actions).toEqual([]);
   });
 });
 

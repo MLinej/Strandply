@@ -7,12 +7,14 @@ import { reportRoutes } from './routes/reports';
 import { cityRoutes, courierRoutes, partyRoutes, productRoutes } from './routes/masters';
 import { requestRoutes } from './routes/requests';
 import { rolePermissionRoutes } from './routes/role-permissions';
+import { teamRoutes } from './routes/teams';
 import { userRoutes } from './routes/users';
 
 /** SampleTrack endpoints, mounted at /api/sampletrack. */
 export function sampletrackRoutes(): SecureRouter {
   const r = new SecureRouter();
   userRoutes(r);
+  teamRoutes(r);
   rolePermissionRoutes(r);
   activityRoutes(r);
   partyRoutes(r);

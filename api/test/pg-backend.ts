@@ -56,6 +56,7 @@ const insert = (table: string): Loader => async (_r, rows, sql) => {
 /** MemoryData table → how its rows go into PostgreSQL (through the repos where they have a write method). */
 const LOADERS: [keyof MemoryData, Loader][] = [
   ['users', create('users')],
+  ['teams', create('teams')],
   ['states', insert('st_states')],
   ['cities', create('cities')],
   ['parties', create('parties')],

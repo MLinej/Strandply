@@ -48,7 +48,7 @@ const options = {
   ],
 };
 const meta = {
-  settings: {
+  salesPeople: ['VIPUL PANCHAL'], settings: {
     paymentTerms: DEFAULT_PAYMENT_TERMS,
     deliveryTerms: DEFAULT_DELIVERY_TERMS,
     salesPersons: ['VIPUL PANCHAL'],

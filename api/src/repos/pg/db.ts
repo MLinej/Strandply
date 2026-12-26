@@ -40,6 +40,9 @@ const or = (sql: Sql, parts: Fragment[]) => sql`(${parts.reduce((a, b) => sql`${
 /** Case-insensitive substring match, like the memory backend's search. */
 export const contains = (sql: Sql, col: string, q: string) => sql`strpos(lower(${sql(col)}::text), lower(${q})) > 0`;
 
+/** The column is one of `ids`, sent as one array parameter (so thousands of ids are fine). */
+export const anyOf = (sql: Sql, col: string, ids: string[]) => sql`${sql(col)} = ANY(${ids}::text[])`;
+
 export interface ListSpec {
   /** A table name, or a FROM clause with joins. */
   from: string | ((sql: Sql) => Fragment);
@@ -57,13 +60,16 @@ export interface ListSpec {
   defaultSort: string;
   /** Filter keys → column (equal-to) or a condition builder. Keys not listed are ignored. */
   filters: Record<string, string | ((sql: Sql, value: unknown) => Fragment)>;
+  /** The row's id column, for `only`. Default id. */
+  idCol?: string;
   /** Tie-breakers after the sort column, in the sort's direction. Default created_at, id. */
   tiebreak?: string[];
 }
 
 /** The WHERE condition for q and the filters (no sorting or paging): shared by lists and their tab counts. */
-export function listWhere(sql: Sql, query: Pick<ListQuery<object>, 'q' | 'filters'>, spec: Pick<ListSpec, 'where' | 'search' | 'searchExtra' | 'filters'>): Fragment {
+export function listWhere(sql: Sql, query: Pick<ListQuery<object>, 'q' | 'filters' | 'only'>, spec: Pick<ListSpec, 'where' | 'search' | 'searchExtra' | 'filters' | 'idCol'>): Fragment {
   const conds = [...(spec.where?.(sql) ?? [])];
+  if (query.only) conds.push(anyOf(sql, spec.idCol ?? 'id', query.only));
   const q = query.q?.trim();
   if (q) {
     const hits = [...spec.search.map((c) => contains(sql, c, q)), ...(spec.searchExtra?.(sql, q) ?? [])];

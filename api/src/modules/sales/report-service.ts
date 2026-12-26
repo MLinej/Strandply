@@ -43,6 +43,7 @@ import { writeXlsx, type SheetSpec } from '../../lib/spreadsheet';
 import type { DataLayer } from '../../repos';
 import type { ActivityService } from '../sampletrack/activity-service';
 import type { Actor } from '../sampletrack/actor';
+import { salespeople } from '../sampletrack/people';
 import type { CompanyService } from '../sampletrack/settings/company-service';
 import { currentFy, fyOptions, readSettings, today } from './common';
 import { dealerTypeOf, taxTypesFrom } from './party-link';
@@ -85,8 +86,10 @@ export class SalesReportService {
   ) {}
 
   async meta(): Promise<SalesMeta> {
+    const settings = await readSettings(this.data.repos);
     return {
-      settings: await readSettings(this.data.repos),
+      settings,
+      salesPeople: await salespeople(this.data.repos, settings.salesPersons),
       firms: FIRM_IDS.map((id) => ({ id, label: FIRM_LABEL[id] })),
       dealerTypes: DEALER_TYPES,
       soStatuses: SO_STATUSES.map((id) => ({ id, label: SO_STATUS_LABEL[id] })),

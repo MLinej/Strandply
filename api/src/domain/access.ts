@@ -208,6 +208,11 @@ export function normalizePermissionSet(set: PermissionSet): PermissionSet {
   };
 }
 
+/** The same keys, whatever their order. */
+export function samePermissions(a: PermissionSet, b: PermissionSet): boolean {
+  return JSON.stringify(normalizePermissionSet(a)) === JSON.stringify(normalizePermissionSet(b));
+}
+
 export function clonePermissionSet(set: PermissionSet): PermissionSet {
   return { pages: [...set.pages], actions: [...set.actions], widgets: [...set.widgets] };
 }

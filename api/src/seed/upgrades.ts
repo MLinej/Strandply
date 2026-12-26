@@ -386,6 +386,14 @@ UPGRADES.push({
   },
 });
 
+UPGRADES.push({
+  // Same as db/migrations/0016_view_levels.sql: everyone starts seeing the whole organisation, with their role's permissions.
+  name: '0026_view_levels',
+  apply(data) {
+    data.users = (data.users ?? []).map((u) => ({ ...u, viewLevel: u.viewLevel ?? 'organisation', teamId: u.teamId ?? null, permissions: u.permissions ?? null }));
+  },
+});
+
 /** Applies the upgrades `data` hasn't had yet. An old snapshot has no `upgrades` table, so all of them run. */
 export function upgradeSnapshot(data: Partial<MemoryData>, seed: MemoryData, at: string): Partial<MemoryData> {
   const done = new Set((data.upgrades ?? []).map((u) => u.name));

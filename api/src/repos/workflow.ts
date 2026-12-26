@@ -40,7 +40,7 @@ export type RequestPatch = Patch<
   'date' | 'partyId' | 'purpose' | 'priority' | 'requiredDispatchDate' | 'requestedByUserId' | 'remarks'
 >;
 
-export type RequestCountQuery = Pick<ListQuery<RequestFilters>, 'q' | 'filters'>;
+export type RequestCountQuery = Pick<ListQuery<RequestFilters>, 'q' | 'filters' | 'only'>;
 
 export interface RequestRepo {
   getById(id: string): Promise<SampleRequest | null>;
@@ -70,6 +70,8 @@ export interface RequestRepo {
   approve(id: string, by: string, at: string): Promise<boolean>;
   /** Soft-deletes the request and its lines. */
   softDelete(id: string, at: string): Promise<boolean>;
+  /** Whose each live request is, for the view-level rules. */
+  owners(): Promise<Pick<SampleRequest, 'id' | 'partyId' | 'createdBy' | 'requestedByUserId'>[]>;
   /** Distinct non-blank sizes and boards on the live lines of live requests. */
   usedSizesAndBoards(): Promise<{ sizes: string[]; boardTypes: string[] }>;
 }
@@ -86,19 +88,22 @@ export interface NotificationFilters {
  * A notification is visible to a user when it is live, is broadcast (targetUserId null) or
  * addressed to them, and they haven't cleared it. Read and cleared state is per user, in st_notification_reads.
  */
+/** Limits a user to notifications about these requests and dispatches (`null` = no limit). */
+export type NotificationScope = string[] | null;
+
 export interface NotificationRepo {
   create(n: NewRow<Notification>): Promise<Notification>;
   /** All notifications, newest first (admin/test view; ignores per-user state). */
   list(query: ListQuery<NotificationFilters>): Promise<ListResult<Notification>>;
   /** Visible to `userId`, newest first, each with its read state. */
-  listForUser(userId: string, query: ListQuery<NotificationFeedFilters>): Promise<ListResult<NotificationView>>;
-  unreadCount(userId: string): Promise<number>;
+  listForUser(userId: string, query: ListQuery<NotificationFeedFilters>, about?: NotificationScope): Promise<ListResult<NotificationView>>;
+  unreadCount(userId: string, about?: NotificationScope): Promise<number>;
   /** Marks visible, unread notifications among `ids` as read. Returns how many changed. */
-  markRead(userId: string, ids: string[], at: string): Promise<number>;
+  markRead(userId: string, ids: string[], at: string, about?: NotificationScope): Promise<number>;
   /** Marks every visible unread notification created at or before `upTo` (default: all) as read. */
-  markAllRead(userId: string, at: string, upTo?: string): Promise<number>;
+  markAllRead(userId: string, at: string, upTo?: string, about?: NotificationScope): Promise<number>;
   /** Hides notifications for this user only: `ids`, or every visible one created at or before `upTo`. */
-  dismiss(userId: string, at: string, opts: { ids?: string[]; upTo?: string }): Promise<number>;
+  dismiss(userId: string, at: string, opts: { ids?: string[]; upTo?: string }, about?: NotificationScope): Promise<number>;
 }
 
 // ── Dispatches (st_dispatches + st_dispatch_history) ─────────────────
@@ -156,7 +161,9 @@ export interface DispatchRepo {
   /** Oldest first, with the changer's name. */
   history(dispatchId: string): Promise<DispatchHistoryView[]>;
   /** Live dispatches per status for the same q/filters (filters.status is ignored). Statuses with no rows are 0. */
-  countByStatus(query: Pick<ListQuery<DispatchListFilters>, 'q' | 'filters'>): Promise<Record<DispatchStatus, number>>;
+  countByStatus(query: Pick<ListQuery<DispatchListFilters>, 'q' | 'filters' | 'only'>): Promise<Record<DispatchStatus, number>>;
+  /** Whose each live dispatch is, for the view-level rules. */
+  owners(): Promise<Pick<Dispatch, 'id' | 'partyId' | 'createdBy' | 'linkedRequestId'>[]>;
   /** For each of `dispatchIds`, when it most recently entered `status` (live history only). Ids with no such entry are left out. */
   latestStatusAt(status: DispatchStatus, dispatchIds: string[]): Promise<Record<string, string>>;
 }

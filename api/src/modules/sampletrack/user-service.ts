@@ -13,6 +13,7 @@ import {
   type UserFilters,
   type UserPatch,
   type UserStatus,
+  type ViewLevel,
 } from '../../repos';
 import type { ActivityService } from './activity-service';
 import type { Actor } from './actor';
@@ -28,6 +29,10 @@ export interface PublicUser {
   role: Role;
   roleLabel: string;
   status: UserStatus;
+  viewLevel: ViewLevel;
+  teamId: string | null;
+  /** They have permissions of their own instead of their role's. */
+  ownPermissions: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -42,6 +47,9 @@ export const toPublicUser = (u: User): PublicUser => ({
   role: u.role,
   roleLabel: roleLabel(u.role),
   status: u.status,
+  viewLevel: u.role === 'superadmin' ? 'organisation' : u.viewLevel,
+  teamId: u.teamId,
+  ownPermissions: u.permissions !== null,
   createdAt: u.createdAt,
   updatedAt: u.updatedAt,
 });
@@ -54,6 +62,8 @@ export interface CreateUserInput {
   department: string | null;
   role: Role;
   status: UserStatus;
+  viewLevel: ViewLevel;
+  teamId: string | null;
   password: string;
 }
 
@@ -67,7 +77,9 @@ export interface UserStats {
   byRole: Record<Role, number>;
 }
 
-const PROFILE_FIELDS = ['username', 'name', 'email', 'phone', 'department', 'role', 'status'] as const;
+const LEVEL_TEXT: Record<ViewLevel, string> = { organisation: 'the whole organisation', team: 'their team', user: 'only their own records' };
+
+const PROFILE_FIELDS = ['username', 'name', 'email', 'phone', 'department', 'role', 'status', 'viewLevel', 'teamId'] as const;
 
 export class UserService {
   constructor(
@@ -109,6 +121,7 @@ export class UserService {
     const at = isoNow(this.clock);
     return this.withUniqueUsername(() =>
       this.data.uow.run(async (tx) => {
+        await this.assertTeam(tx, null, input);
         const user = await tx.users.create({
           id: newId(),
           username: input.username,
@@ -118,6 +131,8 @@ export class UserService {
           department: input.department,
           role: input.role,
           status: input.status,
+          viewLevel: input.viewLevel,
+          teamId: input.teamId,
           passwordHash,
           createdBy: actor.id,
           createdAt: at,
@@ -127,7 +142,7 @@ export class UserService {
           action: 'Create',
           entityType: 'user',
           entityId: user.id,
-          details: `Created user ${user.username} (${roleLabel(user.role)}, ${user.status})`,
+          details: `Created user ${user.username} (${roleLabel(user.role)}, ${user.status}${user.viewLevel === 'organisation' ? '' : `, sees ${LEVEL_TEXT[user.viewLevel]}`})`,
         });
         return toPublicUser(user);
       }),
@@ -151,6 +166,10 @@ export class UserService {
           throw conflict('cannot_deactivate_self', 'You cannot deactivate your own account');
         }
         await this.assertSuperadminRemains(tx, target, { role: nextRole, status: nextStatus });
+        if (target.id === actor.id && input.viewLevel !== undefined && input.viewLevel !== target.viewLevel && nextRole !== 'superadmin') {
+          throw conflict('cannot_change_own_level', 'You cannot change your own view level');
+        }
+        if (input.viewLevel !== undefined || input.teamId !== undefined) await this.assertTeam(tx, target, { viewLevel: input.viewLevel ?? target.viewLevel, teamId: input.teamId === undefined ? target.teamId : input.teamId });
 
         const patch: UserPatch = { updatedAt: isoNow(this.clock) };
         const changed: string[] = [];
@@ -161,6 +180,8 @@ export class UserService {
             changed.push(f);
           }
         }
+        // Permissions of their own were chosen for the old role: a new role starts from what it gives.
+        if (patch.role !== undefined && target.permissions) patch.permissions = null;
         if (passwordHash) {
           patch.passwordHash = passwordHash;
           changed.push('password');
@@ -173,7 +194,7 @@ export class UserService {
           action: 'Edit',
           entityType: 'user',
           entityId: id,
-          details: `Updated user ${updated.username}: ${changed.join(', ')}`,
+          details: `Updated user ${updated.username}: ${changed.map((f) => (f === 'viewLevel' ? `sees ${LEVEL_TEXT[updated.viewLevel]}` : f === 'teamId' ? 'team' : f)).join(', ')}`,
         });
         return toPublicUser(updated);
       }),
@@ -205,6 +226,14 @@ export class UserService {
         details: `Deleted user ${target.username} (${roleLabel(target.role)})`,
       });
     });
+  }
+
+  /** The team must exist, and "their team's records" needs a team (or one they manage). */
+  private async assertTeam(tx: Repos, target: User | null, next: { viewLevel: ViewLevel; teamId: string | null }) {
+    if (next.teamId && !(await tx.teams.getById(next.teamId))) throw validationFailed('Invalid input', [{ path: 'teamId', message: 'Unknown team' }]);
+    if (next.viewLevel !== 'team' || next.teamId) return;
+    if (target && (await tx.teams.listAll()).some((t) => t.managerId === target.id)) return;
+    throw validationFailed('Invalid input', [{ path: 'teamId', message: 'Pick the team whose records they see' }]);
   }
 
   /** Only a superadmin may touch a superadmin account. */

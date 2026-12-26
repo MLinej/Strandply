@@ -6,8 +6,12 @@ import type {
   PublicUser,
   RoleKey,
   RolePermissionsView,
+  TeamInput,
+  TeamsView,
+  TeamView,
   UserFilters,
   UserInput,
+  UserPermissionsView,
   UserStats,
 } from '@contracts/admin';
 import type { PermissionSetView } from '@contracts/session';
@@ -22,6 +26,8 @@ export const adminKeys = {
   userList: (q: object) => ['admin', 'users', 'list', q] as const,
   userStats: ['admin', 'users', 'stats'] as const,
   roles: ['admin', 'roles'] as const,
+  teams: ['admin', 'teams'] as const,
+  userPermissions: (id: string) => ['admin', 'user-permissions', id] as const,
   activity: ['admin', 'activity'] as const,
   activityList: (q: object) => ['admin', 'activity', 'list', q] as const,
 };
@@ -47,7 +53,7 @@ function useInvalidate(...keys: (readonly unknown[])[]) {
 
 /** Username taken → ApiError 'username_taken'. Only a superadmin can create or assign Super Admin. */
 export function useSaveUser() {
-  const invalidate = useInvalidate(adminKeys.users, adminKeys.activity);
+  const invalidate = useInvalidate(adminKeys.users, adminKeys.teams, adminKeys.activity);
   return useMutation({
     mutationFn: ({ id, input }: { id?: string; input: UserInput }) =>
       id ? api<PublicUser>(`${ST}/users/${id}`, { method: 'PATCH', body: input }) : api<PublicUser>(`${ST}/users`, { method: 'POST', body: input }),
@@ -57,12 +63,12 @@ export function useSaveUser() {
 
 /** Can't deactivate yourself or the last active Super Admin (ApiError 'cannot_deactivate_self' / 'last_superadmin'). */
 export function useToggleUserStatus() {
-  const invalidate = useInvalidate(adminKeys.users, adminKeys.activity);
+  const invalidate = useInvalidate(adminKeys.users, adminKeys.teams, adminKeys.activity);
   return useMutation({ mutationFn: (id: string) => api<PublicUser>(`${ST}/users/${id}/toggle-status`, { method: 'POST' }), onSuccess: invalidate });
 }
 
 export function useDeleteUser() {
-  const invalidate = useInvalidate(adminKeys.users, adminKeys.activity);
+  const invalidate = useInvalidate(adminKeys.users, adminKeys.teams, adminKeys.activity);
   return useMutation({ mutationFn: (id: string) => api<void>(`${ST}/users/${id}`, { method: 'DELETE' }), onSuccess: invalidate });
 }
 
@@ -107,6 +113,42 @@ export function useDeleteRole() {
 export function useResetRolePermissions() {
   const invalidate = useInvalidate(adminKeys.roles, adminKeys.activity, ME_KEY);
   return useMutation({ mutationFn: () => api<{ rows: RolePermissionsView[] }>(`${ST}/role-permissions/reset`, { method: 'POST' }), onSuccess: invalidate });
+}
+
+/** Every team for an admin; only their own for a team's manager. */
+export function useTeams(enabled = true) {
+  return useQuery({ queryKey: adminKeys.teams, enabled, queryFn: ({ signal }) => api<TeamsView>(`${ST}/teams`, { signal }) });
+}
+
+/** Name taken → 422 on `name`. Members of another team move to this one. */
+export function useSaveTeam() {
+  const invalidate = useInvalidate(adminKeys.teams, adminKeys.users, adminKeys.activity, ME_KEY);
+  return useMutation({
+    mutationFn: ({ id, input }: { id?: string; input: TeamInput }) => (id ? api<TeamView>(`${ST}/teams/${id}`, { method: 'PATCH', body: input }) : api<TeamView>(`${ST}/teams`, { method: 'POST', body: input })),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteTeam() {
+  const invalidate = useInvalidate(adminKeys.teams, adminKeys.users, adminKeys.activity, ME_KEY);
+  return useMutation({ mutationFn: (id: string) => api<void>(`${ST}/teams/${id}`, { method: 'DELETE' }), onSuccess: invalidate });
+}
+
+export function useUserPermissions(id: string | null) {
+  return useQuery({ queryKey: adminKeys.userPermissions(id ?? ''), enabled: !!id, queryFn: ({ signal }) => api<UserPermissionsView>(`${ST}/users/${id}/permissions`, { signal }) });
+}
+
+/** The same as their role's = they follow the role again. Applies on the user's next click. */
+export function useSaveUserPermissions() {
+  const qc = useQueryClient();
+  const invalidate = useInvalidate(adminKeys.users, adminKeys.teams, adminKeys.activity);
+  return useMutation({
+    mutationFn: ({ id, permissions }: { id: string; permissions: PermissionSetView }) => api<UserPermissionsView>(`${ST}/users/${id}/permissions`, { method: 'PUT', body: { permissions } }),
+    onSuccess: (v, { id }) => {
+      qc.setQueryData(adminKeys.userPermissions(id), v);
+      invalidate();
+    },
+  });
 }
 
 export function useActivity(query: ListQuery<ActivityFeedFilters>) {

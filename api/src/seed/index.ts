@@ -46,6 +46,7 @@ export function buildSeed({ devUsers, at = new Date().toISOString() }: SeedOptio
   const devAudit = <T>(rows: T[]) => (devUsers ? rows.map((r) => ({ ...structuredClone(r), ...audit })) : []);
   const data: MemoryData = {
     users: dev(DEV_USERS),
+    teams: [],
     sessions: [],
     rolePermissions: defaultRolePermissionRows(at),
     activity: [],

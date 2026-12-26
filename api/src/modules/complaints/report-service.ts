@@ -6,6 +6,7 @@ import { writeXlsx } from '../../lib/spreadsheet';
 import type { DataLayer } from '../../repos';
 import type { ActivityService } from '../sampletrack/activity-service';
 import type { Actor } from '../sampletrack/actor';
+import { salespeople } from '../sampletrack/people';
 import type { CompanyService } from '../sampletrack/settings/company-service';
 import type { ComplaintService } from './complaint-service';
 
@@ -43,7 +44,7 @@ export class ComplaintReportService {
         ...parties.sort((a, b) => a.name.localeCompare(b.name)).map((p) => ({ id: p.id, name: p.name, city: p.city, phone: p.mobile1 })),
         ...typed.sort((a, b) => a.localeCompare(b)).map((name) => ({ id: null, name, city: complaints.find((c) => c.customerName.trim() === name)?.customerLocation ?? null, phone: null })),
       ],
-      salesmen: [...salesmen].filter(Boolean).sort((a, b) => a.localeCompare(b)),
+      salesmen: await salespeople(r, [...salesmen].filter(Boolean)),
       recipients: recipients.filter((x) => x.active),
       today: businessToday(this.clock),
     };

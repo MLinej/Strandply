@@ -10,6 +10,7 @@ import { HttpError } from './lib/errors';
 import { ActivityService } from './modules/sampletrack/activity-service';
 import { sampletrackRoutes } from './modules/sampletrack';
 import { PermissionService } from './modules/sampletrack/permission-service';
+import { TeamService } from './modules/sampletrack/team-service';
 import { UserService } from './modules/sampletrack/user-service';
 import { CityService } from './modules/sampletrack/masters/city-service';
 import { CourierService } from './modules/sampletrack/masters/courier-service';
@@ -72,6 +73,7 @@ import { HubService } from './modules/hub/hub-service';
 import { hubRoutes } from './modules/hub/routes';
 import { WorkOrderService } from './modules/maintenance/work-order-service';
 import type { DataLayer } from './repos';
+import { scopedDataLayer } from './repos/scoped';
 
 export interface AppDeps {
   data: DataLayer;
@@ -81,7 +83,9 @@ export interface AppDeps {
   blobs?: BlobStore;
 }
 
-export function createServices({ data, config, clock = systemClock, blobs = new MemoryBlobStore() }: AppDeps): Services {
+export function createServices({ data: raw, config, clock = systemClock, blobs = new MemoryBlobStore() }: AppDeps): Services {
+  // Every service reads through this, so what a user may see is decided in one place.
+  const data = scopedDataLayer(raw);
   const activity = new ActivityService(data, clock);
   const notifications = new NotificationService(data, clock);
   const requests = new RequestService(data, activity, notifications, clock);
@@ -112,6 +116,7 @@ export function createServices({ data, config, clock = systemClock, blobs = new 
     activity,
     permissions,
     users: new UserService(data, activity, clock, config.argon2, permissions),
+    teams: new TeamService(data, activity, permissions, clock),
     auth: new AuthService(data, activity, clock, config),
     parties,
     couriers: new CourierService(data, activity, clock),

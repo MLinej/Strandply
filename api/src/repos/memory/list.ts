@@ -24,6 +24,10 @@ export function listRows<T extends object, F extends object>(
   spec: ListSpec<T>,
 ): ListResult<T> {
   let rows = [...source];
+  if (query.only) {
+    const only = new Set(query.only);
+    rows = rows.filter((r) => only.has((r as { id?: string }).id ?? ''));
+  }
 
   const q = query.q?.trim().toLowerCase();
   if (q) {

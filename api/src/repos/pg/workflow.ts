@@ -17,9 +17,9 @@ import {
 } from '../../contracts/sampletrack';
 import type { NewRow } from '../masters';
 import type { ListQuery } from '../types';
-import type { DispatchListFilters, DispatchPatch, DispatchRepo, DispatchRow, NotificationFilters, NotificationRepo, RequestCountQuery, RequestPatch, RequestRepo } from '../workflow';
+import type { DispatchListFilters, DispatchPatch, DispatchRepo, DispatchRow, NotificationFilters, NotificationRepo, NotificationScope, RequestCountQuery, RequestPatch, RequestRepo } from '../workflow';
 import type { Sql } from './client';
-import { atomic, contains, listPage, listWhere, mapUnique, PgSoftTable, type Db, type Fragment, type ListSpec } from './db';
+import { anyOf, atomic, contains, listPage, listWhere, mapUnique, PgSoftTable, type Db, type Fragment, type ListSpec } from './db';
 
 const AUDIT = ['created_by', 'created_at', 'updated_at', 'deleted_at'];
 const REQ_COLS = ['id', 'req_no', 'date', 'party_id', 'purpose', 'priority', 'required_dispatch_date', 'requested_by_user_id', 'remarks', 'status', 'approved_by', 'approved_at', ...AUDIT];
@@ -70,6 +70,7 @@ export class PgRequestRepo implements RequestRepo {
         dateFrom: (sql, v) => sql`r.date >= ${String(v)}::date`,
         dateTo: (sql, v) => sql`r.date <= ${String(v)}::date`,
       },
+      idCol: 'r.id',
       tiebreak: ['r.created_at', 'r.id'],
     };
   }
@@ -98,11 +99,11 @@ export class PgRequestRepo implements RequestRepo {
     return { total: page.total, rows: await this.withItems(sql, page.rows) };
   }
 
-  async countByStatus({ q, filters }: RequestCountQuery) {
+  async countByStatus({ q, filters, only }: RequestCountQuery) {
     const sql = this.db();
     const { status: _tab, ...rest } = filters ?? {};
     const spec = this.spec();
-    const rows = await sql<{ status: RequestStatus; n: number }[]>`SELECT r.status, count(*) AS n FROM ${(spec.from as (s: Sql) => Fragment)(sql)} WHERE ${listWhere(sql, { q, filters: rest }, spec)} GROUP BY r.status`;
+    const rows = await sql<{ status: RequestStatus; n: number }[]>`SELECT r.status, count(*) AS n FROM ${(spec.from as (s: Sql) => Fragment)(sql)} WHERE ${listWhere(sql, { q, filters: rest, only }, spec)} GROUP BY r.status`;
     return zeroCounts(REQUEST_STATUSES, [...rows]);
   }
 
@@ -144,6 +145,11 @@ export class PgRequestRepo implements RequestRepo {
     });
   }
 
+  async owners() {
+    const sql = this.db();
+    return [...(await sql<Pick<SampleRequest, 'id' | 'partyId' | 'createdBy' | 'requestedByUserId'>[]>`SELECT id, party_id, created_by, requested_by_user_id FROM st_requests WHERE deleted_at IS NULL`)];
+  }
+
   async usedSizesAndBoards() {
     const sql = this.db();
     const live = sql`FROM st_request_items i JOIN st_requests r ON r.id = i.request_id WHERE i.deleted_at IS NULL AND r.deleted_at IS NULL`;
@@ -160,10 +166,15 @@ export class PgNotificationRepo extends PgSoftTable<Notification> implements Not
     super(db, 'st_notifications', NOTE_COLS, 'notifications');
   }
 
-  /** Notifications `userId` can see (live, broadcast or theirs, not cleared by them), with their read row. */
-  private visible(sql: Sql, userId: string) {
+  /** Addressed to `userId`, or broadcast and (for a limited user) not about a record they can't see. */
+  private forUser(sql: Sql, userId: string, about: NotificationScope) {
+    return about ? sql`(n.target_user_id = ${userId} OR (n.target_user_id IS NULL AND (n.entity_id IS NULL OR ${anyOf(sql, 'n.entity_id', about)})))` : sql`(n.target_user_id IS NULL OR n.target_user_id = ${userId})`;
+  }
+
+  /** Notifications `userId` can see (live, theirs to see, not cleared by them), with their read row. */
+  private visible(sql: Sql, userId: string, about: NotificationScope) {
     return sql`st_notifications n LEFT JOIN st_notification_reads r ON r.notification_id = n.id AND r.user_id = ${userId}
-      WHERE n.deleted_at IS NULL AND (n.target_user_id IS NULL OR n.target_user_id = ${userId}) AND r.dismissed_at IS NULL`;
+      WHERE n.deleted_at IS NULL AND ${this.forUser(sql, userId, about)} AND r.dismissed_at IS NULL`;
   }
 
   list(query: ListQuery<NotificationFilters>) {
@@ -178,11 +189,11 @@ export class PgNotificationRepo extends PgSoftTable<Notification> implements Not
     });
   }
 
-  listForUser(userId: string, query: ListQuery<NotificationFeedFilters>) {
+  listForUser(userId: string, query: ListQuery<NotificationFeedFilters>, about: NotificationScope = null) {
     return listPage<NotificationView>(this.db(), query, {
       from: (sql) => sql`st_notifications n LEFT JOIN st_notification_reads r ON r.notification_id = n.id AND r.user_id = ${userId}`,
       columns: (sql) => sql`${sql(qualified('n', NOTE_COLS))}, (r.read_at IS NOT NULL) AS read, r.read_at`,
-      where: (sql) => [sql`n.deleted_at IS NULL`, sql`(n.target_user_id IS NULL OR n.target_user_id = ${userId})`, sql`r.dismissed_at IS NULL`],
+      where: (sql) => [sql`n.deleted_at IS NULL`, this.forUser(sql, userId, about), sql`r.dismissed_at IS NULL`],
       search: ['n.title', 'n.message'],
       sortable: { createdAt: { col: 'n.created_at' } },
       defaultSort: '-createdAt',
@@ -191,41 +202,41 @@ export class PgNotificationRepo extends PgSoftTable<Notification> implements Not
     });
   }
 
-  async unreadCount(userId: string) {
+  async unreadCount(userId: string, about: NotificationScope = null) {
     const sql = this.db();
-    const [r] = await sql<{ n: number }[]>`SELECT count(*) AS n FROM ${this.visible(sql, userId)} AND r.read_at IS NULL`;
+    const [r] = await sql<{ n: number }[]>`SELECT count(*) AS n FROM ${this.visible(sql, userId, about)} AND r.read_at IS NULL`;
     return r!.n;
   }
 
   /** Writes the per-user read row for every visible notification the condition picks. Returns how many. */
-  private async upsertReads(userId: string, at: string, pick: Fragment, set: 'read' | 'dismiss') {
+  private async upsertReads(userId: string, at: string, pick: Fragment, set: 'read' | 'dismiss', about: NotificationScope) {
     const sql = this.db();
     const res =
       set === 'read'
         ? await sql`INSERT INTO st_notification_reads (notification_id, user_id, read_at, created_by, created_at, updated_at)
-            SELECT n.id, ${userId}, ${at}, ${userId}, ${at}, ${at} FROM ${this.visible(sql, userId)} AND ${pick}
+            SELECT n.id, ${userId}, ${at}, ${userId}, ${at}, ${at} FROM ${this.visible(sql, userId, about)} AND ${pick}
             ON CONFLICT (notification_id, user_id) DO UPDATE SET read_at = EXCLUDED.read_at, updated_at = EXCLUDED.updated_at`
         : await sql`INSERT INTO st_notification_reads (notification_id, user_id, read_at, dismissed_at, created_by, created_at, updated_at)
-            SELECT n.id, ${userId}, coalesce(r.read_at, ${at}::timestamptz), ${at}, ${userId}, ${at}, ${at} FROM ${this.visible(sql, userId)} AND ${pick}
+            SELECT n.id, ${userId}, coalesce(r.read_at, ${at}::timestamptz), ${at}, ${userId}, ${at}, ${at} FROM ${this.visible(sql, userId, about)} AND ${pick}
             ON CONFLICT (notification_id, user_id) DO UPDATE SET read_at = EXCLUDED.read_at, dismissed_at = EXCLUDED.dismissed_at, updated_at = EXCLUDED.updated_at`;
     return res.count;
   }
 
-  async markRead(userId: string, ids: string[], at: string) {
+  async markRead(userId: string, ids: string[], at: string, about: NotificationScope = null) {
     if (!ids.length) return 0;
     const sql = this.db();
-    return this.upsertReads(userId, at, sql`n.id IN ${sql(ids)} AND r.read_at IS NULL`, 'read');
+    return this.upsertReads(userId, at, sql`n.id IN ${sql(ids)} AND r.read_at IS NULL`, 'read', about);
   }
 
-  async markAllRead(userId: string, at: string, upTo?: string) {
+  async markAllRead(userId: string, at: string, upTo?: string, about: NotificationScope = null) {
     const sql = this.db();
-    return this.upsertReads(userId, at, upTo ? sql`r.read_at IS NULL AND n.created_at <= ${upTo}` : sql`r.read_at IS NULL`, 'read');
+    return this.upsertReads(userId, at, upTo ? sql`r.read_at IS NULL AND n.created_at <= ${upTo}` : sql`r.read_at IS NULL`, 'read', about);
   }
 
-  async dismiss(userId: string, at: string, { ids, upTo }: { ids?: string[]; upTo?: string }) {
+  async dismiss(userId: string, at: string, { ids, upTo }: { ids?: string[]; upTo?: string }, about: NotificationScope = null) {
     const sql = this.db();
     if (ids && !ids.length) return 0;
-    return this.upsertReads(userId, at, ids ? sql`n.id IN ${sql(ids)}` : upTo !== undefined ? sql`n.created_at <= ${upTo}` : sql`TRUE`, 'dismiss');
+    return this.upsertReads(userId, at, ids ? sql`n.id IN ${sql(ids)}` : upTo !== undefined ? sql`n.created_at <= ${upTo}` : sql`TRUE`, 'dismiss', about);
   }
 }
 
@@ -264,6 +275,7 @@ export class PgDispatchRepo implements DispatchRepo {
         dateTo: (sql, v) => sql`d.date <= ${String(v)}::date`,
         overdueBefore: (sql, v) => sql`d.expected_delivery_date < ${String(v)}::date AND d.status NOT IN ('Delivered', 'Returned')`,
       },
+      idCol: 'd.id',
       tiebreak: ['d.created_at', 'd.id'],
     };
   }
@@ -322,12 +334,17 @@ export class PgDispatchRepo implements DispatchRepo {
     ];
   }
 
-  async countByStatus(query: Pick<ListQuery<DispatchListFilters>, 'q' | 'filters'>) {
+  async countByStatus(query: Pick<ListQuery<DispatchListFilters>, 'q' | 'filters' | 'only'>) {
     const sql = this.db();
     const { status: _tab, ...filters } = query.filters ?? {};
     const spec = this.spec();
-    const rows = await sql<{ status: DispatchStatus; n: number }[]>`SELECT d.status, count(*) AS n FROM ${(spec.from as (s: Sql) => Fragment)(sql)} WHERE ${listWhere(sql, { q: query.q, filters }, spec)} GROUP BY d.status`;
+    const rows = await sql<{ status: DispatchStatus; n: number }[]>`SELECT d.status, count(*) AS n FROM ${(spec.from as (s: Sql) => Fragment)(sql)} WHERE ${listWhere(sql, { q: query.q, filters, only: query.only }, spec)} GROUP BY d.status`;
     return zeroCounts(DISPATCH_STATUSES, [...rows]);
+  }
+
+  async owners() {
+    const sql = this.db();
+    return [...(await sql<Pick<Dispatch, 'id' | 'partyId' | 'createdBy' | 'linkedRequestId'>[]>`SELECT id, party_id, created_by, linked_request_id FROM st_dispatches WHERE deleted_at IS NULL`)];
   }
 
   async latestStatusAt(status: DispatchStatus, dispatchIds: string[]) {

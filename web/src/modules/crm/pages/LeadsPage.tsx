@@ -260,13 +260,14 @@ export function LeadsPage() {
               <span className="min-w-0 flex-1">
                 <span className="mr-1.5 font-mono text-sm text-muted">{m.code}</span>
                 <strong>{m.name}</strong>
-                <span className="text-muted"> · {[m.city, m.state].filter(Boolean).join(', ')}</span>
+                {!m.hidden && <span className="text-muted"> · {[m.city, m.state].filter(Boolean).join(', ')}</span>}
                 <span className="block text-caption text-faint">
                   {m.reason}
                   {m.status !== 'Active' ? ` · ${m.status}` : ''}
+                  {m.hidden && ' · Ask your manager or an admin to assign it to you.'}
                 </span>
               </span>
-              {m.status !== 'Inactive' && m.status !== 'Merged' && (
+              {!m.hidden && m.status !== 'Inactive' && m.status !== 'Merged' && (
                 <Button size="sm" loading={convert.isPending} onClick={() => run(dup!.lead, { partyId: m.id })}>
                   Use this party
                 </Button>

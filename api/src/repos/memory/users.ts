@@ -37,6 +37,16 @@ export class MemoryUserRepo implements UserRepo {
     return structuredClone(rows.sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' })));
   }
 
+  async listActive() {
+    const rows = this.live().filter((u) => u.status === 'Active');
+    return structuredClone(rows.sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' })));
+  }
+
+  async listByTeams(teamIds: string[], { everyone = false }: { everyone?: boolean } = {}) {
+    const rows = (everyone ? [...this.rows.values()] : this.live()).filter((u) => u.teamId !== null && teamIds.includes(u.teamId));
+    return structuredClone(rows.sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' })));
+  }
+
   async getByUsername(username: string) {
     const lower = username.toLowerCase();
     const u = this.live().find((x) => x.username.toLowerCase() === lower);
@@ -54,7 +64,7 @@ export class MemoryUserRepo implements UserRepo {
   async create(user: NewUser) {
     this.assertUsernameFree(user.username);
     if (this.rows.has(user.id)) throw new UniqueViolationError('users', 'id');
-    const row: User = { ...structuredClone(user), deletedAt: null };
+    const row: User = { viewLevel: 'organisation', teamId: null, permissions: null, ...structuredClone(user), deletedAt: null };
     this.rows.set(row.id, row);
     this.store.changed();
     return structuredClone(row);

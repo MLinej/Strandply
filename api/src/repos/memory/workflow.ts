@@ -26,6 +26,7 @@ import type {
   DispatchRow,
   NotificationFilters,
   NotificationRepo,
+  NotificationScope,
   RequestCountQuery,
   RequestPatch,
   RequestRepo,
@@ -90,9 +91,11 @@ export class MemoryRequestRepo implements RequestRepo {
   }
 
   /** Applies q and every filter except status (that one is the tab). */
-  private matching({ q, filters = {} }: RequestCountQuery): Joined[] {
+  private matching({ q, filters = {}, only }: RequestCountQuery): Joined[] {
     const needle = q?.trim().toLowerCase();
+    const ids = only && new Set(only);
     return this.live()
+      .filter((r) => !ids || ids.has(r.id))
       .map((r) => this.join(r))
       .filter(
         (r) =>
@@ -116,7 +119,7 @@ export class MemoryRequestRepo implements RequestRepo {
 
   async list(query: ListQuery<RequestFilters>) {
     const { status, ...rest } = query.filters ?? {};
-    const rows = this.matching({ q: query.q, filters: rest });
+    const rows = this.matching({ q: query.q, filters: rest, only: query.only });
     const result = listRows<Joined, Pick<RequestFilters, 'status'>>(
       rows,
       { ...query, q: undefined, filters: { status } },
@@ -186,6 +189,10 @@ export class MemoryRequestRepo implements RequestRepo {
     return true;
   }
 
+  async owners() {
+    return this.live().map(({ id, partyId, createdBy, requestedByUserId }) => ({ id, partyId, createdBy, requestedByUserId }));
+  }
+
   async usedSizesAndBoards() {
     const live = new Set(this.live().map((r) => r.id));
     const items = [...this.t.requestItems.values()].filter((i) => i.deletedAt === null && live.has(i.requestId));
@@ -203,9 +210,9 @@ export class MemoryNotificationRepo extends SoftTable<Notification> implements N
     return this.store.tables.notificationReads;
   }
 
-  private visibleTo(userId: string) {
+  private visibleTo(userId: string, about: NotificationScope = null) {
     return this.live()
-      .filter((n) => n.targetUserId === null || n.targetUserId === userId)
+      .filter((n) => n.targetUserId === userId || (n.targetUserId === null && (!about || !n.entityId || about.includes(n.entityId))))
       .map((n) => ({ n, r: this.reads.get(readKey(n.id, userId)) }))
       .filter(({ r }) => !r?.dismissedAt);
   }
@@ -235,22 +242,22 @@ export class MemoryNotificationRepo extends SoftTable<Notification> implements N
     });
   }
 
-  async listForUser(userId: string, query: ListQuery<NotificationFeedFilters>) {
+  async listForUser(userId: string, query: ListQuery<NotificationFeedFilters>, about?: NotificationScope) {
     const { unread, type } = query.filters ?? {};
-    const rows: NotificationView[] = this.visibleTo(userId)
+    const rows: NotificationView[] = this.visibleTo(userId, about)
       .map(({ n, r }) => ({ ...n, read: !!r?.readAt, readAt: r?.readAt ?? null }))
       .filter((v) => (!unread || !v.read) && (!type || v.type === type));
     return listRows(rows, { ...query, filters: {} }, { searchFields: ['title', 'message'], sortable: ['createdAt'], defaultSort: '-createdAt' });
   }
 
-  async unreadCount(userId: string) {
-    return this.visibleTo(userId).filter(({ r }) => !r?.readAt).length;
+  async unreadCount(userId: string, about?: NotificationScope) {
+    return this.visibleTo(userId, about).filter(({ r }) => !r?.readAt).length;
   }
 
-  async markRead(userId: string, ids: string[], at: string) {
+  async markRead(userId: string, ids: string[], at: string, about?: NotificationScope) {
     const want = new Set(ids);
     let n = 0;
-    for (const { n: note, r } of this.visibleTo(userId)) {
+    for (const { n: note, r } of this.visibleTo(userId, about)) {
       if (!want.has(note.id) || r?.readAt) continue;
       this.upsertRead(note.id, userId, at, { readAt: at });
       n++;
@@ -259,9 +266,9 @@ export class MemoryNotificationRepo extends SoftTable<Notification> implements N
     return n;
   }
 
-  async markAllRead(userId: string, at: string, upTo?: string) {
+  async markAllRead(userId: string, at: string, upTo?: string, about?: NotificationScope) {
     let n = 0;
-    for (const { n: note, r } of this.visibleTo(userId)) {
+    for (const { n: note, r } of this.visibleTo(userId, about)) {
       if (r?.readAt || (upTo && note.createdAt > upTo)) continue;
       this.upsertRead(note.id, userId, at, { readAt: at });
       n++;
@@ -270,10 +277,10 @@ export class MemoryNotificationRepo extends SoftTable<Notification> implements N
     return n;
   }
 
-  async dismiss(userId: string, at: string, { ids, upTo }: { ids?: string[]; upTo?: string }) {
+  async dismiss(userId: string, at: string, { ids, upTo }: { ids?: string[]; upTo?: string }, about?: NotificationScope) {
     const want = ids ? new Set(ids) : null;
     let n = 0;
-    for (const { n: note, r } of this.visibleTo(userId)) {
+    for (const { n: note, r } of this.visibleTo(userId, about)) {
       if (want ? !want.has(note.id) : upTo !== undefined && note.createdAt > upTo) continue;
       this.upsertRead(note.id, userId, at, { dismissedAt: at, readAt: r?.readAt ?? at });
       n++;
@@ -323,11 +330,12 @@ export class MemoryDispatchRepo implements DispatchRepo {
   }
 
   /** Every live dispatch matching q and the filters (status included only when asked). Not paginated. */
-  private matching(query: Pick<ListQuery<DispatchListFilters>, 'q' | 'filters'>): JoinedDispatch[] {
+  private matching(query: Pick<ListQuery<DispatchListFilters>, 'q' | 'filters' | 'only'>): JoinedDispatch[] {
     const { overdueBefore, dateFrom, dateTo, ...exact } = query.filters ?? {};
     const needle = query.q?.trim().toLowerCase();
+    const only = query.only && new Set(query.only);
     return [...this.t.dispatches.values()]
-      .filter((d) => d.deletedAt === null)
+      .filter((d) => d.deletedAt === null && (!only || only.has(d.id)))
       .map((d) => this.join(d))
       .filter(
         (d) =>
@@ -395,12 +403,16 @@ export class MemoryDispatchRepo implements DispatchRepo {
     return structuredClone(full);
   }
 
-  async countByStatus(query: Pick<ListQuery<DispatchListFilters>, 'q' | 'filters'>) {
+  async countByStatus(query: Pick<ListQuery<DispatchListFilters>, 'q' | 'filters' | 'only'>) {
     const { status: _ignored, ...filters } = query.filters ?? {};
-    const rows = this.matching({ q: query.q, filters });
+    const rows = this.matching({ q: query.q, filters, only: query.only });
     const counts = Object.fromEntries(DISPATCH_STATUSES.map((s) => [s, 0])) as Record<DispatchStatus, number>;
     for (const r of rows) counts[r.status]++;
     return counts;
+  }
+
+  async owners() {
+    return [...this.t.dispatches.values()].filter((d) => d.deletedAt === null).map(({ id, partyId, createdBy, linkedRequestId }) => ({ id, partyId, createdBy, linkedRequestId }));
   }
 
   async latestStatusAt(status: DispatchStatus, dispatchIds: string[]) {

@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import type { ViewLevelKey } from '@contracts/admin';
 import type { PermissionSetView } from '@contracts/session';
 import { api, ApiError } from '@/api/client';
 import { MODULES, modulePerm, pagePerm, type ModuleDef, type PageDef } from './modules';
@@ -40,6 +41,8 @@ export interface MePayload {
   role: string;
   roleLabel: string;
   isSuperadmin: boolean;
+  /** Whose Samples, CRM, Sales and Complaints records they see. */
+  viewLevel?: ViewLevelKey;
   permissions: PermissionSetView;
   erp: { permissions: string[]; firms: FirmCode[] };
 }
@@ -51,7 +54,7 @@ export function toSessionUser(me: MePayload): SessionUser {
     code: me.user.username,
     name: me.user.name,
     role: me.roleLabel,
-    scopeNote: all ? 'All modules' : (me.user.department ?? me.roleLabel),
+    scopeNote: all ? 'All modules' : [me.user.department ?? me.roleLabel, me.viewLevel === 'user' ? 'own records' : me.viewLevel === 'team' ? 'team records' : ''].filter(Boolean).join(' · '),
     firms: me.erp.firms,
     permissions: me.erp.permissions,
     st: me.permissions,

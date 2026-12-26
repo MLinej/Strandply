@@ -17,23 +17,21 @@ import {
   type PartyStatus,
   type PartyView,
 } from '../../../contracts/sampletrack';
-import { roleLabel, type Role } from '../../../domain/access';
+import { roleLabel } from '../../../domain/access';
 import { conflict, forbidden, HttpError, notFound, validationFailed } from '../../../lib/errors';
 import { isoNow, type Clock } from '../../../lib/clock';
 import { newId } from '../../../lib/crypto';
 import { writeXlsx } from '../../../lib/spreadsheet';
-import { UniqueViolationError, type DataLayer, type ListQuery, type PartyPatch, type Repos } from '../../../repos';
+import { UniqueViolationError, unscoped, viewScope, type DataLayer, type ListQuery, type PartyPatch, type Repos } from '../../../repos';
 import type { ActivityService } from '../activity-service';
 import type { Actor } from '../actor';
+import { canBeAssigned } from '../people';
 import { assertNotInUse, changedKeys, collectAll } from './common';
 import type { PartyCreate, PartyUpdate } from './validation';
 
 /** st_counters name for party codes. */
 export const PARTY_COUNTER = 'PTY';
 export const formatPartyCode = (n: number) => `PTY-${String(n).padStart(4, '0')}`;
-
-/** Roles a party can be assigned to. */
-export const ASSIGNEE_ROLES: Role[] = ['marketing', 'admin', 'superadmin'];
 
 /** Core identity (spec §3.2): only Party Master users change these once set. */
 const CORE: (keyof Party)[] = ['name', 'city', 'state', 'gst', 'category'];
@@ -77,7 +75,7 @@ export class PartyService {
   }
 
   async assignees(): Promise<AssigneeOption[]> {
-    const users = await this.data.repos.users.listActiveByRoles(ASSIGNEE_ROLES);
+    const users = (await this.data.repos.users.listActive()).filter(canBeAssigned);
     return users.map((u) => ({ id: u.id, name: u.name, role: roleLabel(u.role) }));
   }
 
@@ -88,8 +86,11 @@ export class PartyService {
   }
 
   private async matches(tx: Repos, input: Parameters<typeof matchParties>[0], excludeId: string | undefined, access: PartyAccess): Promise<DuplicatePartyDetails> {
-    const { exact, similar } = matchParties(input, await tx.parties.listAll(), excludeId);
-    const m = (p: Party, reason: string): PartyMatch => ({ id: p.id, code: p.code, name: p.name, city: p.city, state: p.state, gst: p.gst, mobile: p.mobile, status: p.status, reason });
+    // Every party counts, also those the user can't see: they are told one exists, by its code only.
+    const { exact, similar } = matchParties(input, await unscoped(() => tx.parties.listAll()), excludeId);
+    const found = [...exact, ...similar.map((s) => s.party)];
+    const seen = viewScope() ? new Set((await Promise.all(found.map((p) => this.data.repos.parties.getById(p.id)))).map((p) => p?.id)) : null;
+    const m = (p: Party, reason: string): PartyMatch => (seen && !seen.has(p.id) ? { id: p.id, code: p.code, name: 'A party not assigned to you', city: null, state: null, gst: null, mobile: null, status: p.status, reason, hidden: true } : { id: p.id, code: p.code, name: p.name, city: p.city, state: p.state, gst: p.gst, mobile: p.mobile, status: p.status, reason });
     return { exact: exact.map((p) => m(p, 'Same name, city and state')), similar: similar.map((s) => m(s.party, s.reason)), canOverride: access.master };
   }
 
@@ -104,6 +105,7 @@ export class PartyService {
       const reason = opts.overrideReason?.trim();
       if (!reason) {
         const e = found.exact[0]!;
+        if (e.hidden) throw new HttpError(409, 'duplicate_party', `This party already exists (${e.code}) but is not assigned to you. Ask your manager or an admin to assign it to you.`, found);
         throw new HttpError(409, 'duplicate_party', `${e.code} ${e.name} (${e.city}, ${e.state}) already exists. Pick that party instead.`, found);
       }
       if (!opts.access.master) throw forbidden('party_master', 'Only a Party Master admin can save over an existing party');
@@ -488,9 +490,9 @@ export class PartyService {
     }
     if (input.assignedUserId) {
       const u = await tx.users.getById(input.assignedUserId);
-      if (!u || u.status !== 'Active' || !ASSIGNEE_ROLES.includes(u.role)) {
+      if (!u || !canBeAssigned(u)) {
         throw validationFailed('Invalid input', [
-          { path: 'assignedUserId', message: 'Assign to an active marketing, admin or super admin user' },
+          { path: 'assignedUserId', message: 'Assign to an active marketing or admin user, or one who sees only their own or their team’s records' },
         ]);
       }
     }

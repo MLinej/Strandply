@@ -64,6 +64,14 @@ const CASES: Case[] = [
   },
   { method: 'DELETE', route: '/api/sampletrack/users/:id', path: '/api/sampletrack/users/u-victim', allowed: ADMINS, ok: 204 },
 
+  // Teams and permissions per user. A team's manager reaches these for their own team too: view-levels.test.ts.
+  { method: 'GET', route: '/api/sampletrack/teams', path: '/api/sampletrack/teams', allowed: ADMINS, ok: 200 },
+  { method: 'POST', route: '/api/sampletrack/teams', path: '/api/sampletrack/teams', body: { name: 'Marketing North' }, allowed: ADMINS, ok: 201 },
+  { method: 'PATCH', route: '/api/sampletrack/teams/:id', path: '/api/sampletrack/teams/no-such-team', body: { name: 'Marketing South' }, allowed: ADMINS, ok: 404 },
+  { method: 'DELETE', route: '/api/sampletrack/teams/:id', path: '/api/sampletrack/teams/no-such-team', allowed: ADMINS, ok: 404 },
+  { method: 'GET', route: '/api/sampletrack/users/:id/permissions', path: '/api/sampletrack/users/u-victim/permissions', allowed: ADMINS, ok: 200 },
+  { method: 'PUT', route: '/api/sampletrack/users/:id/permissions', path: '/api/sampletrack/users/u-victim/permissions', body: { permissions: fullSet }, allowed: ADMINS, ok: 200 },
+
   { method: 'GET', route: '/api/sampletrack/role-permissions', path: '/api/sampletrack/role-permissions', allowed: ADMINS, ok: 200 },
   {
     method: 'PUT',

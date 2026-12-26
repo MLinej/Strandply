@@ -14,7 +14,7 @@ import { isoNow, type Clock } from '../../lib/clock';
 import { newId } from '../../lib/crypto';
 import { conflict, notFound, validationFailed } from '../../lib/errors';
 import { readFirstSheet } from '../../lib/spreadsheet';
-import type { DataLayer } from '../../repos';
+import { unscoped, type DataLayer } from '../../repos';
 import type { ActivityService } from '../sampletrack/activity-service';
 import type { Actor } from '../sampletrack/actor';
 import { followupViews, isOpenFollowup, nextNo, quotationViews, taskViews, today, withCustomer } from './common';
@@ -246,7 +246,7 @@ export class CrmWorkflowService {
       const o = await tx.crmOpportunities.getById(oppId);
       if (!o) throw notFound('Opportunity');
       if (!isOpenOpp(o.stage)) throw conflict('closed', `This opportunity is already ${o.stage === 'Order Won' ? 'won' : 'lost'}`);
-      const c = await tx.crmCustomers.getById(o.customerId);
+      const c = await unscoped(() => tx.crmCustomers.getById(o.customerId));
       const at = isoNow(this.clock);
       const now = today(this.clock);
       const w = await tx.crmWon.create({

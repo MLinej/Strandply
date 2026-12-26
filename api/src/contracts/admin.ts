@@ -89,6 +89,10 @@ export const PAGE_KEYS = [
 export const ACTION_KEYS = ['edit', 'delete', 'approve', 'print', 'export', 'dashboard_full', 'vendor_approve', 'purchase_approve', 'stores_review', 'stores_approve', 'stores_account', 'production_review', 'production_approve', 'sales_approve', 'transport_approve', 'dwpas_approve', 'party_master'] as const;
 export const WIDGET_KEYS = ['total', 'pending', 'delivered', 'delayed', 'parties', 'couriers'] as const;
 
+/** Whose Samples, CRM, Sales and Complaints records a user sees. */
+export const VIEW_LEVEL_KEYS = ['organisation', 'team', 'user'] as const;
+export type ViewLevelKey = (typeof VIEW_LEVEL_KEYS)[number];
+
 export interface PublicUser {
   id: string;
   username: string;
@@ -99,6 +103,10 @@ export interface PublicUser {
   role: RoleKey;
   roleLabel: string;
   status: 'Active' | 'Inactive';
+  viewLevel: ViewLevelKey;
+  teamId: string | null;
+  /** They have permissions of their own instead of their role's. */
+  ownPermissions: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -118,6 +126,8 @@ export interface UserInput {
   department?: string | null;
   role: RoleKey;
   status?: 'Active' | 'Inactive';
+  viewLevel?: ViewLevelKey;
+  teamId?: string | null;
   /** Required on create (min 8). On edit, blank keeps the current password. */
   password?: string;
 }
@@ -125,6 +135,43 @@ export interface UserInput {
 export interface UserFilters {
   role: RoleKey;
   status: 'Active' | 'Inactive';
+  viewLevel: ViewLevelKey;
+  teamId: string;
+}
+
+export interface TeamView {
+  id: string;
+  name: string;
+  managerId: string | null;
+  managerName: string | null;
+  members: PublicUser[];
+  updatedAt: string;
+}
+
+export interface TeamsView {
+  rows: TeamView[];
+  /** May add, change and delete teams (a manager only sets their members' permissions). */
+  canManage: boolean;
+}
+
+export interface TeamInput {
+  name: string;
+  managerId?: string | null;
+  /** Everyone in the team; someone in another team moves here. */
+  memberIds: string[];
+}
+
+/** One user's permissions, and which of them the signed-in user may change. */
+export interface UserPermissionsView {
+  user: PublicUser;
+  permissions: PermissionSetView;
+  /** What their role gives, for "same as the role". */
+  role: PermissionSetView;
+  own: boolean;
+  /** Keys the signed-in user has themselves, so may give or take away. Empty when `locked`. */
+  grantable: PermissionSetView;
+  /** Why nothing can be changed (their own account, a Super Admin). */
+  locked: string | null;
 }
 
 export interface NewRoleInput {

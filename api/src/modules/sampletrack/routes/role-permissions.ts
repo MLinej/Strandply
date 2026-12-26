@@ -6,7 +6,7 @@ import { notFound } from '../../../lib/errors';
 import { parseJson } from '../../../lib/validate';
 import { actorOf } from '../actor';
 
-const permissionSetBody = z.object({
+export const permissionSetBody = z.object({
   pages: z.array(z.enum(PAGE_KEYS)),
   actions: z.array(z.enum(ACTION_KEYS)),
   widgets: z.array(z.enum(WIDGET_KEYS)),

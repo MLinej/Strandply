@@ -131,6 +131,43 @@ export function runRepoContract(name: string, makeEmpty: DataLayerFactory) {
       });
     });
 
+    describe('teams and view levels', () => {
+      it('users keep their view level, team and own permissions', async () => {
+        const { repos } = await makeEmpty();
+        await repos.teams.create({ id: 't1', name: 'Marketing', managerId: null, createdBy: null, createdAt: at(0), updatedAt: at(0) });
+        expect(await repos.users.create(user('a'))).toMatchObject({ viewLevel: 'organisation', teamId: null, permissions: null });
+        const own = { pages: ['requests' as const], actions: ['edit' as const], widgets: [] };
+        await repos.users.create(user('b', { viewLevel: 'team', teamId: 't1', permissions: own }));
+        expect(await repos.users.getById('b')).toMatchObject({ viewLevel: 'team', teamId: 't1', permissions: own });
+        expect(await repos.users.update('a', { viewLevel: 'user', teamId: 't1', permissions: own, updatedAt: at(1) })).toMatchObject({ viewLevel: 'user', teamId: 't1', permissions: own });
+        expect((await repos.users.update('a', { permissions: null, updatedAt: at(2) }))?.permissions).toBeNull();
+        expect((await repos.users.list({ filters: { teamId: 't1', viewLevel: 'user' } })).rows.map((u) => u.id)).toEqual(['a']);
+
+        await repos.users.create(user('c', { teamId: 't1', status: 'Inactive' }));
+        await repos.users.create(user('d', { teamId: 't1' }));
+        await repos.users.softDelete('d', at(3));
+        expect((await repos.users.listByTeams(['t1'], { everyone: true })).map((u) => u.id).sort()).toEqual(['a', 'b', 'c', 'd']);
+        expect((await repos.users.listByTeams(['t1'])).map((u) => u.id)).not.toContain('d');
+        expect(await repos.users.listByTeams([])).toEqual([]);
+        expect((await repos.users.listActive()).map((u) => u.id).sort()).toEqual(['a', 'b']);
+      });
+
+      it('teams: unique names among live ones whatever the case, by name', async () => {
+        const { repos } = await makeEmpty();
+        await repos.users.create(user('m'));
+        const t = (id: string, name: string) => ({ id, name, managerId: null, createdBy: null, createdAt: at(0), updatedAt: at(0) });
+        await repos.teams.create(t('t1', 'Marketing'));
+        await repos.teams.create(t('t2', 'Exports'));
+        await expect(repos.teams.create(t('t3', 'MARKETING'))).rejects.toBeInstanceOf(UniqueViolationError);
+        await expect(repos.teams.update('t2', { name: 'marketing', updatedAt: at(1) })).rejects.toBeInstanceOf(UniqueViolationError);
+        expect(await repos.teams.update('t1', { managerId: 'm', updatedAt: at(1) })).toMatchObject({ managerId: 'm', name: 'Marketing' });
+        expect((await repos.teams.listAll()).map((x) => x.id)).toEqual(['t2', 't1']);
+        expect(await repos.teams.softDelete('t1', at(2))).toBe(true);
+        expect(await repos.teams.getById('t1')).toBeNull();
+        await repos.teams.create(t('t4', 'Marketing'));
+      });
+    });
+
     describe('sessions', () => {
       it('create, get by hash, touch, delete, deleteByUser', async () => {
         const { repos } = await makeEmpty();
@@ -213,6 +250,21 @@ export function runRepoContract(name: string, makeEmpty: DataLayerFactory) {
         expect((await repos.activity.list({ filters: { from: '2026-10-02', to: '2026-10-03' } })).rows.map((e) => e.id)).toEqual(['e2']);
         expect((await repos.activity.list({ q: 'SPECIAL' })).rows.map((e) => e.id)).toEqual(['e3']);
         expect((await repos.activity.list({ q: 'asha' })).rows.map((e) => e.id)).toEqual(['e1']);
+      });
+
+      it('visible: entries of limited types only for the given records, or by the given people', async () => {
+        const { repos } = await makeEmpty();
+        await repos.users.create(user('u1'));
+        const e = (id: string, n: number, over: Partial<ActivityEntry>) => repos.activity.append(entry(id, at(n), over));
+        await e('login', 1, {});
+        await e('mine', 2, { entityType: 'request', entityId: 'r1' });
+        await e('other', 3, { entityType: 'request', entityId: 'r2' });
+        await e('bulk', 4, { entityType: 'request', entityId: null });
+        await e('gone', 5, { entityType: 'request', entityId: 'r9', userId: 'u1' });
+        await e('vendor', 6, { entityType: 'vendor', entityId: 'v1' });
+        const ids = async (visible: { types: string[]; ids: string[]; userIds: string[] }) => (await repos.activity.list({ filters: { visible } })).rows.map((x) => x.id);
+        expect(await ids({ types: ['request'], ids: ['r1'], userIds: ['u1'] })).toEqual(['vendor', 'gone', 'mine', 'login']);
+        expect(await ids({ types: ['request'], ids: [], userIds: [] })).toEqual(['vendor', 'login']);
       });
 
       it('purgeBefore removes strictly older entries and reports the count', async () => {
@@ -671,6 +723,18 @@ export function runWorkflowRepoContract(name: string, makeEmpty: DataLayerFactor
         Dispatched: 0,
         Delivered: 0,
       });
+    });
+
+    it('requests: owners, and lists limited to some ids', async () => {
+      const { repos } = await seeded();
+      expect((await repos.requests.owners()).map((r) => r.id).sort()).toEqual(['r1', 'r2', 'r3']);
+      expect((await repos.requests.owners()).find((r) => r.id === 'r1')).toMatchObject({ partyId: 'pa', requestedByUserId: 'u1' });
+      const some = await repos.requests.list({ only: ['r1', 'r3'], q: 'req', pageSize: 1 });
+      expect([some.total, some.rows.map((r) => r.id)]).toEqual([2, ['r3']]);
+      expect((await repos.requests.list({ only: [] })).total).toBe(0);
+      const by = await repos.requests.countByStatus({ only: ['r2'] });
+      expect([by.Pending, by.Approved]).toEqual([0, 1]);
+      expect((await repos.parties.list({ only: ['pb'] })).rows.map((p) => p.id)).toEqual(['pb']);
     });
 
     it('requests: distinct sizes and boards on live lines of live requests', async () => {

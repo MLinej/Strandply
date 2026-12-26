@@ -3,7 +3,7 @@ import { ROLE_KEY_RE } from '../../../domain/access';
 import { policy, requireAuthContext } from '../../../auth/guards';
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../../../auth/password';
 import { SecureRouter } from '../../../auth/secure-router';
-import { USER_STATUSES } from '../../../repos';
+import { USER_STATUSES, VIEW_LEVELS } from '../../../repos';
 import { optionalText, paging, parseJson, parseQuery } from '../../../lib/validate';
 import { actorOf } from '../actor';
 import { idParam } from './params';
@@ -33,6 +33,8 @@ const createBody = z.object({
   department: optionalText(100),
   role: z.string().regex(ROLE_KEY_RE),
   status: z.enum(USER_STATUSES).default('Active'),
+  viewLevel: z.enum(VIEW_LEVELS).default('organisation'),
+  teamId: z.string().max(64).nullish().transform((v) => v || null),
   password,
 });
 
@@ -44,6 +46,8 @@ const updateBody = z.object({
   department: optionalText(100).optional(),
   role: z.string().regex(ROLE_KEY_RE).optional(),
   status: z.enum(USER_STATUSES).optional(),
+  viewLevel: z.enum(VIEW_LEVELS).optional(),
+  teamId: z.string().max(64).nullable().optional(),
   // Blank or missing keeps the current password.
   password: z.union([z.literal(''), password]).nullish(),
 });
@@ -52,13 +56,15 @@ const listQuery = z.object({
   ...paging,
   role: z.string().regex(ROLE_KEY_RE).optional(),
   status: z.enum(USER_STATUSES).optional(),
+  viewLevel: z.enum(VIEW_LEVELS).optional(),
+  teamId: z.string().max(64).optional(),
   sort: z.string().max(30).optional(),
 });
 
 export function userRoutes(r: SecureRouter) {
   r.get('/users', policy.page('users'), async (c) => {
-    const { role, status, ...rest } = parseQuery(c, listQuery);
-    return c.json(await c.var.services.users.list({ ...rest, filters: { role, status } }));
+    const { role, status, viewLevel, teamId, ...rest } = parseQuery(c, listQuery);
+    return c.json(await c.var.services.users.list({ ...rest, filters: { role, status, viewLevel, teamId } }));
   });
 
   r.get('/users/stats', policy.page('users'), async (c) => c.json(await c.var.services.users.stats()));

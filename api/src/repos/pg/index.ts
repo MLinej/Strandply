@@ -12,6 +12,7 @@ import { crmRepos, transportRepos } from './records';
 import { PgConsumptionRepo, PgOpeningStockRepo, PgPurchaseDocumentRepo, PgPurchaseEntryRepo, PgPurchaseOrderRepo, PgPurchaseReturnRepo, PgPurchaseTypeRepo } from './purchase';
 import { PgReclassRepo, PgSkuGroupRepo, PgStockOpeningRepo, PgStockSlipRepo } from './stock';
 import { PgGrnRepo, PgMrnRepo } from './stores';
+import { PgTeamRepo } from './teams';
 import { PgUserRepo } from './users';
 import { PgTncRepo, PgVendorCategoryRepo, PgVendorProductRepo, PgVendorRepo } from './vendors';
 import { PgDispatchRepo, PgNotificationRepo, PgRequestRepo } from './workflow';
@@ -24,6 +25,7 @@ export function createPgDataLayer(sql: Sql): DataLayer {
   const db: Db = () => currentTx.getStore() ?? sql;
   const implemented: Partial<Repos> = {
     users: new PgUserRepo(db),
+    teams: new PgTeamRepo(db),
     sessions: new PgSessionRepo(db),
     rolePermissions: new PgRolePermissionRepo(db),
     activity: new PgActivityRepo(db),

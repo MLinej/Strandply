@@ -13,6 +13,7 @@ import { MemoryRolePermissionRepo } from './role-permissions';
 import { MemorySessionRepo } from './sessions';
 import { MemorySettingsRepo } from './settings';
 import { MemoryStore, type MemoryData } from './store';
+import { MemoryTeamRepo } from './teams';
 import { MemoryUserRepo } from './users';
 import { MemoryConsumptionRepo, MemoryOpeningStockRepo, MemoryPurchaseDocumentRepo, MemoryPurchaseEntryRepo, MemoryPurchaseOrderRepo, MemoryPurchaseReturnRepo, MemoryPurchaseTypeRepo } from './purchase';
 import { MemoryGrnRepo, MemoryMrnRepo } from './stores';
@@ -72,6 +73,7 @@ class MemoryUnitOfWork implements UnitOfWork {
 export function createMemoryDataLayer(store: MemoryStore): DataLayer {
   const repos: Repos = {
     users: new MemoryUserRepo(store),
+    teams: new MemoryTeamRepo(store),
     sessions: new MemorySessionRepo(store),
     rolePermissions: new MemoryRolePermissionRepo(store),
     activity: new MemoryActivityRepo(store),

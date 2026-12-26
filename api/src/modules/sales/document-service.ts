@@ -29,7 +29,7 @@ import {
 import { isoNow, type Clock } from '../../lib/clock';
 import { newId } from '../../lib/crypto';
 import { conflict, HttpError, notFound, validationFailed } from '../../lib/errors';
-import type { DataLayer, ListQuery, Repos } from '../../repos';
+import { unscoped, type DataLayer, type ListQuery, type Repos } from '../../repos';
 import type { ActivityService } from '../sampletrack/activity-service';
 import type { Actor } from '../sampletrack/actor';
 import { badRef, buildOrderLines, nameMap, nextNo, partyTaxType, readSettings, today } from './common';
@@ -42,11 +42,11 @@ const money = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { maximumFr
 const defined = (o: Input) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
 type ListRes<T> = { rows: T[]; total: number; summary: DocSummary };
 
-/** What each invoice line took from an order, by order and line. */
+/** What each invoice line took from an order, by order and line. Counts everyone's invoices, so the balance left is right for a limited user too. */
 async function invoicedBySo(repos: Repos, exceptInvoiceId?: string) {
   const out = new Map<string, { pcs: number; sqm: number }[]>();
   const nos = new Map<string, string[]>();
-  for (const inv of await repos.salesInvoices.listAll()) {
+  for (const inv of await unscoped(() => repos.salesInvoices.listAll())) {
     if (!inv.soId || inv.id === exceptInvoiceId) continue;
     nos.set(inv.soId, [...(nos.get(inv.soId) ?? []), inv.invNo]);
     const arr = out.get(inv.soId) ?? [];
@@ -396,7 +396,7 @@ export class SalesDocumentService {
       const at = isoNow(this.clock);
       await tx.salesOrders.softDelete(id, at);
       if (o.piId) {
-        const pi = await tx.proformas.getById(o.piId);
+        const pi = await unscoped(() => tx.proformas.getById(o.piId!));
         if (pi) await tx.proformas.update(pi.id, { status: 'sent', soId: null, soNo: null, updatedAt: at });
       }
       await this.activity.record(tx, actor, { action: 'Delete', entityType: 'sales_order', entityId: id, details: `Deleted ${o.soNo}${o.piNo ? ` (${o.piNo} reopened)` : ''}` });
@@ -478,7 +478,7 @@ export class SalesDocumentService {
 
   /** The bill-to party's current tax type for the firm, falling back to the order's. */
   private async orderTaxType(tx: Repos, so: SalesOrder) {
-    const bill = so.billToId ? await tx.salesCustomers.getById(so.billToId) : null;
+    const bill = so.billToId ? await unscoped(() => tx.salesCustomers.getById(so.billToId!)) : null;
     return bill ? partyTaxType(bill, so.firm, await readSettings(tx)) : so.taxType;
   }
 
@@ -488,7 +488,7 @@ export class SalesDocumentService {
       const before = await tx.salesInvoices.getById(id);
       if (!before) throw notFound('Sales invoice');
       if (before.approval === 'approved') throw conflict('approved', `${before.invNo} is approved and can no longer be edited`);
-      const so = before.soId ? await tx.salesOrders.getById(before.soId) : null;
+      const so = before.soId ? await unscoped(() => tx.salesOrders.getById(before.soId!)) : null;
       const m = { ...before, ...defined(patch) };
       let lines = before.lines;
       if (patch.lines !== undefined) {

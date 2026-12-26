@@ -28,11 +28,13 @@ import type { ConsumptionEntry, OpeningStock, PurchaseDocument, PurchaseEntry, P
 import type { ActivityEntry } from '../activity';
 import type { RolePermissionsRow } from '../role-permissions';
 import type { Session } from '../sessions';
+import type { Team } from '../teams';
 import type { User } from '../users';
 
 /** Plain-JSON form of the whole store. Seeds, dev.json snapshots and uow rollback all use it. */
 export interface MemoryData {
   users: User[];
+  teams: Team[];
   sessions: Session[];
   rolePermissions: RolePermissionsRow[];
   activity: ActivityEntry[];
@@ -130,6 +132,7 @@ type Row<K extends TableName> = MemoryData[K][number];
 /** The primary key of each table: a field name, or a function for composite keys. */
 const KEYS: { [K in TableName]: (keyof Row<K> & string) | ((row: Row<K>) => string) } = {
   users: 'id',
+  teams: 'id',
   sessions: 'id',
   rolePermissions: 'role',
   activity: 'id',

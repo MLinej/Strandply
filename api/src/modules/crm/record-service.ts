@@ -2,7 +2,7 @@ import { isOpenOpp, quoteTotals, type Campaign, type CrmCustomer, type CrmProduc
 import { isoNow, type Clock } from '../../lib/clock';
 import { newId } from '../../lib/crypto';
 import { conflict, HttpError, notFound } from '../../lib/errors';
-import { UniqueViolationError, type CrmTable, type DataLayer, type ListQuery, type Repos } from '../../repos';
+import { UniqueViolationError, unscoped, type CrmTable, type DataLayer, type ListQuery, type Repos } from '../../repos';
 import type { ActivityService } from '../sampletrack/activity-service';
 import { assertOpenParty, crmIdentity } from '../sampletrack/masters/party-service';
 import type { Actor } from '../sampletrack/actor';
@@ -65,7 +65,7 @@ const lead: KindSpec<Lead> = {
   describe: (l) => `${l.companyName} (${l.stage})`,
   async onDelete(tx, l, ctx) {
     if (!l.customerId) return;
-    const c = await tx.crmCustomers.getById(l.customerId);
+    const c = await unscoped(() => tx.crmCustomers.getById(l.customerId!));
     if (c?.leadId === l.id) await tx.crmCustomers.update(c.id, { leadId: null, updatedAt: ctx.at });
   },
 };
@@ -138,7 +138,7 @@ const followup: KindSpec<Followup> = {
   describe: (f) => `${f.type} on ${f.date}: ${f.status}${f.nextFollowUpDate ? `, next ${f.nextFollowUpDate}` : ''}`,
   /** Logging or completing a follow-up is contact with the customer; its next date becomes the customer's (legacy quickFollowupModal / completeAction). */
   async after(tx, f, before, ctx) {
-    const c = await tx.crmCustomers.getById(f.customerId);
+    const c = await unscoped(() => tx.crmCustomers.getById(f.customerId));
     if (!c) return;
     const patch: Partial<CrmCustomer> = {};
     if (!before || (f.status === 'Completed' && before.status !== 'Completed')) patch.lastContactDate = [c.lastContactDate ?? '', f.status === 'Completed' ? ctx.today : f.date].sort().at(-1)!;
@@ -200,7 +200,7 @@ const quotation: KindSpec<Quotation> = {
 /** Orders won / lost come from an opportunity; their details can be corrected, and deleting one reopens it. */
 const reopen = async (tx: Repos, oppId: string | null, ctx: Ctx) => {
   if (!oppId) return;
-  const o = await tx.crmOpportunities.getById(oppId);
+  const o = await unscoped(() => tx.crmOpportunities.getById(oppId));
   if (o && !isOpenOpp(o.stage)) await tx.crmOpportunities.update(o.id, { stage: 'Negotiation', updatedAt: ctx.at });
 };
 const won: KindSpec<OrderWon> = {

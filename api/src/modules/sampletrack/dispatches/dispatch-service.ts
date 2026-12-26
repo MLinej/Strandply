@@ -17,6 +17,7 @@ import { isoNow, type Clock } from '../../../lib/clock';
 import { newId } from '../../../lib/crypto';
 import { businessToday } from '../../../lib/dates';
 import { writeXlsx, type Column } from '../../../lib/spreadsheet';
+import { unscoped } from '../../../repos';
 import type { DataLayer, DispatchListFilters, DispatchPatch, DispatchRow, ListQuery, Repos } from '../../../repos';
 import type { ActivityService } from '../activity-service';
 import type { Actor } from '../actor';
@@ -323,7 +324,7 @@ export class DispatchService {
   private async syncRequest(tx: Repos, actor: Actor, d: Dispatch, at: string) {
     const rule = REQUEST_SYNC[d.status];
     if (!d.linkedRequestId || !rule) return;
-    const req = await tx.requests.getById(d.linkedRequestId);
+    const req = await unscoped(() => tx.requests.getById(d.linkedRequestId!));
     if (!req) return;
     if (await tx.requests.setStatus(req.id, rule.from, rule.to, at)) {
       await this.activity.record(tx, actor, {

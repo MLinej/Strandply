@@ -11,6 +11,8 @@ export interface ListQuery<F extends object = Record<string, never>> {
   /** 1-based. */
   page?: number;
   pageSize?: number;
+  /** Set by the server only (never read from a request): just these rows, because of the user's view level. */
+  only?: string[];
 }
 
 export interface ListResult<T> {

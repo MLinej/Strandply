@@ -262,7 +262,7 @@ export function OrderForm({ kind, open, doc, onClose, onSaved }: { kind: Kind; o
           </div>
         </div>
         <div className="grid gap-3 sm:grid-cols-4 [&>*]:min-w-0">
-          <Select label="Sales person" placeholder="—" options={opt(s?.salesPersons, f.salesPerson)} value={f.salesPerson} onChange={(e) => set('salesPerson', e.target.value)} />
+          <Select label="Sales person" placeholder="—" options={opt(meta?.salesPeople, f.salesPerson)} value={f.salesPerson} onChange={(e) => set('salesPerson', e.target.value)} />
           <Select label="Payment terms" placeholder="—" options={opt(s?.paymentTerms, f.paymentTerms)} value={f.paymentTerms} onChange={(e) => set('paymentTerms', e.target.value)} />
           <Select label="Delivery terms" placeholder="—" options={opt(s?.deliveryTerms, f.deliveryTerms)} value={f.deliveryTerms} onChange={(e) => set('deliveryTerms', e.target.value)} />
           <Input label="Tax type (from bill-to GSTIN)" value={taxType === 'SG+CG' ? 'SG+CG (intra-state)' : 'IGST (inter-state)'} readOnly />

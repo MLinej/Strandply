@@ -7,7 +7,7 @@ import type { Session, SessionRepo } from '../sessions';
 import type { SettingsRepo } from '../settings';
 import type { ListQuery } from '../types';
 import type { CounterRepo } from '../workflow';
-import { listPage, mapUnique, type Db } from './db';
+import { anyOf, listPage, mapUnique, type Db } from './db';
 
 export class PgSessionRepo implements SessionRepo {
   constructor(private readonly db: Db) {}
@@ -105,6 +105,10 @@ export class PgActivityRepo implements ActivityRepo {
         // A bare YYYY-MM-DD means midnight UTC (every session runs in UTC).
         from: (sql, v) => sql`created_at >= ${String(v)}::timestamptz`,
         to: (sql, v) => sql`created_at < ${String(v)}::timestamptz`,
+        visible: (sql, v) => {
+          const { types, ids, userIds } = v as ActivityFilters['visible'];
+          return sql`(entity_type IS NULL OR NOT ${anyOf(sql, 'entity_type', types)} OR ${anyOf(sql, 'user_id', userIds)} OR ${anyOf(sql, 'entity_id', ids)})`;
+        },
         entityPrefix: (sql, v) => sql`starts_with(coalesce(entity_type, ''), ${String(v)})`,
       },
       tiebreak: ['id'],

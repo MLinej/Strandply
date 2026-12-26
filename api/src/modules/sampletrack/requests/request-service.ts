@@ -16,7 +16,8 @@ import type { DataLayer, ListQuery, NewRow, Repos, RequestPatch } from '../../..
 import type { ActivityService } from '../activity-service';
 import type { Actor } from '../actor';
 import { changedKeys, collectAll } from '../masters/common';
-import { ASSIGNEE_ROLES, assertOpenParty } from '../masters/party-service';
+import { assertOpenParty } from '../masters/party-service';
+import { canBeAssigned } from '../people';
 import type { NotificationService } from '../notification-service';
 import { parseQty } from './qty';
 import type { RequestCreate, RequestLine, RequestUpdateInput } from './validation';
@@ -243,9 +244,9 @@ export class RequestService {
   /** A named requester must be an active marketing/admin/superadmin user (the "marketing person" picker). */
   private async requireRequester(tx: Repos, userId: string) {
     const u = await tx.users.getById(userId);
-    if (!u || u.status !== 'Active' || !ASSIGNEE_ROLES.includes(u.role)) {
+    if (!u || !canBeAssigned(u)) {
       throw validationFailed('Invalid input', [
-        { path: 'requestedByUserId', message: 'Requested by must be an active marketing, admin or super admin user' },
+        { path: 'requestedByUserId', message: 'Requested by must be an active marketing or admin user, or one who sees only their own or their team’s records' },
       ]);
     }
   }

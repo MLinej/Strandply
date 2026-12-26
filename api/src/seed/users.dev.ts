@@ -16,7 +16,7 @@ import type { User } from '../repos';
 
 const at = '2026-10-01T00:00:00.000Z';
 
-const base = { phone: null, createdBy: null, createdAt: at, updatedAt: at, deletedAt: null, status: 'Active' } as const;
+const base = { phone: null, createdBy: null, createdAt: at, updatedAt: at, deletedAt: null, status: 'Active', viewLevel: 'organisation', teamId: null, permissions: null } as const;
 
 export const DEV_USERS: User[] = [
   {
