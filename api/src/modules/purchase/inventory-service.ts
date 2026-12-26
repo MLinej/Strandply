@@ -1,5 +1,6 @@
 // Raw material stock ledger (legacy renderInventory / opening stock module / consumption).
 // Opening + purchases (SPL qty) − returns − consumption = closing, per FY, valued at basic (GST is input credit).
+// Consumption = the lots used by Production's chipping and resin reports, plus what is recorded on the stock page.
 import {
   amountFor,
   fyEnd,
@@ -40,6 +41,8 @@ const parseKey = (key: string): { material: MaterialId; species: string | null }
   const [m, s] = key.split('::') as [MaterialId, string | undefined];
   return { material: m, species: m === 'nilgiri' ? (s ?? 'Unspecified') : null };
 };
+
+type Use = ConsumptionEntry & Pick<ConsumptionEntryView, 'source'>;
 
 /** One stretch of the ledger for a row: opening + purchases − returns − consumption, consumption valued at the average rate. */
 function period(
@@ -121,19 +124,61 @@ export class InventoryService {
   }
 
   /**
+   * Purchase lots used by chipping (wood) and resin reports between two dates, one line per report and ledger row.
+   * Every live report counts, as in the lots Production offers. A lot holding several wood products is shared
+   * between them by weight. A lot whose entry is deleted or a draft isn't in stock, so its use isn't counted either.
+   */
+  private async productionUse(from: string, to: string): Promise<Use[]> {
+    const { prodChipping, prodResin, purchaseEntries } = this.data.repos;
+    const [chips, resins] = await Promise.all([prodChipping.listAll(), prodResin.listAll()]);
+    const docs = [...chips.map((d) => ({ d, kind: 'chipping' as const, lots: d.lots })), ...resins.map((d) => ({ d, kind: 'resin' as const, lots: [d.lot] }))].filter(({ d }) => d.date >= from && d.date <= to);
+    if (!docs.length) return [];
+    const entries = new Map((await purchaseEntries.listBetween('0000-01-01', '9999-12-31')).filter(isPosted).map((e) => [e.id, e]));
+    return docs.flatMap(({ d, kind, lots }) => {
+      const byKey = new Map<string, { qty: number; lotNos: Set<string> }>();
+      for (const l of lots) {
+        const e = entries.get(l.purchaseEntryId);
+        if (!e) continue;
+        const parts = stockParts(e);
+        const total = parts.reduce((s, p) => s + p.qty, 0);
+        for (const p of parts) {
+          const cur = byKey.get(p.key) ?? { qty: 0, lotNos: new Set<string>() };
+          cur.qty += total > 0 ? (l.qty * p.qty) / total : l.qty / parts.length;
+          cur.lotNos.add(l.lotNo);
+          byKey.set(p.key, cur);
+        }
+      }
+      return [...byKey].filter(([, u]) => u.qty > 0).map(([key, u]): Use => ({
+        id: `${d.id}|${key}`,
+        date: d.date,
+        key,
+        qty: u.qty,
+        remarks: `Lot ${[...u.lotNos].join(', ')}`,
+        createdBy: d.createdBy,
+        createdAt: d.createdAt,
+        updatedAt: d.updatedAt,
+        deletedAt: null,
+        source: { kind, docNo: d.docNo },
+      }));
+    });
+  }
+
+  /**
    * The ledger From–To (default: the whole FY). Opening is the stock on the From date: the FY's opening stock plus
    * everything that moved from the FY's start to the day before.
    */
-  private async ledger(fy: string, depth = 0, range?: { from: string; to: string }): Promise<{ rows: LedgerRow[]; opening: OpeningStockView; consumption: ConsumptionEntry[] }> {
+  private async ledger(fy: string, depth = 0, range?: { from: string; to: string }): Promise<{ rows: LedgerRow[]; opening: OpeningStockView; consumption: Use[] }> {
     const fyFrom = fyStart(fy);
     const from = range?.from ?? fyFrom;
     const to = range?.to ?? fyEnd(fy);
-    const [opening, entries, returns, consumption] = await Promise.all([
+    const [opening, entries, returns, recorded, produced] = await Promise.all([
       this.opening(fy, depth),
       this.data.repos.purchaseEntries.listBetween(fyFrom, to),
       this.data.repos.purchaseReturns.listBetween(fyFrom, to),
       this.data.repos.consumption.listBetween(fyFrom, to),
+      this.productionUse(fyFrom, to),
     ]);
+    const consumption = [...recorded.map((c): Use => ({ ...c, source: null })), ...produced].sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt));
     const parts = entries.filter(isPosted).flatMap((e) => stockParts(e).map((p) => ({ ...p, entryId: e.id, date: e.date })));
     const used = [...parts.map((p) => p.key), ...returns.map((r) => ledgerKey(r.material, r.species)), ...opening.items.map((i) => ledgerKey(i.material, i.species)), ...consumption.map((c) => c.key)];
     const before = <T extends { date: string }>(xs: T[]) => xs.filter((x) => x.date < from);
@@ -214,7 +259,7 @@ export class InventoryService {
     const { rows, opening, consumption } = await this.ledger(fy, 0, range);
     const people = await this.data.repos.users.getByIds([...new Set(consumption.map((c) => c.createdBy).filter((x): x is string => !!x))]);
     const views: ConsumptionEntryView[] = consumption
-      .map((c) => ({ ...c, ...parseKey(c.key), createdByName: people.find((u) => u.id === c.createdBy)?.name ?? null }))
+      .map((c) => ({ ...c, qty: round3(c.qty), ...parseKey(c.key), createdByName: people.find((u) => u.id === c.createdBy)?.name ?? null }))
       .reverse();
     return { fy, ...range, opening, rows, ageing: await this.ageing(fy, range.to, rows), consumption: views };
   }
@@ -282,7 +327,7 @@ export class InventoryService {
     return this.opening(fy);
   }
 
-  /** Records material consumed on a day (from the chipping / production report) against a ledger row. */
+  /** Records material consumed on a day that no Production report covers, against a ledger row. */
   async addConsumption(actor: Actor, input: ConsumptionInput): Promise<ConsumptionEntry> {
     const material = input.key.split('::')[0] as MaterialId;
     if (!MATERIAL_BY_ID[material] || (material === 'nilgiri') !== input.key.includes('::') || input.key.endsWith('::')) {

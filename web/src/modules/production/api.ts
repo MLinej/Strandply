@@ -55,7 +55,11 @@ export const prKeys = {
 /** Documents link to each other and feed WIP, lots and the dashboard: writes refresh the module. */
 function useInvalidateAll() {
   const qc = useQueryClient();
-  return () => void qc.invalidateQueries({ queryKey: prKeys.all });
+  return () => {
+    void qc.invalidateQueries({ queryKey: prKeys.all });
+    // Chipping and resin reports use up raw material stock (Purchase).
+    void qc.invalidateQueries({ queryKey: ['pu'] });
+  };
 }
 
 export type Range = { from?: string; to?: string; fy?: string };

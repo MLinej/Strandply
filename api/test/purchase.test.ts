@@ -283,10 +283,14 @@ describe('inventory', () => {
     expect((await call('POST', '/consumption', { date: '2026-09-30', key: 'nilgiri::Eucalyptus', qty: 4000, remarks: 'Chipping' })).status).toBe(201);
     const v = await (await call('GET', '/inventory?fy=2026-27')).json();
     expect(v).toMatchObject({ from: '2026-04-01', to: '2027-03-31' });
-    expect(v.consumption).toEqual([expect.objectContaining({ date: '2026-09-30', key: 'nilgiri::Eucalyptus', material: 'nilgiri', species: 'Eucalyptus', qty: 4000, remarks: 'Chipping', createdByName: 'Admin User' })]);
+    // The fixtures' chipping (5 000 kg of N01) and resin (500 kg of R01) reports count without being entered here.
+    expect(v.consumption).toHaveLength(3);
+    expect(v.consumption[0]).toMatchObject({ date: '2026-09-30', key: 'nilgiri::Eucalyptus', material: 'nilgiri', species: 'Eucalyptus', qty: 4000, remarks: 'Chipping', createdByName: 'Admin User', source: null });
+    expect(v.consumption).toContainEqual(expect.objectContaining({ date: '2026-09-21', key: 'nilgiri::Eucalyptus', qty: 5000, remarks: 'Lot N01', source: { kind: 'chipping', docNo: 'CHR-0001' } }));
+    expect(v.consumption).toContainEqual(expect.objectContaining({ date: '2026-09-21', key: 'resin', qty: 500, remarks: 'Lot R01', source: { kind: 'resin', docNo: 'RC-0001' } }));
     const euc = v.rows.find((r: { key: string }) => r.key === 'nilgiri::Eucalyptus');
     // open 5 000 kg @ ₹7,000/t = ₹35,000; bought 12 730 kg = ₹98,021; returned 1 000 kg @ ₹7,700/t = ₹7,700
-    expect(euc).toMatchObject({ openQty: 5000, openPaise: 3500000, purchQty: 12730, purchPaise: 9802100, returnQty: 1000, returnPaise: 770000, consumeQty: 4000, closingQty: 12730 });
+    expect(euc).toMatchObject({ openQty: 5000, openPaise: 3500000, purchQty: 12730, purchPaise: 9802100, returnQty: 1000, returnPaise: 770000, consumeQty: 9000, closingQty: 7730 });
     expect(euc.avgRatePaise).toBe(Math.round((3500000 + 9802100 - 770000) / 16.73));
     expect(euc.closingPaise).toBe(3500000 + 9802100 - 770000 - euc.consumePaise);
     // Nilgiri rows are the products (or, for older entries, species) in use; no empty rows from the species master.
@@ -303,23 +307,41 @@ describe('inventory', () => {
 
   it('between two dates: opening is the stock on the From date; consumption is counted by its date', async () => {
     const { call } = await admin();
-    // resin: bought 18 250 kg on 2026-09-15.
+    // resin: bought 18 250 kg on 2026-09-15; RC-0001 used 500 kg on 2026-09-21.
     await call('POST', '/consumption', { date: '2026-09-20', key: 'resin', qty: 250 });
     const c = await (await call('POST', '/consumption', { date: '2026-10-05', key: 'resin', qty: 1000 })).json();
     const row = async (q: string) => (await (await call('GET', `/inventory?fy=2026-27${q}`)).json()).rows.find((r: { key: string }) => r.key === 'resin');
     expect(await row('&from=2026-04-01&to=2026-09-14')).toMatchObject({ openQty: 0, purchQty: 0, consumeQty: 0, closingQty: 0 });
-    expect(await row('&from=2026-09-01&to=2026-09-30')).toMatchObject({ openQty: 0, purchQty: 18250, consumeQty: 250, closingQty: 18000, entries: 1 });
-    expect(await row('&from=2026-10-01&to=2026-10-31')).toMatchObject({ openQty: 18000, purchQty: 0, consumeQty: 1000, closingQty: 17000, entries: 0 });
+    expect(await row('&from=2026-09-01&to=2026-09-30')).toMatchObject({ openQty: 0, purchQty: 18250, consumeQty: 750, closingQty: 17500, entries: 1 });
+    expect(await row('&from=2026-10-01&to=2026-10-31')).toMatchObject({ openQty: 17500, purchQty: 0, consumeQty: 1000, closingQty: 16500, entries: 0 });
     const oct = await row('&from=2026-10-01&to=2026-10-31');
-    expect(oct.openPaise).toBe(18000 * 4000); // ₹40/kg basic
+    expect(oct.openPaise).toBe(17500 * 4000); // ₹40/kg basic
     expect((await call('DELETE', `/consumption/${c.id}`)).status).toBe(204);
-    expect(await row('&from=2026-10-01&to=2026-10-31')).toMatchObject({ consumeQty: 0, closingQty: 18000 });
+    expect(await row('&from=2026-10-01&to=2026-10-31')).toMatchObject({ consumeQty: 0, closingQty: 17500 });
     expect((await call('DELETE', `/consumption/${c.id}`)).status).toBe(404);
     // Dates outside the FY, or the wrong way round, are refused.
     expect((await (await call('GET', '/inventory?fy=2026-27&from=2026-03-31')).json()).error.details).toEqual([{ path: 'from', message: 'From date must be in FY 2026-27' }]);
     expect((await (await call('GET', '/inventory?fy=2026-27&from=2026-10-02&to=2026-10-01')).json()).error.details).toEqual([{ path: 'to', message: 'To date is before the From date' }]);
     // Wood consumption names a product.
     expect((await (await call('POST', '/consumption', { date: '2026-10-01', key: 'nilgiri', qty: 1 })).json()).error.details).toEqual([{ path: 'key', message: 'Pick a material (for wood, its product)' }]);
+  });
+
+  it('production reports move the stock: added, edited and deleted; a lot of several products is shared by weight', async () => {
+    const { t, cookie, call } = await admin();
+    const pr = (method: string, path: string, body?: unknown) => t.request(method, `/api/production${path}`, { cookie, body });
+    const used = async () => {
+      const v = await (await call('GET', '/inventory?fy=2026-27')).json();
+      return Object.fromEntries(v.rows.filter((r: { consumeQty: number }) => r.consumeQty).map((r: { key: string; consumeQty: number }) => [r.key, r.consumeQty]));
+    };
+    expect(await used()).toEqual({ 'nilgiri::Eucalyptus': 5000, resin: 500 });
+    const line = (itemName: string, splQty: number) => ({ itemName, invQty: splQty, splQty, ratePaise: 700000 });
+    const e = await (await call('POST', '/entries', { material: 'nilgiri', date: '2026-09-22', vendorName: 'New Wood Co', invoiceNo: 'NW/9', taxType: 'SG+CG', lines: [line('Eucalyptus logs', 3000), line('Poplar logs', 1000)] })).json();
+    const c = await (await pr('POST', '/chipping', { date: '2026-09-25', shift: 'Day', lots: [{ purchaseEntryId: e.id, qty: 1000 }] })).json();
+    expect(await used()).toEqual({ 'nilgiri::Eucalyptus': 5000, 'nilgiri::Eucalyptus logs': 750, 'nilgiri::Poplar logs': 250, resin: 500 });
+    expect((await pr('PATCH', `/chipping/${c.id}`, { lots: [{ purchaseEntryId: e.id, qty: 2000 }] })).status).toBe(200);
+    expect(await used()).toMatchObject({ 'nilgiri::Eucalyptus logs': 1500, 'nilgiri::Poplar logs': 500 });
+    expect((await pr('DELETE', `/chipping/${c.id}`)).status).toBeLessThan(300);
+    expect(await used()).toEqual({ 'nilgiri::Eucalyptus': 5000, resin: 500 });
   });
 
   it('opening stock: submit, approve locks it, unlock reopens it', async () => {
@@ -336,15 +358,15 @@ describe('inventory', () => {
     const { call } = await admin();
     const v = await (await call('GET', '/inventory?fy=2027-28')).json();
     expect(v.opening.source).toBe('carried');
-    expect(v.opening.items.find((i: { material: string }) => i.material === 'resin')).toMatchObject({ qty: 18250, remarks: 'Carried from FY 2026-27 closing' });
-    expect(v.rows.find((r: { key: string }) => r.key === 'resin').openQty).toBe(18250);
+    expect(v.opening.items.find((i: { material: string }) => i.material === 'resin')).toMatchObject({ qty: 17750, remarks: 'Carried from FY 2026-27 closing' });
+    expect(v.rows.find((r: { key: string }) => r.key === 'resin').openQty).toBe(17750);
   });
 
   it('ages closing stock FIFO: what’s left is the newest receipts', async () => {
     const { call } = await admin();
     const v = await (await call('GET', '/inventory?fy=2026-27')).json();
     const resin = v.ageing.find((a: { material: string }) => a.material === 'resin').buckets;
-    expect(resin.find((b: { label: string }) => b.label === '0–30 days').qty).toBe(18250); // received 2026-09-15, clock 2026-10-01
+    expect(resin.find((b: { label: string }) => b.label === '0–30 days').qty).toBe(17750); // received 2026-09-15, clock 2026-10-01
   });
 });
 
@@ -366,7 +388,7 @@ describe('dashboard and reports', () => {
       expect.objectContaining({ entryId: 'pe-1', invoiceRatePaise: 770000, agreedRatePaise: 750000, diffPaise: 20000, impactPaise: 254600 }),
     ]);
     expect(r.vendors[0]).toMatchObject({ vendorName: 'V.K.Industrioes', qtyVariancePct: 0.08 });
-    expect(r.nilgiriYield).toMatchObject({ purchasedQty: 12730, consumedQty: 6365, consumedPct: 50 });
+    expect(r.nilgiriYield).toMatchObject({ purchasedQty: 12730, consumedQty: 11365, consumedPct: 89.3 });
   });
 });
 

@@ -141,7 +141,7 @@ function OpeningDialog({ fy, view, open, onClose }: { fy: string; view: Inventor
 
 const businessToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
 
-/** Records material consumed on a day, from the chipping / production report. Wood is consumed per product. */
+/** Records material consumed on a day that no Production report covers. Wood is consumed per product. */
 function ConsumptionDialog({ view, open, onClose }: { view: InventoryView; open: boolean; onClose: () => void }) {
   const toast = useToast();
   const add = useAddConsumption();
@@ -181,7 +181,7 @@ function ConsumptionDialog({ view, open, onClose }: { view: InventoryView; open:
       open={open}
       onClose={onClose}
       title="Record consumption"
-      description="Material used on a day, from the chipping / production report."
+      description="Only for use that isn’t in Production: chipping and resin consumption reports are counted automatically, so entering them here would count them twice."
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
@@ -397,7 +397,7 @@ export function InventoryPage() {
             </div>
           </Card>
 
-          <Card flush title="Consumption" description={`Recorded ${formatDate(v.from)} to ${formatDate(v.to)}, newest first.`}>
+          <Card flush title="Consumption" description={`${formatDate(v.from)} to ${formatDate(v.to)}, newest first. Production’s chipping and resin reports are counted automatically; change those in Production.`}>
             {v.consumption.length ? (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[720px] text-sm" aria-label="Consumption">
@@ -406,6 +406,7 @@ export function InventoryPage() {
                       <th className="px-3 py-2 text-left">Date</th>
                       <th className="px-3 py-2 text-left">Material</th>
                       <th className="px-3 py-2 text-right">Quantity</th>
+                      <th className="px-3 py-2 text-left">From</th>
                       <th className="px-3 py-2 text-left">Remarks</th>
                       <th className="px-3 py-2 text-left">Recorded by</th>
                       {canDo('edit') && <th className="w-10" />}
@@ -417,11 +418,12 @@ export function InventoryPage() {
                         <td className="px-3 py-1.5 tabular-nums">{formatDate(c.date)}</td>
                         <td className="px-3 py-1.5 font-medium">{rowLabel(c)}</td>
                         <td className="px-3 py-1.5 text-right tabular-nums">{qtyWithUnit(c.material, c.qty)}</td>
+                        <td className="px-3 py-1.5">{c.source ? `${c.source.kind === 'chipping' ? 'Chipping' : 'Resin'} ${c.source.docNo}` : 'Recorded here'}</td>
                         <td className="px-3 py-1.5 text-muted">{c.remarks ?? '—'}</td>
                         <td className="px-3 py-1.5 text-muted">{c.createdByName ?? '—'}</td>
                         {canDo('edit') && (
                           <td className="px-1 py-1">
-                            <Button size="sm" variant="ghost" icon={Trash2} aria-label={`Delete consumption of ${rowLabel(c)} on ${formatDate(c.date)}`} onClick={() => setRemoving(c)} />
+                            {!c.source && <Button size="sm" variant="ghost" icon={Trash2} aria-label={`Delete consumption of ${rowLabel(c)} on ${formatDate(c.date)}`} onClick={() => setRemoving(c)} />}
                           </td>
                         )}
                       </tr>
@@ -430,7 +432,7 @@ export function InventoryPage() {
                 </table>
               </div>
             ) : (
-              <p className="px-4 py-3 text-sm text-muted">No consumption recorded between these dates.</p>
+              <p className="px-4 py-3 text-sm text-muted">No consumption between these dates.</p>
             )}
           </Card>
 

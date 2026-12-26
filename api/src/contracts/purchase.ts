@@ -592,11 +592,11 @@ export interface InventoryView {
   rows: LedgerRow[];
   /** Closing stock age by material (FIFO over the FY's receipts), as of To (or today, if earlier). */
   ageing: { material: MaterialId; buckets: AgeBucket[] }[];
-  /** Consumption recorded From–To, newest first. */
+  /** Consumption From–To, newest first: recorded here, and used by Production's chipping and resin reports. */
   consumption: ConsumptionEntryView[];
 }
 
-/** Material consumed on a day (from the chipping / production report), against one ledger row. */
+/** Material consumed on a day that no Production report covers, against one ledger row. */
 export interface ConsumptionEntry {
   id: string;
   date: string;
@@ -615,6 +615,8 @@ export interface ConsumptionEntryView extends ConsumptionEntry {
   /** Wood: the product. */
   species: string | null;
   createdByName: string | null;
+  /** The Production report it comes from (changed there); null when recorded on the stock page. */
+  source: { kind: 'chipping' | 'resin'; docNo: string } | null;
 }
 
 export interface ConsumptionInput {
