@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { DOCUMENT_TYPES, type DocumentType, type PurchaseDocumentView } from '@contracts/purchase';
 import { useSession } from '@/app/session';
 import { Button, Card, DataTable, EmptyState, Input, MultiSelect, Pagination, Select, type Column, useToast } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { formatDate } from '@/lib/format';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { errorMessage } from '../../samples/ui/errors';
@@ -10,7 +11,7 @@ import { multiParam, useSearchParam, useUrlState } from '../../samples/ui/list-s
 import { PageHeader } from '../../samples/ui/PageHeader';
 import { documentUrl, useDeleteDocument, useDocuments, useUploadDocument } from '../api';
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 25;
 const size = (b: number) => (b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 
 /** Invoices, weighment slips, GRN/MRN, photos (legacy Document Management). */
@@ -18,8 +19,9 @@ export function DocumentsPage() {
   const toast = useToast();
   const { canDo } = useSession();
   const url = useUrlState(['type'] as const);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const [search, setSearch] = useSearchParam(url);
-  const list = useDocuments({ q: url.q || undefined, page: url.page, pageSize: PAGE_SIZE, filters: { type: (url.values.type || undefined) as DocumentType | undefined } });
+  const list = useDocuments({ q: url.q || undefined, page: url.page, pageSize, filters: { type: (url.values.type || undefined) as DocumentType | undefined } });
   const upload = useUploadDocument();
   const remove = useDeleteDocument();
   const [type, setType] = useState<DocumentType>('Invoice');
@@ -110,7 +112,7 @@ export function DocumentsPage() {
         minWidth={900}
         loading={list.isLoading}
         empty={<EmptyState icon={FileText} title="No documents" />}
-        footer={(list.data?.total ?? 0) > PAGE_SIZE && <Pagination page={url.page} pageSize={PAGE_SIZE} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
+        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
       />
       <ConfirmDialog
         open={!!toDelete}

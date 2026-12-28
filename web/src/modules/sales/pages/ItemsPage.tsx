@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { rateSqftOf, sqmFactorOf, type SalesItem } from '@contracts/sales';
 import { useSession } from '@/app/session';
 import { Button, DataTable, EmptyState, Input, MenuItem, MenuSeparator, Modal, MultiSelect, Pagination, Pill, Select, type Column, useToast } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { errorMessage, fieldErrors } from '../../samples/ui/errors';
 import { multiParam, useSearchParam, useUrlState } from '../../samples/ui/list-state';
@@ -110,8 +111,9 @@ export function ItemsPage() {
   const { canDo } = useSession();
   const s = useSalesMeta().data?.settings;
   const url = useUrlState(['brand', 'grade'] as const);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const [search, setSearch] = useSearchParam(url);
-  const list = useItems({ q: url.q || undefined, page: url.page, pageSize: PAGE_SIZE, filters: { brand: url.values.brand || undefined, grade: url.values.grade || undefined } });
+  const list = useItems({ q: url.q || undefined, page: url.page, pageSize, filters: { brand: url.values.brand || undefined, grade: url.values.grade || undefined } });
   const remove = useDeleteRecord('items');
   const [form, setForm] = useState<SalesItem | 'new' | null>(null);
   const [toDelete, setToDelete] = useState<SalesItem | null>(null);
@@ -204,7 +206,7 @@ export function ItemsPage() {
         loading={list.isLoading}
         onRowClick={canDo('edit') ? (i) => setForm(i) : undefined}
         empty={<EmptyState icon={Package} title="No items found" />}
-        footer={(list.data?.total ?? 0) > PAGE_SIZE && <Pagination page={url.page} pageSize={PAGE_SIZE} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
+        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
       />
       <ItemForm open={form !== null} item={form === 'new' ? null : form} onClose={() => setForm(null)} />
       <ConfirmDialog

@@ -159,6 +159,6 @@ export function useSources() {
 }
 export type ExportKind = 'leads' | 'customers' | 'followups' | 'opportunities' | 'quotations' | 'won' | 'lost';
 export const exportCrm = (kind: ExportKind, q: Record<string, string | undefined> = {}) => downloadFile(`${CR}/export/${kind}`, q);
-export function useCrmAudit(query: { q?: string; page?: number }) {
+export function useCrmAudit(query: { q?: string; page?: number; pageSize?: number }) {
   return useQuery({ queryKey: crKeys.other('audit', query), queryFn: ({ signal }) => api<ListResult<ActivityEntryView>>(`${CR}/audit`, { query, signal }), placeholderData: keepPreviousData });
 }

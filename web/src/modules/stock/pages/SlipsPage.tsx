@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import type { SlipType, SlipView } from '@contracts/stock';
 import { useSession } from '@/app/session';
 import { Button, DataTable, EmptyState, Input, MenuItem, MenuSeparator, Modal, Pagination, Tabs, useToast, type Column } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { formatDate } from '@/lib/format';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { DetailList } from '../../samples/ui/DetailList';
@@ -15,7 +16,7 @@ import { SlipForm } from '../components/SlipForm';
 import { printSlip, shareSlip } from '../print';
 import { KindPill, qtyFmt, skuDetail, SLIP_TYPE_LABEL } from '../ui';
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 25;
 type Tab = 'all' | SlipType;
 
 function Leg({ sign, sku, info }: { sign: '−' | '+'; sku: string; info: SlipView['fromInfo'] }) {
@@ -102,10 +103,11 @@ export function SlipsPage() {
   const toast = useToast();
   const { canDo } = useSession();
   const url = useUrlState(['type', 'from', 'to', 'new'] as const);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const [search, setSearch] = useSearchParam(url);
   const tab = (url.values.type || 'all') as Tab;
   const filters = { type: tab === 'all' ? undefined : tab, from: url.values.from || undefined, to: url.values.to || undefined };
-  const list = useSlips({ q: url.q || undefined, page: url.page, pageSize: PAGE_SIZE, filters });
+  const list = useSlips({ q: url.q || undefined, page: url.page, pageSize, filters });
   const remove = useDeleteSlip();
   const [form, setForm] = useState<SlipType | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
@@ -236,7 +238,7 @@ export function SlipsPage() {
         loading={list.isLoading}
         onRowClick={(s) => setViewing(s.id)}
         empty={<EmptyState icon={FileText} title="No slips" description="Create an SIS or SRS to move stock." />}
-        footer={(list.data?.total ?? 0) > PAGE_SIZE && <Pagination page={url.page} pageSize={PAGE_SIZE} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
+        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
       />
       <SlipForm
         type={form}

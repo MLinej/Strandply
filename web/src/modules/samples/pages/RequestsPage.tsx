@@ -18,6 +18,7 @@ import {
   useToast,
   type Column,
 } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { formatDate } from '@/lib/format';
 import { exportRequests, useApproveRequest, useDeleteRequest, useRequest, useRequests } from '../api';
 import { RequestForm } from '../components/RequestForm';
@@ -53,6 +54,7 @@ export function RequestsPage() {
   const navigate = useNavigate();
   const { can, canDo } = useSession();
   const url = useUrlState(['status', 'partyId'] as const);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const tab = (url.values.status || 'All') as Tab;
   const [search, setSearch] = useSearchParam(url);
 
@@ -60,7 +62,7 @@ export function RequestsPage() {
     q: url.q || undefined,
     sort: url.sort || undefined,
     page: url.page,
-    pageSize: PAGE_SIZE,
+    pageSize,
     filters: { status: tab === 'All' ? undefined : tab, partyId: url.values.partyId || undefined },
   };
   const list = useRequests(query);
@@ -259,7 +261,7 @@ export function RequestsPage() {
             }
           />
         }
-        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={PAGE_SIZE} total={list.data!.total} onPageChange={(p) => url.set({ page: p })} />}
+        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(p) => url.set({ page: p })} />}
       />
 
       <RequestForm

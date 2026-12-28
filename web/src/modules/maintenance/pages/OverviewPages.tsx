@@ -4,7 +4,8 @@ import { Link, useNavigate } from 'react-router';
 import type { ActivityEntryView } from '@contracts/admin';
 import type { MaintenanceReportRow } from '@contracts/maintenance';
 import { useSession } from '@/app/session';
-import { Button, Card, DataTable, EmptyState, Input, KpiTile, MenuItem, Modal, Pagination, Pill, Skeleton, useToast, type Column } from '@/components/ui';
+import { Button, Card, DataTable, EmptyState, Input, KpiTile, MenuItem, Modal, Paged, Pagination, Pill, Skeleton, useToast, type Column } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { BarList } from '../../purchase/ui';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { errorMessage, fieldErrors } from '../../samples/ui/errors';
@@ -272,39 +273,43 @@ export function AreasPage() {
 function SplitTable({ title, rows }: { title: string; rows: MaintenanceReportRow[] }) {
   return (
     <Card title={title} flush>
-      <div className="overflow-x-auto">
-      <table className="w-full text-sm" aria-label={title}>
-        <thead className="bg-page text-label font-semibold uppercase tracking-label text-muted">
-          <tr>
-            <th className="px-3 py-1.5 text-left">Name</th>
-            <th className="px-3 py-1.5 text-right">Raised</th>
-            <th className="px-3 py-1.5 text-right">Completed</th>
-            <th className="px-3 py-1.5 text-right">Open</th>
-            <th className="px-3 py-1.5 text-right">Overdue</th>
-            <th className="px-3 py-1.5 text-right">Avg days</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.name} className="border-t border-divider">
-              <td className="px-3 py-1.5">{r.name}</td>
-              <td className="px-3 py-1.5 text-right tabular-nums">{r.raised}</td>
-              <td className="px-3 py-1.5 text-right tabular-nums">{r.completed}</td>
-              <td className="px-3 py-1.5 text-right tabular-nums">{r.open}</td>
-              <td className={`px-3 py-1.5 text-right tabular-nums ${r.overdue ? 'font-semibold text-primary' : ''}`}>{r.overdue}</td>
-              <td className="px-3 py-1.5 text-right tabular-nums">{r.avgDays ?? '—'}</td>
-            </tr>
-          ))}
-          {!rows.length && (
-            <tr>
-              <td colSpan={6} className="px-3 py-3 text-muted">
-                No work orders in this period
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
-      </div>
+      <Paged rows={rows} name={title}>
+        {(page) => (
+          <div className="overflow-x-auto">
+          <table className="w-full text-sm" aria-label={title}>
+            <thead className="bg-page text-label font-semibold uppercase tracking-label text-muted">
+              <tr>
+                <th className="px-3 py-1.5 text-left">Name</th>
+                <th className="px-3 py-1.5 text-right">Raised</th>
+                <th className="px-3 py-1.5 text-right">Completed</th>
+                <th className="px-3 py-1.5 text-right">Open</th>
+                <th className="px-3 py-1.5 text-right">Overdue</th>
+                <th className="px-3 py-1.5 text-right">Avg days</th>
+              </tr>
+            </thead>
+            <tbody>
+              {page.map((r) => (
+                <tr key={r.name} className="border-t border-divider">
+                  <td className="px-3 py-1.5">{r.name}</td>
+                  <td className="px-3 py-1.5 text-right tabular-nums">{r.raised}</td>
+                  <td className="px-3 py-1.5 text-right tabular-nums">{r.completed}</td>
+                  <td className="px-3 py-1.5 text-right tabular-nums">{r.open}</td>
+                  <td className={`px-3 py-1.5 text-right tabular-nums ${r.overdue ? 'font-semibold text-primary' : ''}`}>{r.overdue}</td>
+                  <td className="px-3 py-1.5 text-right tabular-nums">{r.avgDays ?? '—'}</td>
+                </tr>
+              ))}
+              {!rows.length && (
+                <tr>
+                  <td colSpan={6} className="px-3 py-3 text-muted">
+                    No work orders in this period
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+          </div>
+        )}
+      </Paged>
     </Card>
   );
 }
@@ -386,8 +391,9 @@ const AREA: Record<string, string> = { maintenance_work_order: 'Work order', mai
 /** Every maintenance change, note, export and print, newest first. */
 export function AuditPage() {
   const url = useUrlState([] as const);
+  const [pageSize, setPageSize] = usePageSize(50);
   const [search, setSearch] = useSearchParam(url);
-  const list = useMaintenanceAudit({ q: url.q || undefined, page: url.page });
+  const list = useMaintenanceAudit({ q: url.q || undefined, page: url.page, pageSize });
   const columns: Column<ActivityEntryView>[] = [
     { id: 'when', header: 'When', width: '170px', className: 'text-muted tabular-nums', cell: (a) => stamp(a.createdAt) },
     {
@@ -417,7 +423,7 @@ export function AuditPage() {
         minWidth={900}
         loading={list.isLoading}
         empty={<EmptyState icon={History} title="Nothing recorded yet" />}
-        footer={(list.data?.total ?? 0) > 50 && <Pagination page={url.page} pageSize={50} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
+        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
       />
     </div>
   );

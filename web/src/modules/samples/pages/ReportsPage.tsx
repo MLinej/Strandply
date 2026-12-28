@@ -18,7 +18,7 @@ import {
   type ReportTable,
 } from '@contracts/sampletrack';
 import { useSession } from '@/app/session';
-import { Button, Card, EmptyState, Input, KpiTile, MultiSelect, Select, Skeleton, useToast } from '@/components/ui';
+import { Button, Card, EmptyState, Input, KpiTile, MultiSelect, Paged, Select, Skeleton, useToast } from '@/components/ui';
 import { formatAmount, formatDate } from '@/lib/format';
 import { exportReport, useCouriers, useReport } from '../api';
 import { printReport } from '../print/documents';
@@ -77,62 +77,66 @@ function TableView({ t, multiple }: { t: ReportTable; multiple: boolean }) {
       {t.rows.length === 0 ? (
         <EmptyState icon={FileText} title="Nothing in this range" description="Widen the dates or clear the filters." />
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-base">
-            <thead>
-              <tr className="h-row-head border-y border-divider bg-page text-label font-semibold uppercase tracking-label text-muted">
-                {t.columns.map((c) => {
-                  const active = sort?.key === c.key ? sort.dir : null;
-                  return (
-                    <th
-                      key={c.key}
-                      scope="col"
-                      aria-sort={active === 'asc' ? 'ascending' : active === 'desc' ? 'descending' : undefined}
-                      className={clsx('whitespace-nowrap px-3 font-semibold', right(c.type) ? 'text-right' : 'text-left')}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setSort(nextSort(sort, c.key))}
-                        className={clsx('inline-flex items-center gap-1 uppercase tracking-label hover:text-ink', right(c.type) && 'flex-row-reverse', active && 'text-ink')}
-                      >
-                        {c.label}
-                        {active === 'asc' ? (
-                          <ChevronUp size={12} strokeWidth={2} aria-hidden />
-                        ) : active === 'desc' ? (
-                          <ChevronDown size={12} strokeWidth={2} aria-hidden />
-                        ) : (
-                          <ChevronsUpDown size={12} strokeWidth={2} className="text-faint" aria-hidden />
-                        )}
-                      </button>
-                    </th>
-                  );
-                })}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r, i) => (
-                <tr key={i} className="h-row border-b border-divider">
-                  {t.columns.map((c, j) => (
-                    <td key={c.key} className={clsx('whitespace-nowrap px-3 py-1.5', right(c.type) && 'text-right tabular-nums', j === 0 && 'font-medium')}>
-                      {show(r[c.key] ?? null, c.type)}
-                    </td>
+        <Paged rows={rows} name={t.title}>
+          {(page) => (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[640px] text-base">
+                <thead>
+                  <tr className="h-row-head border-y border-divider bg-page text-label font-semibold uppercase tracking-label text-muted">
+                    {t.columns.map((c) => {
+                      const active = sort?.key === c.key ? sort.dir : null;
+                      return (
+                        <th
+                          key={c.key}
+                          scope="col"
+                          aria-sort={active === 'asc' ? 'ascending' : active === 'desc' ? 'descending' : undefined}
+                          className={clsx('whitespace-nowrap px-3 font-semibold', right(c.type) ? 'text-right' : 'text-left')}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setSort(nextSort(sort, c.key))}
+                            className={clsx('inline-flex items-center gap-1 uppercase tracking-label hover:text-ink', right(c.type) && 'flex-row-reverse', active && 'text-ink')}
+                          >
+                            {c.label}
+                            {active === 'asc' ? (
+                              <ChevronUp size={12} strokeWidth={2} aria-hidden />
+                            ) : active === 'desc' ? (
+                              <ChevronDown size={12} strokeWidth={2} aria-hidden />
+                            ) : (
+                              <ChevronsUpDown size={12} strokeWidth={2} className="text-faint" aria-hidden />
+                            )}
+                          </button>
+                        </th>
+                      );
+                    })}
+                  </tr>
+                </thead>
+                <tbody>
+                  {page.map((r, i) => (
+                    <tr key={i} className="h-row border-b border-divider">
+                      {t.columns.map((c, j) => (
+                        <td key={c.key} className={clsx('whitespace-nowrap px-3 py-1.5', right(c.type) && 'text-right tabular-nums', j === 0 && 'font-medium')}>
+                          {show(r[c.key] ?? null, c.type)}
+                        </td>
+                      ))}
+                    </tr>
                   ))}
-                </tr>
-              ))}
-            </tbody>
-            {t.totals && (
-              <tfoot>
-                <tr className="h-row bg-page font-semibold">
-                  {t.columns.map((c) => (
-                    <td key={c.key} className={clsx('px-3', right(c.type) && 'text-right tabular-nums')}>
-                      {t.totals![c.key] === undefined ? '' : show(t.totals![c.key] ?? null, c.type)}
-                    </td>
-                  ))}
-                </tr>
-              </tfoot>
-            )}
-          </table>
-        </div>
+                </tbody>
+                {t.totals && (
+                  <tfoot>
+                    <tr className="h-row bg-page font-semibold">
+                      {t.columns.map((c) => (
+                        <td key={c.key} className={clsx('px-3', right(c.type) && 'text-right tabular-nums')}>
+                          {t.totals![c.key] === undefined ? '' : show(t.totals![c.key] ?? null, c.type)}
+                        </td>
+                      ))}
+                    </tr>
+                  </tfoot>
+                )}
+              </table>
+            </div>
+          )}
+        </Paged>
       )}
     </Card>
   );

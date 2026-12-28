@@ -3,6 +3,7 @@ import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { DOC_KINDS, WF_STATES, type DocKind, type WfState } from '@contracts/production';
 import { useSession } from '@/app/session';
 import { Button, DataTable, EmptyState, Input, MenuItem, MenuSeparator, Modal, Pagination, Tabs, useToast, type Column } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { formatDate } from '@/lib/format';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { errorMessage } from '../../samples/ui/errors';
@@ -14,7 +15,7 @@ import { printDoc } from '../print';
 import { FySelect, Trail, WfPill, wfLabel } from '../ui';
 import { WorkflowActions } from './Workflow';
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 25;
 type Tab = 'all' | WfState;
 
 export interface FormProps<V> {
@@ -113,10 +114,11 @@ export function DocRegister<K extends DocKind>({ kind, title, description, newLa
   const toast = useToast();
   const { canDo } = useSession();
   const url = useUrlState(['wf', 'fy', 'from', 'to', 'new'] as const);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const [search, setSearch] = useSearchParam(url);
   const tab = (url.values.wf || 'all') as Tab;
   const filters = { wfState: tab === 'all' ? undefined : tab, fy: url.values.fy || undefined, from: url.values.from || undefined, to: url.values.to || undefined };
-  const list = useDocs(kind, { q: url.q || undefined, page: url.page, pageSize: PAGE_SIZE, filters });
+  const list = useDocs(kind, { q: url.q || undefined, page: url.page, pageSize, filters });
   const remove = useDeleteDoc(kind);
   const [form, setForm] = useState<ViewByKind[K] | 'new' | null>(null);
   const [viewing, setViewing] = useState<string | null>(url.open);
@@ -229,7 +231,7 @@ export function DocRegister<K extends DocKind>({ kind, title, description, newLa
         loading={list.isLoading}
         onRowClick={(d) => setViewing((d as Doc).id)}
         empty={<EmptyState icon={FileText} title="Nothing here yet" />}
-        footer={(list.data?.total ?? 0) > PAGE_SIZE && <Pagination page={url.page} pageSize={PAGE_SIZE} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
+        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
       />
       <Form
         open={form !== null}

@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { PI_STATUS_LABEL, PI_STATUSES, type PiStatus, type ProformaView } from '@contracts/sales';
 import { useSession } from '@/app/session';
 import { Button, DataTable, EmptyState, KpiTile, MenuItem, MenuSeparator, Modal, Pagination, Select, Tabs, useToast, type Column } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { formatDate } from '@/lib/format';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { DetailList } from '../../samples/ui/DetailList';
@@ -18,7 +19,7 @@ import { RegisterFilters, useRegister } from '../components/RegisterFilters';
 import { printSalesDoc } from '../print';
 import { FirmPill, inr, lakh, PiPill, TotalsBlock, useShowFirm } from '../ui';
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 25;
 const SORTS: [string, string][] = [
   ['-date', 'Newest first'],
   ['date', 'Oldest first'],
@@ -120,7 +121,8 @@ export function ProformaPage() {
   const toast = useToast();
   const { canDo } = useSession();
   const showFirm = useShowFirm();
-  const { url, query, firm } = useRegister(PAGE_SIZE);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
+  const { url, query, firm } = useRegister(pageSize);
   const tab = (url.values.status || 'all') as 'all' | PiStatus;
   const list = useDocList('proformas', query);
   const sum = list.data?.summary;
@@ -253,7 +255,7 @@ export function ProformaPage() {
         loading={list.isLoading}
         onRowClick={(p) => setViewing(p.id)}
         empty={<EmptyState icon={FileText} title="No proforma invoices" description="Create one to quote a party; confirm it into a sales order when they accept." />}
-        footer={(list.data?.total ?? 0) > PAGE_SIZE && <Pagination page={url.page} pageSize={PAGE_SIZE} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
+        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
       />
       <OrderForm
         kind="proformas"

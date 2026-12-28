@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router';
 import { mattStatus, PRODUCTS, SHIFTS, type MattBatchView, type Product, type Shift } from '@contracts/production';
 import { useSession } from '@/app/session';
 import { Button, Card, DataTable, EmptyState, Input, KpiTile, MenuItem, MenuSeparator, Modal, Pagination, Pill, Select, Textarea, useToast, type Column } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { formatDate } from '@/lib/format';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { errorMessage, fieldErrors } from '../../samples/ui/errors';
@@ -14,7 +15,7 @@ import { useMattAction, useMattBatch, useMattBatches, useProductionMeta, useSave
 import { printMatt } from '../print';
 import { FySelect, MattPill, stamp } from '../ui';
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 25;
 
 type Form = { date: string; shift: Shift; product: Product | ''; size: string; thickness: string; operator: string; setpoint: string; band: string; targetQty: string; remarks: string };
 
@@ -384,8 +385,9 @@ export function MattPage() {
   const navigate = useNavigate();
   const { canDo } = useSession();
   const url = useUrlState(['batch', 'status', 'fy'] as const);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const [search, setSearch] = useSearchParam(url);
-  const list = useMattBatches({ q: url.q || undefined, page: url.page, pageSize: PAGE_SIZE, filters: { status: (url.values.status || undefined) as 'open' | 'closed' | undefined, fy: url.values.fy || undefined } });
+  const list = useMattBatches({ q: url.q || undefined, page: url.page, pageSize, filters: { status: (url.values.status || undefined) as 'open' | 'closed' | undefined, fy: url.values.fy || undefined } });
   const act = useMattAction();
   const [form, setForm] = useState<MattBatchView | 'new' | null>(null);
   const [toDelete, setToDelete] = useState<MattBatchView | null>(null);
@@ -474,7 +476,7 @@ export function MattPage() {
         loading={list.isLoading}
         onRowClick={openBatch}
         empty={<EmptyState icon={Scale} title="No matt batches" />}
-        footer={(list.data?.total ?? 0) > PAGE_SIZE && <Pagination page={url.page} pageSize={PAGE_SIZE} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
+        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
       />
       <BatchForm
         open={form !== null}

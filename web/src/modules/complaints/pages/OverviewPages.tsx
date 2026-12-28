@@ -4,7 +4,8 @@ import { Link, useNavigate } from 'react-router';
 import type { ActivityEntryView } from '@contracts/admin';
 import type { CpRecipient, PartyRow } from '@contracts/complaints';
 import { useSession } from '@/app/session';
-import { Button, Card, DataTable, EmptyState, Input, KpiTile, MenuItem, Modal, Pagination, Pill, Select, Skeleton, useToast, type Column } from '@/components/ui';
+import { Button, Card, DataTable, EmptyState, Input, KpiTile, MenuItem, Modal, Paged, Pagination, Pill, Select, Skeleton, useToast, type Column } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { BarList } from '../../purchase/ui';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { errorMessage, fieldErrors } from '../../samples/ui/errors';
@@ -76,33 +77,37 @@ export function DashboardPage() {
 function SplitTable({ title, rows, first }: { title: string; rows: PartyRow[]; first: string }) {
   return (
     <Card title={title} flush>
-      <table className="w-full text-sm" aria-label={title}>
-        <thead className="bg-page text-label font-semibold uppercase tracking-label text-muted">
-          <tr>
-            <th className="px-3 py-1.5 text-left">{first}</th>
-            <th className="px-3 py-1.5 text-right">Total</th>
-            <th className="px-3 py-1.5 text-right">Open</th>
-            <th className="px-3 py-1.5 text-right">Resolved</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.name} className="border-t border-divider">
-              <td className="px-3 py-1.5 font-medium">{r.name}</td>
-              <td className="px-3 py-1.5 text-right tabular-nums">{r.total}</td>
-              <td className="px-3 py-1.5 text-right tabular-nums text-amber">{r.open}</td>
-              <td className="px-3 py-1.5 text-right tabular-nums text-green">{r.resolved}</td>
-            </tr>
-          ))}
-          {!rows.length && (
-            <tr>
-              <td colSpan={4} className="px-3 py-3 text-muted">
-                No data for the selected period
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
+      <Paged rows={rows} name={title}>
+        {(page) => (
+          <table className="w-full text-sm" aria-label={title}>
+            <thead className="bg-page text-label font-semibold uppercase tracking-label text-muted">
+              <tr>
+                <th className="px-3 py-1.5 text-left">{first}</th>
+                <th className="px-3 py-1.5 text-right">Total</th>
+                <th className="px-3 py-1.5 text-right">Open</th>
+                <th className="px-3 py-1.5 text-right">Resolved</th>
+              </tr>
+            </thead>
+            <tbody>
+              {page.map((r) => (
+                <tr key={r.name} className="border-t border-divider">
+                  <td className="px-3 py-1.5 font-medium">{r.name}</td>
+                  <td className="px-3 py-1.5 text-right tabular-nums">{r.total}</td>
+                  <td className="px-3 py-1.5 text-right tabular-nums text-amber">{r.open}</td>
+                  <td className="px-3 py-1.5 text-right tabular-nums text-green">{r.resolved}</td>
+                </tr>
+              ))}
+              {!rows.length && (
+                <tr>
+                  <td colSpan={4} className="px-3 py-3 text-muted">
+                    No data for the selected period
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        )}
+      </Paged>
     </Card>
   );
 }
@@ -147,24 +152,28 @@ export function ReportsPage() {
           <div className="grid gap-3.5 lg:grid-cols-2">
             <SplitTable title="Party-wise complaints" rows={r.byParty} first="Customer" />
             <Card title="Issue-wise complaints" flush>
-              <table className="w-full text-sm" aria-label="Issue-wise complaints">
-                <thead className="bg-page text-label font-semibold uppercase tracking-label text-muted">
-                  <tr>
-                    <th className="px-3 py-1.5 text-left">Category</th>
-                    <th className="px-3 py-1.5 text-right">Count</th>
-                    <th className="px-3 py-1.5 text-right">Share</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {r.byCategory.map((x) => (
-                    <tr key={x.name} className="border-t border-divider">
-                      <td className="px-3 py-1.5 font-medium">{x.name}</td>
-                      <td className="px-3 py-1.5 text-right tabular-nums">{x.value}</td>
-                      <td className="px-3 py-1.5 text-right tabular-nums">{x.share.toFixed(1)}%</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <Paged rows={r.byCategory} name="Issue-wise complaints">
+                {(page) => (
+                  <table className="w-full text-sm" aria-label="Issue-wise complaints">
+                    <thead className="bg-page text-label font-semibold uppercase tracking-label text-muted">
+                      <tr>
+                        <th className="px-3 py-1.5 text-left">Category</th>
+                        <th className="px-3 py-1.5 text-right">Count</th>
+                        <th className="px-3 py-1.5 text-right">Share</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {page.map((x) => (
+                        <tr key={x.name} className="border-t border-divider">
+                          <td className="px-3 py-1.5 font-medium">{x.name}</td>
+                          <td className="px-3 py-1.5 text-right tabular-nums">{x.value}</td>
+                          <td className="px-3 py-1.5 text-right tabular-nums">{x.share.toFixed(1)}%</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </Paged>
             </Card>
             <SplitTable title="Salesman-wise" rows={r.bySalesman} first="Salesman" />
             <Card title="Material-wise">
@@ -304,8 +313,9 @@ const AREA: Record<string, string> = { complaint: 'Complaint', complaint_recipie
 /** Every complaint change, comment, export and print, newest first. */
 export function AuditPage() {
   const url = useUrlState([] as const);
+  const [pageSize, setPageSize] = usePageSize(50);
   const [search, setSearch] = useSearchParam(url);
-  const list = useComplaintsAudit({ q: url.q || undefined, page: url.page });
+  const list = useComplaintsAudit({ q: url.q || undefined, page: url.page, pageSize });
   const columns: Column<ActivityEntryView>[] = [
     { id: 'when', header: 'When', width: '170px', className: 'text-muted tabular-nums', cell: (a) => stamp(a.createdAt) },
     {
@@ -335,7 +345,7 @@ export function AuditPage() {
         minWidth={900}
         loading={list.isLoading}
         empty={<EmptyState icon={History} title="Nothing recorded yet" />}
-        footer={(list.data?.total ?? 0) > 50 && <Pagination page={url.page} pageSize={50} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
+        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
       />
     </div>
   );

@@ -199,7 +199,7 @@ export function useStockDashboard(query: Range) {
 export type ExportKind = 'slips' | 'stock' | 'sku-ledger' | 'dept-ledger' | 'movements';
 export const exportStock = (kind: ExportKind, query: Record<string, string | undefined> = {}) => downloadFile(`${SK}/export`, { kind, ...query });
 
-export function useStockAudit(query: { q?: string; page?: number }) {
+export function useStockAudit(query: { q?: string; page?: number; pageSize?: number }) {
   return useQuery({
     queryKey: skKeys.audit(query),
     queryFn: ({ signal }) => api<ListResult<ActivityEntryView>>(`${SK}/audit`, { query, signal }),

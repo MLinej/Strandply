@@ -4,7 +4,8 @@ import { Link } from 'react-router';
 import type { ActivityEntryView } from '@contracts/admin';
 import type { CampaignView, CrmProduct, Salesperson, SalespersonView } from '@contracts/crm';
 import { useSession } from '@/app/session';
-import { Button, Card, DataTable, EmptyState, Input, KpiTile, MultiSelect, Pagination, Pill, Skeleton, type Column, useToast } from '@/components/ui';
+import { Button, Card, DataTable, EmptyState, Input, KpiTile, MultiSelect, Paged, Pagination, Pill, Skeleton, type Column, useToast } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { errorMessage } from '../../samples/ui/errors';
 import { multiParam, useSearchParam, useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
@@ -275,26 +276,30 @@ export function ReportsPage() {
             <BarList rows={bars(r.cities)} format={String} empty="No leads" />
           </Card>
           <Card title="Salesperson results">
-            <table className="w-full text-sm" aria-label="Salesperson results">
-              <thead className="bg-page text-label font-semibold uppercase tracking-label text-muted">
-                <tr>
-                  <th className="px-3 py-1.5 text-left">Salesperson</th>
-                  <th className="px-3 py-1.5 text-right">Won</th>
-                  <th className="px-3 py-1.5 text-right">Lost</th>
-                  <th className="px-3 py-1.5 text-right">Won value</th>
-                </tr>
-              </thead>
-              <tbody>
-                {r.salespeople.map((p) => (
-                  <tr key={p.name} className="border-t border-divider">
-                    <td className="px-3 py-1.5">{p.name}</td>
-                    <td className="px-3 py-1.5 text-right tabular-nums">{p.won}</td>
-                    <td className="px-3 py-1.5 text-right tabular-nums">{p.lost}</td>
-                    <td className="px-3 py-1.5 text-right tabular-nums">{inr(p.wonPaise)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <Paged rows={r.salespeople} name="Salesperson results">
+              {(page) => (
+                <table className="w-full text-sm" aria-label="Salesperson results">
+                  <thead className="bg-page text-label font-semibold uppercase tracking-label text-muted">
+                    <tr>
+                      <th className="px-3 py-1.5 text-left">Salesperson</th>
+                      <th className="px-3 py-1.5 text-right">Won</th>
+                      <th className="px-3 py-1.5 text-right">Lost</th>
+                      <th className="px-3 py-1.5 text-right">Won value</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {page.map((p) => (
+                      <tr key={p.name} className="border-t border-divider">
+                        <td className="px-3 py-1.5">{p.name}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums">{p.won}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums">{p.lost}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums">{inr(p.wonPaise)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </Paged>
           </Card>
           <Card title="Open lead ageing">
             <BarList rows={bars(r.ageing)} format={String} />
@@ -331,8 +336,9 @@ const AREA: Record<string, string> = { crm_lead: 'Lead', crm_customer: 'Customer
 /** Every CRM change, import, export and print, newest first (legacy audit trail). */
 export function AuditPage() {
   const url = useUrlState([] as const);
+  const [pageSize, setPageSize] = usePageSize(50);
   const [search, setSearch] = useSearchParam(url);
-  const list = useCrmAudit({ q: url.q || undefined, page: url.page });
+  const list = useCrmAudit({ q: url.q || undefined, page: url.page, pageSize });
   const columns: Column<ActivityEntryView>[] = [
     { id: 'when', header: 'When', width: '170px', className: 'text-muted tabular-nums', cell: (a) => stamp(a.createdAt) },
     {
@@ -362,7 +368,7 @@ export function AuditPage() {
         minWidth={900}
         loading={list.isLoading}
         empty={<EmptyState icon={History} title="Nothing recorded yet" />}
-        footer={(list.data?.total ?? 0) > 50 && <Pagination page={url.page} pageSize={50} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
+        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
       />
     </div>
   );

@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router';
 import { MRN_STATUSES, STORE_MATERIALS, type MrnStatus, type MrnView, type StoreMaterial } from '@contracts/stores';
 import { useSession } from '@/app/session';
 import { Button, DataTable, EmptyState, Input, MenuItem, MenuSeparator, MultiSelect, Pagination, type Column, useToast } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { errorMessage } from '../../samples/ui/errors';
 import { multiParam, useSearchParam, useUrlState } from '../../samples/ui/list-state';
@@ -15,7 +16,7 @@ import { MrnForm } from '../components/MrnForm';
 import { printMrn } from '../print';
 import { DaysPill, dateTime, itemsSummary, MrnStatusPill, qtySummary } from '../ui';
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 25;
 const STATUS_LABEL: Record<MrnStatus, string> = { pending_grn: 'Pending GRN', grn_created: 'GRN created' };
 
 /** Gate entry register (legacy MRN form + MRN register). */
@@ -24,6 +25,7 @@ export function GatePage() {
   const navigate = useNavigate();
   const { canDo, can } = useSession();
   const url = useUrlState(['material', 'status', 'from', 'to'] as const);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const [search, setSearch] = useSearchParam(url);
   const filters = {
     material: (url.values.material || undefined) as StoreMaterial | undefined,
@@ -31,7 +33,7 @@ export function GatePage() {
     from: url.values.from || undefined,
     to: url.values.to || undefined,
   };
-  const list = useMrns({ q: url.q || undefined, page: url.page, pageSize: PAGE_SIZE, filters });
+  const list = useMrns({ q: url.q || undefined, page: url.page, pageSize, filters });
   const remove = useDeleteMrn();
   const [form, setForm] = useState<MrnView | 'new' | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
@@ -177,7 +179,7 @@ export function GatePage() {
         loading={list.isLoading}
         onRowClick={(m) => setViewing(m.id)}
         empty={<EmptyState icon={Truck} title={anyFilter ? 'No gate entries match' : 'No gate entries yet'} />}
-        footer={(list.data?.total ?? 0) > PAGE_SIZE && <Pagination page={url.page} pageSize={PAGE_SIZE} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
+        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
       />
       <MrnForm open={form !== null} mrn={form === 'new' ? null : form} onClose={() => setForm(null)} />
       <MrnDetail

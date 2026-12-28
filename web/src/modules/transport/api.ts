@@ -158,6 +158,6 @@ export function useTransportReports(range: Range) {
   return useQuery({ queryKey: trKeys.other('reports', range), queryFn: ({ signal }) => api<TransportReports>(`${TR}/reports`, { query: range, signal }), placeholderData: keepPreviousData });
 }
 export const exportTransport = (kind: 'transporters' | 'inquiries' | 'orders', q: Range = {}) => downloadFile(`${TR}/export/${kind}`, q);
-export function useTransportAudit(query: { q?: string; page?: number }) {
+export function useTransportAudit(query: { q?: string; page?: number; pageSize?: number }) {
   return useQuery({ queryKey: trKeys.other('audit', query), queryFn: ({ signal }) => api<ListResult<ActivityEntryView>>(`${TR}/audit`, { query, signal }), placeholderData: keepPreviousData });
 }

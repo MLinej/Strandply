@@ -94,6 +94,6 @@ export function useRemoveInvoice() {
 export const invoiceUrl = (id: string) => `/api${EL}/bills/${id}/invoice`;
 
 export const exportElectricity = (kind: 'readings' | 'daily' | 'bills', range: Range = {}) => downloadFile(`${EL}/export/${kind}`, range);
-export function useElectricityAudit(query: { q?: string; page?: number }) {
+export function useElectricityAudit(query: { q?: string; page?: number; pageSize?: number }) {
   return useQuery({ queryKey: elKeys.other('audit', query), queryFn: ({ signal }) => api<ListResult<ActivityEntryView>>(`${EL}/audit`, { query, signal }), placeholderData: keepPreviousData });
 }

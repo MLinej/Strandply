@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router';
 import { isOpenSo, SO_STATUS_LABEL, SO_STATUSES, type SalesOrderView, type SoStatus } from '@contracts/sales';
 import { useSession } from '@/app/session';
 import { Button, DataTable, EmptyState, KpiTile, MenuItem, MenuSeparator, Modal, Pagination, Select, Tabs, useToast, type Column } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { formatDate } from '@/lib/format';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { DetailList } from '../../samples/ui/DetailList';
@@ -19,7 +20,7 @@ import { RegisterFilters, useRegister } from '../components/RegisterFilters';
 import { printSalesDoc } from '../print';
 import { FirmPill, inr, lakh, qtyFmt, SoPill, TotalsBlock, useShowFirm } from '../ui';
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 25;
 const SORTS: [string, string][] = [
   ['-date', 'Newest first'],
   ['date', 'Oldest first'],
@@ -125,7 +126,8 @@ export function OrdersPage() {
   const navigate = useNavigate();
   const { canDo } = useSession();
   const showFirm = useShowFirm();
-  const { url, query, firm } = useRegister(PAGE_SIZE);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
+  const { url, query, firm } = useRegister(pageSize);
   const tab = (url.values.status || 'all') as 'all' | SoStatus;
   const list = useDocList('orders', query);
   const sum = list.data?.summary;
@@ -267,7 +269,7 @@ export function OrdersPage() {
         loading={list.isLoading}
         onRowClick={(o) => setViewing(o.id)}
         empty={<EmptyState icon={ClipboardList} title="No sales orders" description={canDo('edit') ? 'Create one, or confirm a proforma invoice.' : undefined} />}
-        footer={(list.data?.total ?? 0) > PAGE_SIZE && <Pagination page={url.page} pageSize={PAGE_SIZE} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
+        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
       />
       <OrderForm
         kind="orders"

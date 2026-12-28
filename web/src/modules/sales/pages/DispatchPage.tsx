@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import type { DispatchRow } from '@contracts/sales';
 import { useSession } from '@/app/session';
 import { Button, Card, DataTable, EmptyState, Input, KpiTile, Pagination, type Column } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { formatDate } from '@/lib/format';
 import { errorMessage } from '../../samples/ui/errors';
 import { useSearchParam, useUrlState } from '../../samples/ui/list-state';
@@ -14,7 +15,7 @@ import { DispatchForm } from '../components/DispatchForm';
 import { FirmPill, inr, useShowFirm } from '../ui';
 import { useToast } from '@/components/ui';
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 25;
 
 /** Dispatch Register (legacy dispatch_register): orders with a dispatch date or vehicle, with vehicle and transporter totals. */
 export function DispatchPage() {
@@ -23,8 +24,9 @@ export function DispatchPage() {
   const showFirm = useShowFirm();
   const firm = useFirmFilter();
   const url = useUrlState(['from', 'to'] as const);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const [search, setSearch] = useSearchParam(url);
-  const reg = useDispatchRegister({ firm, q: url.q || undefined, from: url.values.from || undefined, to: url.values.to || undefined, page: url.page, pageSize: PAGE_SIZE }).data;
+  const reg = useDispatchRegister({ firm, q: url.q || undefined, from: url.values.from || undefined, to: url.values.to || undefined, page: url.page, pageSize }).data;
   const [editing, setEditing] = useState<DispatchRow | null>(null);
 
   const columns: Column<DispatchRow>[] = [
@@ -96,7 +98,7 @@ export function DispatchPage() {
         loading={!reg}
         onRowClick={canDo('edit') ? (r) => setEditing(r) : undefined}
         empty={<EmptyState icon={Truck} title="No dispatches recorded" description="Vehicle and transporter details are added on the sales order." />}
-        footer={(reg?.total ?? 0) > PAGE_SIZE && <Pagination page={url.page} pageSize={PAGE_SIZE} total={reg!.total} onPageChange={(n) => url.set({ page: n })} />}
+        footer={(reg?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={reg!.total} onPageChange={(n) => url.set({ page: n })} />}
       />
       <div className="grid gap-3.5 lg:grid-cols-2">
         <Card title="Dispatches by vehicle">

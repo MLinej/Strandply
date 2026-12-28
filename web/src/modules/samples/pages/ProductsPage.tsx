@@ -2,7 +2,8 @@ import { Download, FileSpreadsheet, Package, Pencil, Plus, Search, Trash2, Uploa
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { BOARD_TYPES, STOCK_STATUSES, type ImportReport, type Product, type ProductInput, type StockStatus } from '@contracts/sampletrack';
 import { useSession } from '@/app/session';
-import { Button, DataTable, EmptyState, Input, KpiTile, MenuItem, MenuSeparator, Modal, MultiSelect, Pagination, Pill, Select, StatusPill, type Column, useToast } from '@/components/ui';
+import { Button, DataTable, EmptyState, Input, KpiTile, MenuItem, MenuSeparator, Modal, MultiSelect, Paged, Pagination, Pill, Select, StatusPill, type Column, useToast } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { formatAmount } from '@/lib/format';
 import {
   downloadProductTemplate,
@@ -208,31 +209,35 @@ function ImportDialog({ open, onClose }: { open: boolean; onClose: () => void })
               <span className="text-caption text-faint">{report.totals.rows} rows read</span>
             </div>
             {unmapped.length > 0 && <p className="text-meta text-muted">No column found for: {unmapped.join(', ')}. Defaults are used.</p>}
-            <div className="max-h-80 overflow-y-auto rounded border border-border">
-              <table className="w-full text-base">
-                <thead className="sticky top-0 bg-page">
-                  <tr className="h-row-head text-left text-label font-semibold uppercase tracking-label text-muted">
-                    <th className="px-3 font-semibold">Row</th>
-                    <th className="px-3 font-semibold">Code</th>
-                    <th className="px-3 font-semibold">Name</th>
-                    <th className="px-3 font-semibold">Result</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {report.rows.map((r) => (
-                    <tr key={r.row} className="border-t border-divider align-top">
-                      <td className="px-3 py-1.5 text-faint">{r.row}</td>
-                      <td className="px-3 py-1.5 font-mono text-sm">{r.product?.code ?? '—'}</td>
-                      <td className="px-3 py-1.5">{r.product?.name ?? '—'}</td>
-                      <td className="px-3 py-1.5">
-                        <Pill tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</Pill>
-                        {r.reason && <span className="ml-2 text-meta text-muted">{r.reason}</span>}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <Paged rows={report.rows} name="Import preview">
+              {(page) => (
+                <div className="max-h-80 overflow-y-auto rounded border border-border">
+                  <table className="w-full text-base">
+                    <thead className="sticky top-0 bg-page">
+                      <tr className="h-row-head text-left text-label font-semibold uppercase tracking-label text-muted">
+                        <th className="px-3 font-semibold">Row</th>
+                        <th className="px-3 font-semibold">Code</th>
+                        <th className="px-3 font-semibold">Name</th>
+                        <th className="px-3 font-semibold">Result</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {page.map((r) => (
+                        <tr key={r.row} className="border-t border-divider align-top">
+                          <td className="px-3 py-1.5 text-faint">{r.row}</td>
+                          <td className="px-3 py-1.5 font-mono text-sm">{r.product?.code ?? '—'}</td>
+                          <td className="px-3 py-1.5">{r.product?.name ?? '—'}</td>
+                          <td className="px-3 py-1.5">
+                            <Pill tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</Pill>
+                            {r.reason && <span className="ml-2 text-meta text-muted">{r.reason}</span>}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Paged>
           </>
         )}
       </div>
@@ -245,12 +250,13 @@ export function ProductsPage() {
   const toast = useToast();
   const { canDo } = useSession();
   const url = useUrlState(['boardType', 'stockStatus'] as const);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const [search, setSearch] = useSearchParam(url);
   const query = {
     q: url.q || undefined,
     sort: url.sort || undefined,
     page: url.page,
-    pageSize: PAGE_SIZE,
+    pageSize,
     filters: { boardType: url.values.boardType || undefined, stockStatus: (url.values.stockStatus || undefined) as StockStatus | undefined },
   };
   const list = useProducts(query);
@@ -378,7 +384,7 @@ export function ProductsPage() {
         manualSort
         onRowClick={canEdit ? (p) => setForm(p) : undefined}
         empty={<EmptyState icon={Package} title={url.q || url.values.boardType || url.values.stockStatus ? 'No product matches' : 'No products yet'} />}
-        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={PAGE_SIZE} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
+        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
       />
       <ProductForm open={form !== null} product={form === 'new' ? null : form} onClose={() => setForm(null)} />
       <ImportDialog open={importing} onClose={() => setImporting(false)} />

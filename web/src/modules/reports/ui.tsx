@@ -1,6 +1,6 @@
 import { clsx } from 'clsx';
 import { useState, type ReactNode } from 'react';
-import { Card, Input, Select } from '@/components/ui';
+import { Card, Input, Paged, Select } from '@/components/ui';
 import { useUrlState } from '../samples/ui/list-state';
 import { useYears, type Range } from './api';
 
@@ -181,45 +181,49 @@ export function useRangeFilter(): { range: Range; picker: ReactNode } {
 export function SimpleTable({ label, head, rows, total, empty = 'Nothing in this period', align }: { label: string; head: string[]; rows: ReactNode[][]; total?: ReactNode[]; empty?: string; align?: ('left' | 'right')[] }) {
   const a = (i: number) => (align?.[i] ?? (i === 0 ? 'left' : 'right')) === 'right' ? 'text-right tabular-nums' : 'text-left';
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm" aria-label={label}>
-        <thead className="bg-page text-label font-semibold uppercase tracking-label text-muted">
-          <tr>
-            {head.map((h, i) => (
-              <th key={h} className={`px-3 py-1.5 ${a(i)}`}>
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r, i) => (
-            <tr key={i} className="border-t border-divider">
-              {r.map((c, j) => (
-                <td key={j} className={`px-3 py-1.5 ${a(j)}${j === 0 ? ' whitespace-nowrap' : ''}`}>
-                  {c}
-                </td>
+    <Paged rows={rows} name={label}>
+      {(page) => (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm" aria-label={label}>
+            <thead className="bg-page text-label font-semibold uppercase tracking-label text-muted">
+              <tr>
+                {head.map((h, i) => (
+                  <th key={h} className={`px-3 py-1.5 ${a(i)}`}>
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {page.map((r, i) => (
+                <tr key={i} className="border-t border-divider">
+                  {r.map((c, j) => (
+                    <td key={j} className={`px-3 py-1.5 ${a(j)}${j === 0 ? ' whitespace-nowrap' : ''}`}>
+                      {c}
+                    </td>
+                  ))}
+                </tr>
               ))}
-            </tr>
-          ))}
-          {!rows.length && (
-            <tr>
-              <td colSpan={head.length} className="px-3 py-4 text-center text-muted">
-                {empty}
-              </td>
-            </tr>
-          )}
-          {rows.length > 0 && total && (
-            <tr className="border-t-2 border-border bg-page font-semibold">
-              {total.map((c, j) => (
-                <td key={j} className={`px-3 py-1.5 ${a(j)}${j === 0 ? ' whitespace-nowrap' : ''}`}>
-                  {c}
-                </td>
-              ))}
-            </tr>
-          )}
-        </tbody>
-      </table>
-    </div>
+              {!rows.length && (
+                <tr>
+                  <td colSpan={head.length} className="px-3 py-4 text-center text-muted">
+                    {empty}
+                  </td>
+                </tr>
+              )}
+              {rows.length > 0 && total && (
+                <tr className="border-t-2 border-border bg-page font-semibold">
+                  {total.map((c, j) => (
+                    <td key={j} className={`px-3 py-1.5 ${a(j)}${j === 0 ? ' whitespace-nowrap' : ''}`}>
+                      {c}
+                    </td>
+                  ))}
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Paged>
   );
 }

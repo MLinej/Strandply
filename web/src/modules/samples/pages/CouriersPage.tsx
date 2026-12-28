@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { COURIER_STATUSES, COURIER_TYPES, type Courier, type CourierInput, type CourierStatus, type CourierType } from '@contracts/sampletrack';
 import { useSession } from '@/app/session';
 import { Button, DataTable, EmptyState, Input, MenuItem, MenuSeparator, Modal, MultiSelect, Pagination, Select, StatusPill, type Column, useToast } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { inUseOf, useCouriers, useCreateCourier, useDeleteCourier, useUpdateCourier } from '../api';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { errorMessage, fieldErrors } from '../ui/errors';
@@ -130,12 +131,13 @@ export function CouriersPage() {
   const toast = useToast();
   const { canDo } = useSession();
   const url = useUrlState(['type', 'status'] as const);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const [search, setSearch] = useSearchParam(url);
   const list = useCouriers({
     q: url.q || undefined,
     sort: url.sort || undefined,
     page: url.page,
-    pageSize: PAGE_SIZE,
+    pageSize,
     filters: { type: (url.values.type || undefined) as CourierType | undefined, status: (url.values.status || undefined) as CourierStatus | undefined },
   });
   const [form, setForm] = useState<Courier | 'new' | null>(null);
@@ -229,7 +231,7 @@ export function CouriersPage() {
         manualSort
         onRowClick={canEdit ? (c) => setForm(c) : undefined}
         empty={<EmptyState icon={Truck} title={filtered ? 'No courier matches' : 'No couriers yet'} />}
-        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={PAGE_SIZE} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
+        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
       />
       <CourierForm open={form !== null} courier={form === 'new' ? null : form} onClose={() => setForm(null)} />
       <ConfirmDialog open={!!toDelete} title={`Delete ${toDelete?.name ?? ''}?`} confirmLabel="Delete" danger busy={remove.isPending} onConfirm={onDelete} onClose={() => setToDelete(null)}>

@@ -258,7 +258,7 @@ export function useAccounting(query: AccountingQuery) {
 }
 export const exportAccounting = (query: AccountingQuery) => downloadFile(`${STO}/accounting/export`, query);
 
-export function useStoresAudit(query: { q?: string; page?: number }) {
+export function useStoresAudit(query: { q?: string; page?: number; pageSize?: number }) {
   return useQuery({
     queryKey: stoKeys.audit(query),
     queryFn: ({ signal }) => api<ListResult<ActivityEntryView>>(`${STO}/audit`, { query, signal }),

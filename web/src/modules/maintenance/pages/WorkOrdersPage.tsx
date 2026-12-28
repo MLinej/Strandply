@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { MAX_WO_PHOTO_BYTES, MAX_WO_PHOTOS, MT_CATEGORIES, MT_PRIORITIES, MT_STATUSES, type MtStatus, type TimelineType, type WorkOrder } from '@contracts/maintenance';
 import { useSession } from '@/app/session';
 import { Button, Card, DataTable, EmptyState, Input, KpiTile, MenuItem, MenuSeparator, Modal, MultiSelect, Pagination, SegmentedControl, Select, Skeleton, Tabs, Textarea, type Column, useToast } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { DetailList } from '../../samples/ui/DetailList';
 import { errorMessage, fieldErrors } from '../../samples/ui/errors';
@@ -422,12 +423,13 @@ export function WorkOrdersPage() {
   const today = meta?.today ?? '';
   const stats = useMaintenanceDashboard().data;
   const url = useUrlState(['status', 'priority', 'area', 'category', 'assignee', 'overdue', 'view', 'new'] as const);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const [search, setSearch] = useSearchParam(url);
   const v = url.values;
   const view: View = v.view === 'board' ? 'board' : 'list';
   const filters = { status: v.status || undefined, priority: v.priority || undefined, area: v.area || undefined, category: v.category || undefined, assignee: v.assignee || undefined, overdue: v.overdue || undefined };
   // The board shows every match (up to 100) in its columns; the list pages.
-  const list = useWorkOrders({ q: url.q || undefined, page: view === 'board' ? 1 : url.page, pageSize: view === 'board' ? 100 : PAGE_SIZE, sort: url.sort || undefined, filters });
+  const list = useWorkOrders({ q: url.q || undefined, page: view === 'board' ? 1 : url.page, pageSize: view === 'board' ? 100 : pageSize, sort: url.sort || undefined, filters });
   const remove = useDeleteWorkOrder();
   const [form, setForm] = useState<WorkOrder | 'new' | null>(null);
   const [toDelete, setToDelete] = useState<WorkOrder | null>(null);
@@ -565,7 +567,7 @@ export function WorkOrdersPage() {
               loading={list.isLoading}
               onRowClick={open}
               empty={<EmptyState icon={Wrench} title="No work orders found" description={filtered ? 'Try adjusting the filters.' : undefined} />}
-              footer={(list.data?.total ?? 0) > PAGE_SIZE && <Pagination page={url.page} pageSize={PAGE_SIZE} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
+              footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
             />
           ) : (
             <Board rows={list.data?.rows ?? []} today={today} selected={selected} onOpen={open} />

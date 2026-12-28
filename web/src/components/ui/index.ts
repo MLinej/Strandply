@@ -7,6 +7,7 @@ export { KpiTile, type KpiTileProps } from './KpiTile';
 export { StatusPill, Pill } from './StatusPill';
 export { DataTable, type Column, type DataTableProps } from './DataTable';
 export { Pagination, type PaginationProps } from './Pagination';
+export { Paged } from './Paged';
 export { Tabs, type TabItem, type TabsProps } from './Tabs';
 export { Modal, type ModalProps } from './Modal';
 export { ToastProvider, useToast, type ToastOptions, type ToastTone } from './Toast';

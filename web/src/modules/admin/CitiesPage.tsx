@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import type { CityView } from '@contracts/sampletrack';
 import { useSession } from '@/app/session';
 import { Button, DataTable, EmptyState, Input, Modal, MultiSelect, Pagination, Pill, Select, type Column, useToast } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { exportCities, useAddCity, useCities, useRemoveCity, useStates, useUpdateCity } from '../samples/api';
 import { ConfirmDialog } from '../samples/ui/ConfirmDialog';
 import { errorMessage, fieldErrors } from '../samples/ui/errors';
@@ -97,12 +98,13 @@ export function CitiesPage({ title = 'City master', description = 'Cities offere
   const toast = useToast();
   const { canDo } = useSession();
   const url = useUrlState(['stateId', 'kind'] as const);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const [search, setSearch] = useSearchParam(url);
   const states = useStates();
   const list = useCities({
     q: url.q || undefined,
     page: url.page,
-    pageSize: PAGE_SIZE,
+    pageSize,
     filters: { stateId: url.values.stateId || undefined, isCustom: url.values.kind ? url.values.kind === 'custom' : undefined },
   });
   const remove = useRemoveCity();
@@ -179,7 +181,7 @@ export function CitiesPage({ title = 'City master', description = 'Cities offere
         minWidth={760}
         loading={list.isLoading}
         empty={<EmptyState icon={MapPin} title="No cities match" />}
-        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={PAGE_SIZE} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
+        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
       />
       <CityDialog open={editing !== null} city={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />
       <ConfirmDialog open={!!toRemove} title={`Remove ${toRemove?.city ?? ''}?`} confirmLabel="Remove" danger busy={remove.isPending} onConfirm={onRemove} onClose={() => setToRemove(null)}>

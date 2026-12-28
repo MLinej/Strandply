@@ -104,6 +104,6 @@ export function useComplaintsReports(q: ReportQuery) {
   return useQuery({ queryKey: cpKeys.other('reports', q), queryFn: ({ signal }) => api<ComplaintsReports>(`${CP}/reports`, { query: q, signal }), placeholderData: keepPreviousData });
 }
 export const exportComplaints = (q: ReportQuery = {}) => downloadFile(`${CP}/export`, q);
-export function useComplaintsAudit(query: { q?: string; page?: number }) {
+export function useComplaintsAudit(query: { q?: string; page?: number; pageSize?: number }) {
   return useQuery({ queryKey: cpKeys.other('audit', query), queryFn: ({ signal }) => api<ListResult<ActivityEntryView>>(`${CP}/audit`, { query, signal }), placeholderData: keepPreviousData });
 }

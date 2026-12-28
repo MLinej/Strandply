@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import type { GrnStatus, GrnView } from '@contracts/stores';
 import { useSession } from '@/app/session';
 import { Button, DataTable, EmptyState, Input, MenuItem, MenuSeparator, Pagination, Select, Tabs, useToast, type Column } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { errorMessage } from '../../samples/ui/errors';
 import { useSearchParam, useUrlState } from '../../samples/ui/list-state';
@@ -14,7 +15,7 @@ import { GrnForm } from '../components/GrnForm';
 import { printGrn } from '../print';
 import { AccountedPill, dateTime, itemsSummary, QualityPill, StatusFlow } from '../ui';
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 25;
 type Tab = 'all' | GrnStatus;
 
 /** GRN register with the review → approval steps (legacy GRN form + GRN register). `?receive=<mrnId>` opens the form for that MRN. */
@@ -22,11 +23,12 @@ export function GrnPage() {
   const toast = useToast();
   const { canDo } = useSession();
   const url = useUrlState(['status', 'fy', 'receive'] as const);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const [search, setSearch] = useSearchParam(url);
   const fys = useStoresMeta().data?.fys ?? [];
   const tab = (url.values.status || 'all') as Tab;
   const filters = { status: tab === 'all' ? undefined : tab, fy: url.values.fy || undefined };
-  const list = useGrns({ q: url.q || undefined, page: url.page, pageSize: PAGE_SIZE, filters });
+  const list = useGrns({ q: url.q || undefined, page: url.page, pageSize, filters });
   const step = useGrnStep();
   const remove = useDeleteGrn();
   const [form, setForm] = useState<{ grn: GrnView | null; mrnId: string | null } | null>(null);
@@ -174,7 +176,7 @@ export function GrnPage() {
         loading={list.isLoading}
         onRowClick={(g) => setViewing(g.id)}
         empty={<EmptyState icon={PackageCheck} title="No GRNs here" />}
-        footer={(list.data?.total ?? 0) > PAGE_SIZE && <Pagination page={url.page} pageSize={PAGE_SIZE} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
+        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
       />
       <GrnForm open={form !== null} grn={form?.grn ?? null} mrnId={form?.mrnId} onClose={() => setForm(null)} />
       <GrnDetail

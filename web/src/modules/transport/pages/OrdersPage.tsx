@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router';
 import { ORDER_STATUSES, ORDER_STATUS_LABEL, routeOf, type FreightOrderView } from '@contracts/transport';
 import { useSession } from '@/app/session';
 import { Button, Combo, DataTable, EmptyState, Input, MenuItem, MenuSeparator, Modal, MultiSelect, Pagination, Textarea, type Column, useToast } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { errorMessage } from '../../samples/ui/errors';
 import { multiParam, useSearchParam, useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
@@ -61,9 +62,10 @@ export function OrdersPage() {
   const { canDo } = useSession();
   const meta = useTransportMeta().data;
   const url = useUrlState(['status', 'tp', 'from', 'to'] as const);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const [search, setSearch] = useSearchParam(url);
   const v = url.values;
-  const list = useOrders({ q: url.q || undefined, page: url.page, pageSize: PAGE_SIZE, filters: { status: v.status || undefined, transporterId: v.tp || undefined, from: v.from || undefined, to: v.to || undefined } });
+  const list = useOrders({ q: url.q || undefined, page: url.page, pageSize, filters: { status: v.status || undefined, transporterId: v.tp || undefined, from: v.from || undefined, to: v.to || undefined } });
   const [dialog, setDialog] = useState<{ order: FreightOrderView; to: 'delivered' | 'cancelled' } | null>(null);
   const print = (o: FreightOrderView) => void printOrder(o.id).catch((err) => toast({ tone: 'error', title: 'Couldn’t print', description: errorMessage(err) }));
 
@@ -185,7 +187,7 @@ export function OrdersPage() {
         loading={list.isLoading}
         onRowClick={(o) => navigate(`/transport/rates?open=${o.rcId}`)}
         empty={<EmptyState icon={FileText} title="No order forms yet" description="Issue one from an approved rate comparison." />}
-        footer={(list.data?.total ?? 0) > PAGE_SIZE && <Pagination page={url.page} pageSize={PAGE_SIZE} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
+        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
       />
       <StatusDialog key={dialog?.order.id ?? 'none'} order={dialog?.order ?? null} to={dialog?.to ?? 'delivered'} onClose={() => setDialog(null)} />
     </div>

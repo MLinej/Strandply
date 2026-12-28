@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router';
 import { PLAN_STATUSES, type PlanView } from '@contracts/dwpas';
 import { useSession } from '@/app/session';
 import { Button, Card, DataTable, EmptyState, Input, MultiSelect, Pagination, Pill, Textarea, type Column, useToast } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { errorMessage } from '../../samples/ui/errors';
 import { multiParam, useSearchParam, useUrlState } from '../../samples/ui/list-state';
@@ -153,9 +154,10 @@ export function RegisterPage() {
   const toast = useToast();
   const { canDo } = useSession();
   const url = useUrlState(['status', 'from', 'to'] as const);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const [search, setSearch] = useSearchParam(url);
   const v = url.values;
-  const list = usePlans({ q: url.q || undefined, page: url.page, pageSize: PAGE_SIZE, filters: { status: v.status || undefined, from: v.from || undefined, to: v.to || undefined } });
+  const list = usePlans({ q: url.q || undefined, page: url.page, pageSize, filters: { status: v.status || undefined, from: v.from || undefined, to: v.to || undefined } });
   const selected = list.data?.rows.find((p) => p.id === url.open) ?? null;
   const columns: Column<PlanView>[] = [
     { id: 'date', header: 'Date', width: '120px', className: 'font-semibold tabular-nums', cell: (p) => d(p.date) },
@@ -211,7 +213,7 @@ export function RegisterPage() {
           loading={list.isLoading}
           onRowClick={(p) => url.set({ open: p.id, page: url.page })}
           empty={<EmptyState icon={ClipboardList} title="No plans match" />}
-          footer={(list.data?.total ?? 0) > PAGE_SIZE && <Pagination page={url.page} pageSize={PAGE_SIZE} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
+          footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
         />
         {selected && <Detail key={selected.id} plan={selected} onClose={() => url.set({ open: null, page: url.page })} />}
       </div>

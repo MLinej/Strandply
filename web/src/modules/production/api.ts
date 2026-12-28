@@ -93,6 +93,19 @@ export function useDocs<K extends DocKind>(kind: K, query: DocQuery, { enabled =
     enabled,
   });
 }
+/** Every record of a period, for reports (the API sends 100 at a time). */
+async function fetchAll<T>(path: string, filters: Range, signal: AbortSignal): Promise<ListResult<T>> {
+  const rows: T[] = [];
+  for (let page = 1; ; page++) {
+    const r = await api<ListResult<T>>(path, { query: { page, pageSize: 100, filters }, signal });
+    rows.push(...r.rows);
+    if (!r.rows.length || rows.length >= r.total) return { rows, total: r.total };
+  }
+}
+export const useAllDocs = <K extends DocKind>(kind: K, range: Range) =>
+  useQuery({ queryKey: [...prKeys.docs(kind, range), 'all'], queryFn: ({ signal }) => fetchAll<ViewByKind[K]>(`${PR}/${KIND_PATH[kind]}`, range, signal), placeholderData: keepPreviousData });
+export const useAllMattBatches = (range: Range) =>
+  useQuery({ queryKey: [...prKeys.matts(range), 'all'], queryFn: ({ signal }) => fetchAll<MattBatchView>(`${PR}/matt`, range, signal), placeholderData: keepPreviousData });
 /** Pickers: up to 100 most recent of a kind. */
 export const useDocOptions = <K extends DocKind>(kind: K, enabled = true) => useDocs(kind, { pageSize: 100 }, { enabled });
 
@@ -217,6 +230,6 @@ export function useProductionDashboard(range: Range) {
 export type ExportKind = DocKind | 'matt' | 'wip' | 'wip-ledger';
 export const exportProduction = (kind: ExportKind, range: Range = {}) => downloadFile(`${PR}/export`, { kind, ...range });
 
-export function useProductionAudit(query: { q?: string; page?: number }) {
+export function useProductionAudit(query: { q?: string; page?: number; pageSize?: number }) {
   return useQuery({ queryKey: prKeys.audit(query), queryFn: ({ signal }) => api<ListResult<ActivityEntryView>>(`${PR}/audit`, { query, signal }), placeholderData: keepPreviousData });
 }

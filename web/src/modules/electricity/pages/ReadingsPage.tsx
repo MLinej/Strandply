@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { shiftOfTime, type ReadingView, type Shift } from '@contracts/electricity';
 import { useSession } from '@/app/session';
 import { Button, Card, DataTable, EmptyState, Input, KpiTile, Pagination, Pill, SegmentedControl, useToast, type Column } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { useDebounced, useUrlState } from '../../samples/ui/list-state';
 import { errorMessage, fieldErrors } from '../../samples/ui/errors';
@@ -133,8 +134,9 @@ export function ReadingsPage() {
   const toast = useToast();
   const { canDo } = useSession();
   const url = useUrlState(['shift', 'from', 'to'] as const);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const v = url.values;
-  const list = useReadings({ page: url.page, pageSize: PAGE_SIZE, filters: { shift: v.shift || undefined, from: v.from || undefined, to: v.to || undefined } });
+  const list = useReadings({ page: url.page, pageSize, filters: { shift: v.shift || undefined, from: v.from || undefined, to: v.to || undefined } });
   const remove = useDeleteReading();
   const [toDelete, setToDelete] = useState<ReadingView | null>(null);
   const columns: Column<ReadingView>[] = [
@@ -197,7 +199,7 @@ export function ReadingsPage() {
         minWidth={1300}
         loading={list.isLoading}
         empty={<EmptyState icon={Gauge} title="No readings yet" />}
-        footer={(list.data?.total ?? 0) > PAGE_SIZE && <Pagination page={url.page} pageSize={PAGE_SIZE} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
+        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
       />
       <ConfirmDialog
         open={!!toDelete}

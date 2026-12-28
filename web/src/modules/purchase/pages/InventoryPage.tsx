@@ -2,7 +2,7 @@ import { CheckCircle2, Download, Lock, PackageOpen, Plus, Trash2, Unlock } from 
 import { useEffect, useState, type FormEvent } from 'react';
 import { amountFor, fyEnd, fyStart, MATERIAL_BY_ID, MATERIALS, prevFy, rateUnitOf, type ConsumptionEntryView, type InventoryView, type MaterialId } from '@contracts/purchase';
 import { useSession } from '@/app/session';
-import { Button, Card, Combo, Input, KpiTile, Modal, Pill, Select, Skeleton, useToast } from '@/components/ui';
+import { Button, Card, Combo, Input, KpiTile, Modal, Paged, Pill, Select, Skeleton, useToast } from '@/components/ui';
 import { formatDate } from '@/lib/format';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { errorMessage, fieldErrors } from '../../samples/ui/errors';
@@ -350,87 +350,95 @@ export function InventoryPage() {
               )
             }
           >
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[1080px] text-sm" aria-label="Stock ledger">
-                <thead className="border-y border-divider bg-page text-label font-semibold uppercase tracking-label text-muted">
-                  <tr>
-                    <th className="px-3 py-2 text-left">Material</th>
-                    <th className="px-3 py-2 text-right">Opening</th>
-                    <th className="px-3 py-2 text-right">Purchased</th>
-                    <th className="px-3 py-2 text-right">Returned</th>
-                    <th className="px-3 py-2 text-right">Consumed</th>
-                    <th className="px-3 py-2 text-right">Closing</th>
-                    <th className="px-3 py-2 text-right">Closing value</th>
-                    <th className="px-3 py-2 text-right">Avg rate</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {v.rows.map((r) => (
-                    <tr key={r.key} className="border-b border-divider">
-                      <td className="px-3 py-1.5 font-medium">
-                        {rowLabel(r)}
-                        <span className="block text-caption font-normal text-faint">{r.entries} entr{r.entries === 1 ? 'y' : 'ies'}</span>
-                      </td>
-                      <td className="px-3 py-1.5 text-right tabular-nums">{r.openQty ? qtyFmt(r.openQty) : '—'}</td>
-                      <td className="px-3 py-1.5 text-right tabular-nums">{r.purchQty ? qtyFmt(r.purchQty) : '—'}</td>
-                      <td className="px-3 py-1.5 text-right tabular-nums">{r.returnQty ? qtyFmt(r.returnQty) : '—'}</td>
-                      <td className="px-3 py-1.5 text-right tabular-nums">{r.consumeQty ? qtyFmt(r.consumeQty) : '—'}</td>
-                      <td className={`px-3 py-1.5 text-right font-semibold tabular-nums ${r.closingQty < 0 ? 'text-primary' : ''}`}>{qtyWithUnit(r.material, r.closingQty)}</td>
-                      <td className="px-3 py-1.5 text-right tabular-nums">{inr(r.closingPaise)}</td>
-                      <td className="px-3 py-1.5 text-right tabular-nums text-muted">{r.avgRatePaise === null ? '—' : `${inr(r.avgRatePaise)}/${rateUnitOf(MATERIAL_BY_ID[r.material])}`}</td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot>
-                  <tr className="bg-page font-semibold">
-                    <td className="px-3 py-2">Total value</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{inrShort(totals.open)}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{inrShort(totals.purch)}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{inrShort(totals.ret)}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{inrShort(totals.cons)}</td>
-                    <td />
-                    <td className="px-3 py-2 text-right tabular-nums">{inr(totals.close)}</td>
-                    <td />
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
+            <Paged rows={v.rows} name="Stock ledger">
+              {(page) => (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[1080px] text-sm" aria-label="Stock ledger">
+                    <thead className="border-y border-divider bg-page text-label font-semibold uppercase tracking-label text-muted">
+                      <tr>
+                        <th className="px-3 py-2 text-left">Material</th>
+                        <th className="px-3 py-2 text-right">Opening</th>
+                        <th className="px-3 py-2 text-right">Purchased</th>
+                        <th className="px-3 py-2 text-right">Returned</th>
+                        <th className="px-3 py-2 text-right">Consumed</th>
+                        <th className="px-3 py-2 text-right">Closing</th>
+                        <th className="px-3 py-2 text-right">Closing value</th>
+                        <th className="px-3 py-2 text-right">Avg rate</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {page.map((r) => (
+                        <tr key={r.key} className="border-b border-divider">
+                          <td className="px-3 py-1.5 font-medium">
+                            {rowLabel(r)}
+                            <span className="block text-caption font-normal text-faint">{r.entries} entr{r.entries === 1 ? 'y' : 'ies'}</span>
+                          </td>
+                          <td className="px-3 py-1.5 text-right tabular-nums">{r.openQty ? qtyFmt(r.openQty) : '—'}</td>
+                          <td className="px-3 py-1.5 text-right tabular-nums">{r.purchQty ? qtyFmt(r.purchQty) : '—'}</td>
+                          <td className="px-3 py-1.5 text-right tabular-nums">{r.returnQty ? qtyFmt(r.returnQty) : '—'}</td>
+                          <td className="px-3 py-1.5 text-right tabular-nums">{r.consumeQty ? qtyFmt(r.consumeQty) : '—'}</td>
+                          <td className={`px-3 py-1.5 text-right font-semibold tabular-nums ${r.closingQty < 0 ? 'text-primary' : ''}`}>{qtyWithUnit(r.material, r.closingQty)}</td>
+                          <td className="px-3 py-1.5 text-right tabular-nums">{inr(r.closingPaise)}</td>
+                          <td className="px-3 py-1.5 text-right tabular-nums text-muted">{r.avgRatePaise === null ? '—' : `${inr(r.avgRatePaise)}/${rateUnitOf(MATERIAL_BY_ID[r.material])}`}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot>
+                      <tr className="bg-page font-semibold">
+                        <td className="px-3 py-2">Total value</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{inrShort(totals.open)}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{inrShort(totals.purch)}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{inrShort(totals.ret)}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{inrShort(totals.cons)}</td>
+                        <td />
+                        <td className="px-3 py-2 text-right tabular-nums">{inr(totals.close)}</td>
+                        <td />
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              )}
+            </Paged>
           </Card>
 
           <Card flush title="Consumption" description={`${formatDate(v.from)} to ${formatDate(v.to)}, newest first. Production’s chipping and resin reports are counted automatically; change those in Production.`}>
             {v.consumption.length ? (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[720px] text-sm" aria-label="Consumption">
-                  <thead className="border-y border-divider bg-page text-label font-semibold uppercase tracking-label text-muted">
-                    <tr>
-                      <th className="px-3 py-2 text-left">Date</th>
-                      <th className="px-3 py-2 text-left">Material</th>
-                      <th className="px-3 py-2 text-right">Quantity</th>
-                      <th className="px-3 py-2 text-left">From</th>
-                      <th className="px-3 py-2 text-left">Remarks</th>
-                      <th className="px-3 py-2 text-left">Recorded by</th>
-                      {canDo('edit') && <th className="w-10" />}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {v.consumption.map((c) => (
-                      <tr key={c.id} className="border-b border-divider">
-                        <td className="px-3 py-1.5 tabular-nums">{formatDate(c.date)}</td>
-                        <td className="px-3 py-1.5 font-medium">{rowLabel(c)}</td>
-                        <td className="px-3 py-1.5 text-right tabular-nums">{qtyWithUnit(c.material, c.qty)}</td>
-                        <td className="px-3 py-1.5">{c.source ? `${c.source.kind === 'chipping' ? 'Chipping' : 'Resin'} ${c.source.docNo}` : 'Recorded here'}</td>
-                        <td className="px-3 py-1.5 text-muted">{c.remarks ?? '—'}</td>
-                        <td className="px-3 py-1.5 text-muted">{c.createdByName ?? '—'}</td>
-                        {canDo('edit') && (
-                          <td className="px-1 py-1">
-                            {!c.source && <Button size="sm" variant="ghost" icon={Trash2} aria-label={`Delete consumption of ${rowLabel(c)} on ${formatDate(c.date)}`} onClick={() => setRemoving(c)} />}
-                          </td>
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <Paged rows={v.consumption} name="Consumption">
+                {(page) => (
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[720px] text-sm" aria-label="Consumption">
+                      <thead className="border-y border-divider bg-page text-label font-semibold uppercase tracking-label text-muted">
+                        <tr>
+                          <th className="px-3 py-2 text-left">Date</th>
+                          <th className="px-3 py-2 text-left">Material</th>
+                          <th className="px-3 py-2 text-right">Quantity</th>
+                          <th className="px-3 py-2 text-left">From</th>
+                          <th className="px-3 py-2 text-left">Remarks</th>
+                          <th className="px-3 py-2 text-left">Recorded by</th>
+                          {canDo('edit') && <th className="w-10" />}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {page.map((c) => (
+                          <tr key={c.id} className="border-b border-divider">
+                            <td className="px-3 py-1.5 tabular-nums">{formatDate(c.date)}</td>
+                            <td className="px-3 py-1.5 font-medium">{rowLabel(c)}</td>
+                            <td className="px-3 py-1.5 text-right tabular-nums">{qtyWithUnit(c.material, c.qty)}</td>
+                            <td className="px-3 py-1.5">{c.source ? `${c.source.kind === 'chipping' ? 'Chipping' : 'Resin'} ${c.source.docNo}` : 'Recorded here'}</td>
+                            <td className="px-3 py-1.5 text-muted">{c.remarks ?? '—'}</td>
+                            <td className="px-3 py-1.5 text-muted">{c.createdByName ?? '—'}</td>
+                            {canDo('edit') && (
+                              <td className="px-1 py-1">
+                                {!c.source && <Button size="sm" variant="ghost" icon={Trash2} aria-label={`Delete consumption of ${rowLabel(c)} on ${formatDate(c.date)}`} onClick={() => setRemoving(c)} />}
+                              </td>
+                            )}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </Paged>
             ) : (
               <p className="px-4 py-3 text-sm text-muted">No consumption between these dates.</p>
             )}

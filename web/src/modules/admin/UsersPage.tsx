@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { BUILTIN_ROLE_KEYS, type BuiltinRoleKey, type PublicUser, type RoleKey, type UserInput, type ViewLevelKey } from '@contracts/admin';
 import { useSession } from '@/app/session';
 import { Button, DataTable, EmptyState, Input, KpiTile, MenuItem, MenuSeparator, Modal, MultiSelect, Pagination, Select, StatusPill, type Column, useToast } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { formatDate } from '@/lib/format';
 import { ConfirmDialog } from '../samples/ui/ConfirmDialog';
 import { errorMessage, fieldErrors } from '../samples/ui/errors';
@@ -164,13 +165,14 @@ export function UsersPage() {
   const toast = useToast();
   const { user: me, canDo } = useSession();
   const url = useUrlState(['role', 'status', 'viewLevel', 'teamId'] as const);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const roleOptions = useRoleOptions();
   const [search, setSearch] = useSearchParam(url);
   const list = useUsers({
     q: url.q || undefined,
     sort: url.sort || undefined,
     page: url.page,
-    pageSize: PAGE_SIZE,
+    pageSize,
     filters: { role: (url.values.role || undefined) as RoleKey | undefined, status: (url.values.status || undefined) as 'Active' | 'Inactive' | undefined, viewLevel: (url.values.viewLevel || undefined) as ViewLevelKey | undefined, teamId: url.values.teamId || undefined },
   });
   const teams = useTeams().data?.rows ?? [];
@@ -323,7 +325,7 @@ export function UsersPage() {
         manualSort
         onRowClick={canEdit ? (u) => canManage(u) && setForm(u) : undefined}
         empty={<EmptyState icon={Users} title="No users match" />}
-        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={PAGE_SIZE} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
+        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
       />
       <UserForm open={form !== null} user={form === 'new' ? null : form} onClose={() => setForm(null)} onPermissions={(u) => setPermissionsOf(u.id)} />
       <PermissionsDialog userId={permissionsOf} onClose={() => setPermissionsOf(null)} />

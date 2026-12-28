@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PrimaryScope } from '@/lib/primary-scope';
 import { nextSort, sortRows, type SortState } from '@/lib/sort';
 import { EmptyState } from './EmptyState';
+import { usePagedRows } from './Paged';
 import { Skeleton } from './Skeleton';
 
 export interface Column<T> {
@@ -45,7 +46,7 @@ export interface DataTableProps<T> {
   skeletonRows?: number;
   /** Shown instead of rows when there are none. Defaults to a plain EmptyState. */
   empty?: ReactNode;
-  /** Usually <Pagination />. */
+  /** <Pagination /> when the server sends one page at a time. Left out, the table pages the rows it was given. */
   footer?: ReactNode;
   onRowClick?: (row: T) => void;
   /** Below this width (px) the table scrolls horizontally inside its card instead of squashing columns. */
@@ -58,18 +59,26 @@ export interface DataTableProps<T> {
  * checkbox column, selected rows tinted #FFF7F7, and a bulk-action bar above the header while rows are selected.
  */
 export function DataTable<T>(props: DataTableProps<T>) {
-  const { columns, rows, getRowId, label, selectable, loading, skeletonRows = 8, footer, onRowClick, className } = props;
+  const { columns, rows, getRowId, label, selectable, loading, skeletonRows = 8, onRowClick, className } = props;
 
   // Sort: controlled if onSortChange is given, otherwise internal.
   const [internalSort, setInternalSort] = useState<SortState | null>(null);
   const sort = props.onSortChange ? (props.sort ?? null) : internalSort;
-  const setSort = props.onSortChange ?? setInternalSort;
 
-  const visibleRows = useMemo(() => {
+  const sortedRows = useMemo(() => {
     if (!sort || props.manualSort) return rows;
     const col = columns.find((c) => c.id === sort.columnId);
     return col?.sortValue ? sortRows(rows, col.sortValue, sort.direction) : rows;
   }, [rows, columns, sort, props.manualSort]);
+
+  const paged = usePagedRows(sortedRows, label);
+  const ownPaging = props.footer === undefined;
+  const visibleRows = ownPaging ? paged.rows : sortedRows;
+  const footer = ownPaging ? !loading && paged.footer : props.footer;
+  function setSort(next: SortState | null) {
+    (props.onSortChange ?? setInternalSort)(next);
+    paged.setPage(1);
+  }
 
   // Selection: controlled if onSelectionChange is given, otherwise internal.
   const [internalSel, setInternalSel] = useState<Set<string>>(new Set());

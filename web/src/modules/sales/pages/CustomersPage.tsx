@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { DEALER_TYPES, FIRM_LABEL, gstinStateCode, SALES_TAX_TYPES, taxTypeFor, type Customer, type DealerType, type SalesTaxType } from '@contracts/sales';
 import { useSession } from '@/app/session';
-import { Button, DataTable, EmptyState, Input, MenuItem, MenuSeparator, Modal, MultiSelect, Pagination, Pill, Select, Textarea, type Column, useToast } from '@/components/ui';
+import { Button, DataTable, EmptyState, Input, MenuItem, MenuSeparator, Modal, MultiSelect, Paged, Pagination, Pill, Select, Textarea, type Column, useToast } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { formatDate } from '@/lib/format';
 import { useParty } from '../../samples/api';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
@@ -184,43 +185,47 @@ function LedgerDialog({ customer, onClose }: { customer: Customer | null; onClos
             <strong className="tabular-nums">{inr(l.totalPaise)}</strong> invoiced in {l.count} invoice{l.count === 1 ? '' : 's'}
             {customer?.creditLimitPaise ? <span className="text-muted"> · credit limit {inr(customer.creditLimitPaise)} ({Math.round((l.totalPaise / customer.creditLimitPaise) * 100)}% used)</span> : null}
           </p>
-          <table className="w-full text-sm" aria-label="Ledger">
-            <thead className="bg-page text-label font-semibold uppercase tracking-label text-muted">
-              <tr>
-                <th className="px-3 py-1.5 text-left">Date</th>
-                <th className="px-3 py-1.5 text-left">Invoice</th>
-                <th className="px-3 py-1.5 text-left">Items</th>
-                <th className="px-3 py-1.5 text-right">Total</th>
-              </tr>
-            </thead>
-            <tbody>
-              {l.invoices.map((i) => (
-                <tr key={i.id} className="border-t border-divider align-top">
-                  <td className="px-3 py-1.5 tabular-nums">{formatDate(i.date)}</td>
-                  <td className="px-3 py-1.5">
-                    <Link to={`/sales/invoices?open=${i.id}`} className="font-medium text-primary hover:underline">
-                      {i.invNo}
-                    </Link>
-                  </td>
-                  <td className="px-3 py-1.5 text-muted">
-                    {i.lines.map((x, n) => (
-                      <span key={n} className="block">
-                        {x.itemName} · {sqmFmt(x.qtySqm)} sq m
-                      </span>
-                    ))}
-                  </td>
-                  <td className="px-3 py-1.5 text-right font-semibold tabular-nums">{inr(i.totalPaise)}</td>
-                </tr>
-              ))}
-              {!l.invoices.length && (
-                <tr>
-                  <td colSpan={4} className="px-3 py-4 text-center text-muted">
-                    No invoices for this party yet.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+          <Paged rows={l.invoices} name="Ledger">
+            {(page) => (
+              <table className="w-full text-sm" aria-label="Ledger">
+                <thead className="bg-page text-label font-semibold uppercase tracking-label text-muted">
+                  <tr>
+                    <th className="px-3 py-1.5 text-left">Date</th>
+                    <th className="px-3 py-1.5 text-left">Invoice</th>
+                    <th className="px-3 py-1.5 text-left">Items</th>
+                    <th className="px-3 py-1.5 text-right">Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {page.map((i) => (
+                    <tr key={i.id} className="border-t border-divider align-top">
+                      <td className="px-3 py-1.5 tabular-nums">{formatDate(i.date)}</td>
+                      <td className="px-3 py-1.5">
+                        <Link to={`/sales/invoices?open=${i.id}`} className="font-medium text-primary hover:underline">
+                          {i.invNo}
+                        </Link>
+                      </td>
+                      <td className="px-3 py-1.5 text-muted">
+                        {i.lines.map((x, n) => (
+                          <span key={n} className="block">
+                            {x.itemName} · {sqmFmt(x.qtySqm)} sq m
+                          </span>
+                        ))}
+                      </td>
+                      <td className="px-3 py-1.5 text-right font-semibold tabular-nums">{inr(i.totalPaise)}</td>
+                    </tr>
+                  ))}
+                  {!l.invoices.length && (
+                    <tr>
+                      <td colSpan={4} className="px-3 py-4 text-center text-muted">
+                        No invoices for this party yet.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            )}
+          </Paged>
         </div>
       )}
     </Modal>
@@ -232,9 +237,10 @@ export function CustomersPage() {
   const toast = useToast();
   const { canDo } = useSession();
   const url = useUrlState(['state', 'city', 'type', 'active'] as const);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const [search, setSearch] = useSearchParam(url);
   const v = url.values;
-  const list = useCustomers({ q: url.q || undefined, page: url.page, pageSize: PAGE_SIZE, filters: { state: v.state || undefined, city: v.city || undefined, dealerType: (v.type || undefined) as DealerType | undefined, active: v.active === 'no' ? false : v.active === 'all' ? undefined : true } });
+  const list = useCustomers({ q: url.q || undefined, page: url.page, pageSize, filters: { state: v.state || undefined, city: v.city || undefined, dealerType: (v.type || undefined) as DealerType | undefined, active: v.active === 'no' ? false : v.active === 'all' ? undefined : true } });
   const all = useSalesOptions().data?.customers ?? [];
   const states = useMemo(() => [...new Set(all.map((c) => c.state).filter((s): s is string => !!s))].sort(), [all]);
   const cities = useMemo(() => [...new Set(all.filter((c) => !v.state || listParam(v.state).includes(c.state ?? '')).map((c) => c.city).filter((s): s is string => !!s))].sort(), [all, v.state]);
@@ -347,7 +353,7 @@ export function CustomersPage() {
         loading={list.isLoading}
         onRowClick={(c) => setLedger(c)}
         empty={<EmptyState icon={Users} title="No parties found" />}
-        footer={(list.data?.total ?? 0) > PAGE_SIZE && <Pagination page={url.page} pageSize={PAGE_SIZE} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
+        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
       />
       <CustomerForm open={form !== null} customer={form === 'new' ? null : form} onClose={() => setForm(null)} />
       <LedgerDialog customer={ledger} onClose={() => setLedger(null)} />

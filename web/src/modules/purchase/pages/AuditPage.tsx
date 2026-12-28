@@ -1,6 +1,7 @@
 import { History, Search } from 'lucide-react';
 import type { ActivityEntryView } from '@contracts/admin';
 import { DataTable, EmptyState, Input, Pagination, Pill, type Column } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { useSearchParam, useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
 import { usePurchaseAudit } from '../api';
@@ -24,8 +25,9 @@ const AREA: Record<string, string> = {
 /** Purchase audit trail (legacy renderAudit): every purchase change, export and print, newest first. */
 export function AuditPage() {
   const url = useUrlState([] as const);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const [search, setSearch] = useSearchParam(url);
-  const list = usePurchaseAudit({ q: url.q || undefined, page: url.page });
+  const list = usePurchaseAudit({ q: url.q || undefined, page: url.page, pageSize });
   const columns: Column<ActivityEntryView>[] = [
     { id: 'when', header: 'When', width: '170px', className: 'text-muted tabular-nums', cell: (a) => stamp(a.createdAt) },
     {
@@ -55,7 +57,7 @@ export function AuditPage() {
         minWidth={900}
         loading={list.isLoading}
         empty={<EmptyState icon={History} title="Nothing recorded yet" />}
-        footer={(list.data?.total ?? 0) > PAGE_SIZE && <Pagination page={url.page} pageSize={PAGE_SIZE} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
+        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
       />
     </div>
   );

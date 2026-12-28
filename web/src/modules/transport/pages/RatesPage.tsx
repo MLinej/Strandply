@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router';
 import { rcCheck, RC_STATUSES, RC_STATUS_LABEL, routeOf, TRANSIT_TIMES, type InquiryView, type RateComparisonView, type RcStatus } from '@contracts/transport';
 import { useSession } from '@/app/session';
 import { Button, Card, Combo, DataTable, EmptyState, Input, Modal, MultiSelect, Pagination, Pill, Select, Skeleton, Tabs, Textarea, type Column, useToast } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { DetailList } from '../../samples/ui/DetailList';
 import { errorMessage } from '../../samples/ui/errors';
 import { multiParam, useSearchParam, useUrlState } from '../../samples/ui/list-state';
@@ -369,9 +370,10 @@ function WorkspaceRoute({ rcId, inquiryId, onBack }: { rcId: string | null; inqu
 function RcList({ title, description, tabs }: { title: string; description: string; tabs?: boolean }) {
   const navigate = useNavigate();
   const url = useUrlState(['status'] as const);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const [search, setSearch] = useSearchParam(url);
   const status = (url.values.status || (tabs ? 'pending' : '')) as RcStatus | '';
-  const list = useRcs({ q: url.q || undefined, page: url.page, pageSize: PAGE_SIZE, filters: { status: status || undefined } });
+  const list = useRcs({ q: url.q || undefined, page: url.page, pageSize, filters: { status: status || undefined } });
   const columns: Column<RateComparisonView>[] = [
     {
       id: 'no',
@@ -436,7 +438,7 @@ function RcList({ title, description, tabs }: { title: string; description: stri
         loading={list.isLoading}
         onRowClick={(r) => navigate(`/transport/rates?open=${r.id}`)}
         empty={<EmptyState icon={FileText} title={tabs && status === 'pending' ? 'Nothing waiting for approval' : 'No rate comparisons'} description="Rate comparisons start from a freight inquiry." />}
-        footer={(list.data?.total ?? 0) > PAGE_SIZE && <Pagination page={url.page} pageSize={PAGE_SIZE} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
+        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
       />
     </div>
   );

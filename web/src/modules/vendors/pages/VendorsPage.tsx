@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router';
 import { VENDOR_STATUSES, type VendorAction, type VendorFilters, type VendorStatus, type VendorView } from '@contracts/vendors';
 import { useSession } from '@/app/session';
 import { Button, DataTable, EmptyState, Input, MenuItem, MenuSeparator, MultiSelect, Pagination, Popover, Select, Tabs, type Column, useToast } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { formatDate } from '@/lib/format';
 import { useStates } from '../../samples/api';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
@@ -37,10 +38,11 @@ export function VendorsPage() {
   const navigate = useNavigate();
   const { canDo } = useSession();
   const url = useUrlState(['status', 'categoryId', 'state'] as const);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const [search, setSearch] = useSearchParam(url);
   const status = (VENDOR_STATUSES as readonly string[]).includes(url.values.status) ? (url.values.status as VendorStatus) : undefined;
   const filters: Partial<VendorFilters> = { status, categoryId: url.values.categoryId || undefined, state: url.values.state || undefined };
-  const query = { q: url.q || undefined, sort: url.sort || undefined, page: url.page, pageSize: PAGE_SIZE, filters };
+  const query = { q: url.q || undefined, sort: url.sort || undefined, page: url.page, pageSize, filters };
   const list = useVendors(query);
   const stats = useVendorStats().data;
   const categories = useVendorCategories().data ?? [];
@@ -297,7 +299,7 @@ export function VendorsPage() {
             description={filtered || status ? 'Try another status or clear the filters.' : 'Add a vendor, or import a list from Vendor settings.'}
           />
         }
-        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={PAGE_SIZE} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
+        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
       />
 
       {url.open && (

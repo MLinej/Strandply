@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import type { VendorImportKind, VendorImportReport, VendorImportRow } from '@contracts/vendors';
 import { useSession } from '@/app/session';
-import { Button, Card, Input, Modal, Pill, Skeleton, useToast } from '@/components/ui';
+import { Button, Card, Input, Modal, Paged, Pill, Skeleton, useToast } from '@/components/ui';
 import type { Tone } from '@/lib/status';
 import { exportCities } from '../../samples/api';
 import { errorMessage, fieldErrors } from '../../samples/ui/errors';
@@ -99,29 +99,33 @@ function ImportDialog({ kind, onClose }: { kind: VendorImportKind | null; onClos
               <span className="text-caption text-faint">{report.totals.rows} rows read</span>
             </div>
             {unmapped.length > 0 && <p className="text-meta text-muted">No column found for: {unmapped.join(', ')}.</p>}
-            <div className="max-h-80 overflow-y-auto rounded border border-border">
-              <table className="w-full text-base">
-                <thead className="sticky top-0 bg-page">
-                  <tr className="h-row-head text-left text-label font-semibold uppercase tracking-label text-muted">
-                    <th className="px-3 font-semibold">Row</th>
-                    <th className="px-3 font-semibold">{KIND_LABEL[kind].replace(/ies$/, 'y').replace(/s$/, '')}</th>
-                    <th className="px-3 font-semibold">Result</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {report.rows.map((r) => (
-                    <tr key={r.row} className="border-t border-divider align-top">
-                      <td className="px-3 py-1.5 text-faint">{r.row}</td>
-                      <td className="px-3 py-1.5">{r.label}</td>
-                      <td className="px-3 py-1.5">
-                        <Pill tone={ROW_TONE[r.status]}>{ROW_LABEL[r.status]}</Pill>
-                        {r.reason && <span className="ml-2 text-meta text-muted">{r.reason}</span>}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <Paged rows={report.rows} name="Import preview">
+              {(page) => (
+                <div className="max-h-80 overflow-y-auto rounded border border-border">
+                  <table className="w-full text-base">
+                    <thead className="sticky top-0 bg-page">
+                      <tr className="h-row-head text-left text-label font-semibold uppercase tracking-label text-muted">
+                        <th className="px-3 font-semibold">Row</th>
+                        <th className="px-3 font-semibold">{KIND_LABEL[kind].replace(/ies$/, 'y').replace(/s$/, '')}</th>
+                        <th className="px-3 font-semibold">Result</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {page.map((r) => (
+                        <tr key={r.row} className="border-t border-divider align-top">
+                          <td className="px-3 py-1.5 text-faint">{r.row}</td>
+                          <td className="px-3 py-1.5">{r.label}</td>
+                          <td className="px-3 py-1.5">
+                            <Pill tone={ROW_TONE[r.status]}>{ROW_LABEL[r.status]}</Pill>
+                            {r.reason && <span className="ml-2 text-meta text-muted">{r.reason}</span>}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Paged>
           </>
         )}
       </div>

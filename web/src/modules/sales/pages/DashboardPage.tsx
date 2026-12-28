@@ -1,6 +1,6 @@
 import { X } from 'lucide-react';
 import { Link } from 'react-router';
-import { Button, Card, Input, KpiTile, Skeleton } from '@/components/ui';
+import { Button, Card, Input, KpiTile, Paged, Skeleton } from '@/components/ui';
 import { useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
 import { BarList, monthLabel } from '../../purchase/ui';
@@ -43,34 +43,38 @@ export function DashboardPage() {
           </div>
           <Card title="Product group summary">
             {d.grades.length ? (
-              <div className="overflow-x-auto">
-              <table className="w-full text-sm" aria-label="Product group summary">
-                <thead className="bg-page text-label font-semibold uppercase tracking-label text-muted">
-                  <tr>
-                    <th className="px-3 py-1.5 text-left">Grade</th>
-                    <th className="px-3 py-1.5 text-right">Tons</th>
-                    <th className="px-3 py-1.5 text-right">Pcs</th>
-                    <th className="px-3 py-1.5 text-right">Basic amount</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {d.grades.map((g) => (
-                    <tr key={g.grade} className="border-t border-divider">
-                      <td className="px-3 py-1.5 font-medium">{g.grade}</td>
-                      <td className="px-3 py-1.5 text-right tabular-nums">{g.tons.toFixed(2)}</td>
-                      <td className="px-3 py-1.5 text-right tabular-nums">{qtyFmt(g.pcs)}</td>
-                      <td className="px-3 py-1.5 text-right tabular-nums">{inr(g.basicPaise)}</td>
-                    </tr>
-                  ))}
-                  <tr className="border-t border-divider font-bold">
-                    <td className="px-3 py-1.5">Total</td>
-                    <td className="px-3 py-1.5 text-right tabular-nums">{d.grades.reduce((s, g) => s + g.tons, 0).toFixed(2)}</td>
-                    <td className="px-3 py-1.5 text-right tabular-nums">{qtyFmt(d.pcs)}</td>
-                    <td className="px-3 py-1.5 text-right tabular-nums">{inr(d.basicPaise)}</td>
-                  </tr>
-                </tbody>
-              </table>
-              </div>
+              <Paged rows={d.grades} name="Product group summary">
+                {(page) => (
+                  <div className="overflow-x-auto">
+                  <table className="w-full text-sm" aria-label="Product group summary">
+                    <thead className="bg-page text-label font-semibold uppercase tracking-label text-muted">
+                      <tr>
+                        <th className="px-3 py-1.5 text-left">Grade</th>
+                        <th className="px-3 py-1.5 text-right">Tons</th>
+                        <th className="px-3 py-1.5 text-right">Pcs</th>
+                        <th className="px-3 py-1.5 text-right">Basic amount</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {page.map((g) => (
+                        <tr key={g.grade} className="border-t border-divider">
+                          <td className="px-3 py-1.5 font-medium">{g.grade}</td>
+                          <td className="px-3 py-1.5 text-right tabular-nums">{g.tons.toFixed(2)}</td>
+                          <td className="px-3 py-1.5 text-right tabular-nums">{qtyFmt(g.pcs)}</td>
+                          <td className="px-3 py-1.5 text-right tabular-nums">{inr(g.basicPaise)}</td>
+                        </tr>
+                      ))}
+                      <tr className="border-t border-divider font-bold">
+                        <td className="px-3 py-1.5">Total</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums">{d.grades.reduce((s, g) => s + g.tons, 0).toFixed(2)}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums">{qtyFmt(d.pcs)}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums">{inr(d.basicPaise)}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                  </div>
+                )}
+              </Paged>
             ) : (
               <p className="text-sm text-muted">No invoices in this period.</p>
             )}

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ACTIVITY_ACTION_KEYS, type ActivityEntryView } from '@contracts/admin';
 import { useSession } from '@/app/session';
 import { Button, DataTable, EmptyState, Input, Modal, MultiSelect, Pagination, Pill, type Column, useToast } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import type { Tone } from '@/lib/status';
 import { errorMessage } from '../samples/ui/errors';
 import { multiParam, useSearchParam, useUrlState } from '../samples/ui/list-state';
@@ -82,12 +83,13 @@ function PurgeDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
 export function ActivityPage() {
   const { user } = useSession();
   const url = useUrlState(['action', 'from', 'to'] as const);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const [search, setSearch] = useSearchParam(url);
   const [purging, setPurging] = useState(false);
   const list = useActivity({
     q: url.q || undefined,
     page: url.page,
-    pageSize: PAGE_SIZE,
+    pageSize,
     filters: {
       action: (url.values.action || undefined) as ActionKey | undefined,
       from: url.values.from || undefined,
@@ -154,7 +156,7 @@ export function ActivityPage() {
         minWidth={820}
         loading={list.isLoading}
         empty={<EmptyState icon={History} title={filtered ? 'Nothing matches' : 'No activity yet'} />}
-        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={PAGE_SIZE} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
+        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
       />
       <PurgeDialog open={purging} onClose={() => setPurging(false)} />
     </div>

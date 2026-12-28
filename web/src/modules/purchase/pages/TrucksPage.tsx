@@ -2,6 +2,7 @@ import { Download, Printer, Search, Truck } from 'lucide-react';
 import { MATERIAL_IDS, MATERIALS, type MaterialId, type PurchaseEntryView } from '@contracts/purchase';
 import { useSession } from '@/app/session';
 import { Button, DataTable, EmptyState, Input, MultiSelect, Pagination, Pill, type Column, useToast } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { formatDate } from '@/lib/format';
 import { errorMessage } from '../../samples/ui/errors';
 import { listParam, multiParam, useSearchParam, useUrlState } from '../../samples/ui/list-state';
@@ -11,19 +12,20 @@ import { EntryDetail } from '../components/EntryDetail';
 import { printEntry } from '../print';
 import { FySelect, inr, MonthSelect, NotePill, materialLabel, qtyFmt, useFy } from '../ui';
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 25;
 
 /** Every inward vehicle across all materials (legacy Truck-wise Purchase Register). */
 export function TrucksPage() {
   const toast = useToast();
   const { canDo } = useSession();
   const url = useUrlState(['material', 'fy', 'month'] as const);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const [search, setSearch] = useSearchParam(url);
   const { fy, fys } = useFy(url.values.fy);
   const materials = listParam(url.values.material).filter((m): m is MaterialId => (MATERIAL_IDS as readonly string[]).includes(m));
   const material = materials.length ? materials : undefined;
   const filters = { material, fy: url.values.month ? undefined : fy || undefined, month: url.values.month || undefined, posted: true };
-  const list = useEntries({ q: url.q || undefined, page: url.page, pageSize: PAGE_SIZE, filters }, { enabled: !!fy });
+  const list = useEntries({ q: url.q || undefined, page: url.page, pageSize, filters }, { enabled: !!fy });
   const stats = useEntryStats({ q: url.q || undefined, filters }).data;
   const opened = useEntry(url.open);
   const rows = list.data?.rows ?? [];
@@ -99,7 +101,7 @@ export function TrucksPage() {
         loading={list.isLoading}
         onRowClick={(e) => url.set({ open: e.id, page: url.page })}
         empty={<EmptyState icon={Truck} title="No vehicles in this period" />}
-        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={PAGE_SIZE} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
+        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
       />
       {url.open && <EntryDetail entry={opened.data} onClose={() => url.set({ open: null, page: url.page })} />}
     </div>

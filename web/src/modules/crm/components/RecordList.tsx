@@ -2,6 +2,7 @@ import { Download, FileText, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useSession } from '@/app/session';
 import { Button, DataTable, EmptyState, Input, MenuItem, MenuSeparator, Pagination, useToast, type Column } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { errorMessage } from '../../samples/ui/errors';
 import { useSearchParam, useUrlState } from '../../samples/ui/list-state';
@@ -61,9 +62,10 @@ export function RecordList<K extends CrmKind>({
   const toast = useToast();
   const { canDo } = useSession();
   const url = useUrlState([...filterKeys, 'new'] as string[]);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const [search, setSearch] = useSearchParam(url);
   const values = url.values as Record<string, string>;
-  const list = useRecords(kind, { q: url.q || undefined, page: url.page, pageSize: PAGE_SIZE, sort: url.sort || undefined, filters: toQuery ? toQuery(values) : {} });
+  const list = useRecords(kind, { q: url.q || undefined, page: url.page, pageSize, sort: url.sort || undefined, filters: toQuery ? toQuery(values) : {} });
   const remove = useDeleteRecord(kind);
   const [form, setForm] = useState<CrmViews[K] | 'new' | null>(null);
   const [toDelete, setToDelete] = useState<CrmViews[K] | null>(null);
@@ -148,7 +150,7 @@ export function RecordList<K extends CrmKind>({
         loading={list.isLoading}
         onRowClick={onRowClick ?? (canDo('edit') ? (r) => setForm(r) : undefined)}
         empty={<EmptyState icon={FileText} title={`No ${noun}s yet`} />}
-        footer={(list.data?.total ?? 0) > PAGE_SIZE && <Pagination page={url.page} pageSize={PAGE_SIZE} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
+        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
       />
       <RecordForm kind={kind} open={form !== null} record={form === 'new' ? null : form} initial={newInitial} title={form === 'new' ? `Add ${noun}` : `Edit ${noun}`} fields={fields} extra={formExtra ? (v) => formExtra(v, form === 'new' ? null : form) : undefined} onClose={() => setForm(null)} />
       <ConfirmDialog

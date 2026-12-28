@@ -1,7 +1,8 @@
 import { Download } from 'lucide-react';
+import { Children } from 'react';
 import { MATERIAL_BY_ID, MATERIAL_IDS, MATERIALS, type MaterialId } from '@contracts/purchase';
 import { useSession } from '@/app/session';
-import { Button, Card, KpiTile, MultiSelect, Skeleton, Tabs, useToast } from '@/components/ui';
+import { Button, Card, KpiTile, MultiSelect, Paged, Skeleton, Tabs, useToast } from '@/components/ui';
 import { formatDate } from '@/lib/format';
 import { errorMessage } from '../../samples/ui/errors';
 import { listParam, multiParam, useUrlState } from '../../samples/ui/list-state';
@@ -24,21 +25,25 @@ const dayName = (d: string) => DAY[new Date(`${d}T00:00:00Z`).getUTCDay()];
 function Table({ head, children, foot, minWidth = 900 }: { head: string[]; children: React.ReactNode; foot?: React.ReactNode; minWidth?: number }) {
   return (
     <Card flush>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm" style={{ minWidth }}>
-          <thead className="border-b border-divider bg-page text-label font-semibold uppercase tracking-label text-muted">
-            <tr>
-              {head.map((h, i) => (
-                <th key={h} className={`px-3 py-2 ${i < 3 ? 'text-left' : 'text-right'}`}>
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>{children}</tbody>
-          {foot && <tfoot className="bg-page font-semibold">{foot}</tfoot>}
-        </table>
-      </div>
+      <Paged rows={Children.toArray(children)} name={head.join('|')}>
+        {(page) => (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm" style={{ minWidth }}>
+              <thead className="border-b border-divider bg-page text-label font-semibold uppercase tracking-label text-muted">
+                <tr>
+                  {head.map((h, i) => (
+                    <th key={h} className={`px-3 py-2 ${i < 3 ? 'text-left' : 'text-right'}`}>
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>{page}</tbody>
+              {foot && <tfoot className="bg-page font-semibold">{foot}</tfoot>}
+            </table>
+          </div>
+        )}
+      </Paged>
     </Card>
   );
 }

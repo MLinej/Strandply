@@ -2,7 +2,8 @@ import { Download, Pencil, Plus, Printer, Search, Trash2, Truck, Upload, X } fro
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { CREDIT_TERMS, type Place, type Transporter, type TransporterImportResult, type VehicleType } from '@contracts/transport';
 import { useSession } from '@/app/session';
-import { Button, Combo, DataTable, EmptyState, Input, MenuItem, MenuSeparator, Modal, MultiSelect, Pagination, Pill, Select, Textarea, type Column, useToast } from '@/components/ui';
+import { Button, Combo, DataTable, EmptyState, Input, MenuItem, MenuSeparator, Modal, MultiSelect, Paged, Pagination, Pill, Select, Textarea, type Column, useToast } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { errorMessage, fieldErrors } from '../../samples/ui/errors';
 import { multiParam, useSearchParam, useUrlState } from '../../samples/ui/list-state';
@@ -218,30 +219,34 @@ function ImportDialog({ open, onClose }: { open: boolean; onClose: () => void })
             <p className="text-base">
               {preview.total} rows · <strong>{preview.valid} valid</strong>
             </p>
-            <div className="max-h-80 overflow-auto rounded border border-border">
-              <table className="w-full text-sm" aria-label="Import preview">
-                <thead className="sticky top-0 bg-page text-label font-semibold uppercase tracking-label text-muted">
-                  <tr>
-                    <th className="px-3 py-1.5 text-left">Row</th>
-                    <th className="px-3 py-1.5 text-left">Name</th>
-                    <th className="px-3 py-1.5 text-left">Mobile</th>
-                    <th className="px-3 py-1.5 text-left">City</th>
-                    <th className="px-3 py-1.5 text-left">Check</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {preview.rows.map((r) => (
-                    <tr key={r.row} className="border-t border-divider">
-                      <td className="px-3 py-1.5 tabular-nums text-muted">{r.row}</td>
-                      <td className="px-3 py-1.5">{r.name || '—'}</td>
-                      <td className="px-3 py-1.5 tabular-nums">{r.phone || '—'}</td>
-                      <td className="px-3 py-1.5">{[r.city, r.state].filter(Boolean).join(', ') || '—'}</td>
-                      <td className="px-3 py-1.5">{r.error ? <Pill tone="red">{r.error}</Pill> : <Pill tone="green">OK</Pill>}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <Paged rows={preview.rows} name="Import preview">
+              {(page) => (
+                <div className="max-h-80 overflow-auto rounded border border-border">
+                  <table className="w-full text-sm" aria-label="Import preview">
+                    <thead className="sticky top-0 bg-page text-label font-semibold uppercase tracking-label text-muted">
+                      <tr>
+                        <th className="px-3 py-1.5 text-left">Row</th>
+                        <th className="px-3 py-1.5 text-left">Name</th>
+                        <th className="px-3 py-1.5 text-left">Mobile</th>
+                        <th className="px-3 py-1.5 text-left">City</th>
+                        <th className="px-3 py-1.5 text-left">Check</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {page.map((r) => (
+                        <tr key={r.row} className="border-t border-divider">
+                          <td className="px-3 py-1.5 tabular-nums text-muted">{r.row}</td>
+                          <td className="px-3 py-1.5">{r.name || '—'}</td>
+                          <td className="px-3 py-1.5 tabular-nums">{r.phone || '—'}</td>
+                          <td className="px-3 py-1.5">{[r.city, r.state].filter(Boolean).join(', ') || '—'}</td>
+                          <td className="px-3 py-1.5">{r.error ? <Pill tone="red">{r.error}</Pill> : <Pill tone="green">OK</Pill>}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Paged>
           </>
         )}
       </div>
@@ -255,9 +260,10 @@ export function TransportersPage() {
   const { canDo } = useSession();
   const meta = useTransportMeta().data;
   const url = useUrlState(['state', 'vehicle', 'city', 'active', 'new'] as const);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const [search, setSearch] = useSearchParam(url);
   const v = url.values;
-  const list = useTransporters({ q: url.q || undefined, page: url.page, pageSize: PAGE_SIZE, filters: { state: v.state || undefined, vehicle: v.vehicle || undefined, operatesIn: v.city || undefined, active: v.active || undefined } });
+  const list = useTransporters({ q: url.q || undefined, page: url.page, pageSize, filters: { state: v.state || undefined, vehicle: v.vehicle || undefined, operatesIn: v.city || undefined, active: v.active || undefined } });
   const remove = useDeleteTransporter();
   const [form, setForm] = useState<Transporter | 'new' | null>(null);
   const [importing, setImporting] = useState(false);
@@ -385,7 +391,7 @@ export function TransportersPage() {
         loading={list.isLoading}
         onRowClick={canDo('edit') ? (t) => setForm(t) : undefined}
         empty={<EmptyState icon={Truck} title="No transporters" description="Add them one by one or import a sheet." />}
-        footer={(list.data?.total ?? 0) > PAGE_SIZE && <Pagination page={url.page} pageSize={PAGE_SIZE} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
+        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
       />
       <TransporterForm open={form !== null} transporter={form === 'new' ? null : form} onClose={() => setForm(null)} />
       <ImportDialog open={importing} onClose={() => setImporting(false)} />

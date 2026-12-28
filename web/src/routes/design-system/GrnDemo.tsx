@@ -1,12 +1,13 @@
 import { Download, PackageSearch, Plus, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Button, DataTable, EmptyState, Input, Pagination, Select, StatusPill, Tabs, useToast, type Column } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { formatAmount, formatDate } from '@/lib/format';
 import { PrimaryScope } from '@/lib/primary-scope';
 import { sortRows, type SortState } from '@/lib/sort';
 import { GRN_ROWS, VENDORS, type GrnRow } from './fixtures';
 
-const PAGE_SIZE = 8;
+const PAGE_SIZE = 10;
 type TabValue = 'All' | GrnRow['status'];
 const TABS: TabValue[] = ['All', 'Draft', 'Reviewed', 'Approved', 'Accounted', 'Rejected'];
 
@@ -39,6 +40,7 @@ export function GrnDemo({ loading }: { loading: boolean }) {
   const [tab, setTab] = useState<TabValue>('All');
   const [query, setQuery] = useState('');
   const [vendor, setVendor] = useState('');
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [sort, setSort] = useState<SortState | null>({ columnId: 'no', direction: 'desc' });
@@ -58,7 +60,7 @@ export function GrnDemo({ loading }: { loading: boolean }) {
   // Sort the whole result, then page — as the API will. The table only renders the header state (manualSort).
   const sortCol = sort && columns.find((c) => c.id === sort.columnId);
   const sorted = sort && sortCol?.sortValue ? sortRows(filtered, sortCol.sortValue, sort.direction) : filtered;
-  const pageRows = sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const pageRows = sorted.slice((page - 1) * pageSize, page * pageSize);
 
   function resetPage<T>(set: (v: T) => void) {
     return (v: T) => {
@@ -171,7 +173,7 @@ export function GrnDemo({ loading }: { loading: boolean }) {
               }
             />
           }
-          footer={filtered.length > 0 && <Pagination page={page} pageSize={PAGE_SIZE} total={filtered.length} onPageChange={setPage} />}
+          footer={filtered.length > 0 && <Pagination page={page} pageSize={pageSize} onPageSizeChange={setPageSize} total={filtered.length} onPageChange={setPage} />}
         />
       </div>
     </PrimaryScope>

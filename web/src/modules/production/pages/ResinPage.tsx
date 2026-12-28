@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { PRODUCTS, SHIFTS, type Product, type ResinUseView, type Shift } from '@contracts/production';
-import { Button, Card, Input, Modal, Select, Textarea, useToast, type Column } from '@/components/ui';
+import { Button, Card, Input, Modal, Paged, Select, Textarea, useToast, type Column } from '@/components/ui';
 import { formatDate } from '@/lib/format';
 import { DetailList } from '../../samples/ui/DetailList';
 import { errorMessage, fieldErrors } from '../../samples/ui/errors';
@@ -124,40 +124,44 @@ function ResinStock() {
   const lots = useLots('resin').data ?? [];
   return (
     <Card flush title="Resin lot stock" description="Purchase resin lots and what production has used.">
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[720px] text-sm" aria-label="Resin lot stock">
-          <thead className="border-y border-divider bg-page text-label font-semibold uppercase tracking-label text-muted">
-            <tr>
-              {['Lot', 'Vendor', 'Invoice', 'Date', 'Received', 'Used', 'Left', 'Rate'].map((h, i) => (
-                <th key={h} className={i >= 4 ? 'px-4 py-2 text-right' : 'px-4 py-2 text-left'}>
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {lots.map((l) => (
-              <tr key={l.purchaseEntryId} className="border-b border-divider tabular-nums last:border-0">
-                <td className="px-4 py-2 font-semibold">{l.lotNo}</td>
-                <td className="px-4 py-2">{l.vendorName}</td>
-                <td className="px-4 py-2">{l.invoiceNo}</td>
-                <td className="px-4 py-2">{formatDate(l.date)}</td>
-                <td className="px-4 py-2 text-right">{kg(l.receivedKg)}</td>
-                <td className="px-4 py-2 text-right">{kg(l.usedKg)}</td>
-                <td className={l.availKg / (l.receivedKg || 1) < 0.1 ? 'px-4 py-2 text-right font-semibold text-primary' : 'px-4 py-2 text-right font-semibold'}>{kg(l.availKg)}</td>
-                <td className="px-4 py-2 text-right">{perKg(l.netRatePaise)}</td>
-              </tr>
-            ))}
-            {lots.length === 0 && (
-              <tr>
-                <td colSpan={8} className="px-4 py-3 text-muted">
-                  No posted resin purchases.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+      <Paged rows={lots} name="Resin lot stock">
+        {(page) => (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[720px] text-sm" aria-label="Resin lot stock">
+              <thead className="border-y border-divider bg-page text-label font-semibold uppercase tracking-label text-muted">
+                <tr>
+                  {['Lot', 'Vendor', 'Invoice', 'Date', 'Received', 'Used', 'Left', 'Rate'].map((h, i) => (
+                    <th key={h} className={i >= 4 ? 'px-4 py-2 text-right' : 'px-4 py-2 text-left'}>
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {page.map((l) => (
+                  <tr key={l.purchaseEntryId} className="border-b border-divider tabular-nums last:border-0">
+                    <td className="px-4 py-2 font-semibold">{l.lotNo}</td>
+                    <td className="px-4 py-2">{l.vendorName}</td>
+                    <td className="px-4 py-2">{l.invoiceNo}</td>
+                    <td className="px-4 py-2">{formatDate(l.date)}</td>
+                    <td className="px-4 py-2 text-right">{kg(l.receivedKg)}</td>
+                    <td className="px-4 py-2 text-right">{kg(l.usedKg)}</td>
+                    <td className={l.availKg / (l.receivedKg || 1) < 0.1 ? 'px-4 py-2 text-right font-semibold text-primary' : 'px-4 py-2 text-right font-semibold'}>{kg(l.availKg)}</td>
+                    <td className="px-4 py-2 text-right">{perKg(l.netRatePaise)}</td>
+                  </tr>
+                ))}
+                {lots.length === 0 && (
+                  <tr>
+                    <td colSpan={8} className="px-4 py-3 text-muted">
+                      No posted resin purchases.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Paged>
     </Card>
   );
 }

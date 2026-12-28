@@ -3,7 +3,8 @@ import { Link, useNavigate } from 'react-router';
 import { routeOf, type RateComparisonView } from '@contracts/transport';
 import type { ActivityEntryView } from '@contracts/admin';
 import { useSession } from '@/app/session';
-import { Button, Card, DataTable, EmptyState, Input, KpiTile, Pagination, Pill, Skeleton, useToast, type Column } from '@/components/ui';
+import { Button, Card, DataTable, EmptyState, Input, KpiTile, Paged, Pagination, Pill, Skeleton, useToast, type Column } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { errorMessage } from '../../samples/ui/errors';
 import { useSearchParam, useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
@@ -128,33 +129,37 @@ export function ReportsPage() {
               <BarList rows={r.byTransporter.map((x) => ({ label: `${x.name} (${x.orders})`, value: x.freightPaise / 100 }))} format={(n) => inr(n * 100)} empty="No order forms" />
             </Card>
             <Card title="By route and vehicle">
-              <table className="w-full text-sm" aria-label="By route and vehicle">
-                <thead className="bg-page text-label font-semibold uppercase tracking-label text-muted">
-                  <tr>
-                    <th className="px-3 py-1.5 text-left">Route</th>
-                    <th className="px-3 py-1.5 text-right">Orders</th>
-                    <th className="px-3 py-1.5 text-right">Freight</th>
-                    <th className="px-3 py-1.5 text-right">Average</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {r.byRoute.map((x) => (
-                    <tr key={x.route} className="border-t border-divider">
-                      <td className="px-3 py-1.5">{x.route}</td>
-                      <td className="px-3 py-1.5 text-right tabular-nums">{x.orders}</td>
-                      <td className="px-3 py-1.5 text-right tabular-nums">{inr(x.freightPaise)}</td>
-                      <td className="px-3 py-1.5 text-right tabular-nums">{inr(x.avgPaise)}</td>
-                    </tr>
-                  ))}
-                  {!r.byRoute.length && (
-                    <tr>
-                      <td colSpan={4} className="px-3 py-3 text-muted">
-                        No order forms
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
+              <Paged rows={r.byRoute} name="By route and vehicle">
+                {(page) => (
+                  <table className="w-full text-sm" aria-label="By route and vehicle">
+                    <thead className="bg-page text-label font-semibold uppercase tracking-label text-muted">
+                      <tr>
+                        <th className="px-3 py-1.5 text-left">Route</th>
+                        <th className="px-3 py-1.5 text-right">Orders</th>
+                        <th className="px-3 py-1.5 text-right">Freight</th>
+                        <th className="px-3 py-1.5 text-right">Average</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {page.map((x) => (
+                        <tr key={x.route} className="border-t border-divider">
+                          <td className="px-3 py-1.5">{x.route}</td>
+                          <td className="px-3 py-1.5 text-right tabular-nums">{x.orders}</td>
+                          <td className="px-3 py-1.5 text-right tabular-nums">{inr(x.freightPaise)}</td>
+                          <td className="px-3 py-1.5 text-right tabular-nums">{inr(x.avgPaise)}</td>
+                        </tr>
+                      ))}
+                      {!r.byRoute.length && (
+                        <tr>
+                          <td colSpan={4} className="px-3 py-3 text-muted">
+                            No order forms
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                )}
+              </Paged>
             </Card>
             <Card title="Order forms by vehicle">
               <BarList rows={r.byVehicle.map((x) => ({ label: x.name, value: x.value }))} format={String} empty="No order forms" />
@@ -171,8 +176,9 @@ const AREA: Record<string, string> = { transport_vehicle: 'Vehicle type', transp
 /** Every transport change, decision, export and print, newest first. */
 export function AuditPage() {
   const url = useUrlState([] as const);
+  const [pageSize, setPageSize] = usePageSize(50);
   const [search, setSearch] = useSearchParam(url);
-  const list = useTransportAudit({ q: url.q || undefined, page: url.page });
+  const list = useTransportAudit({ q: url.q || undefined, page: url.page, pageSize });
   const columns: Column<ActivityEntryView>[] = [
     { id: 'when', header: 'When', width: '170px', className: 'text-muted tabular-nums', cell: (a) => stamp(a.createdAt) },
     {
@@ -202,7 +208,7 @@ export function AuditPage() {
         minWidth={900}
         loading={list.isLoading}
         empty={<EmptyState icon={History} title="Nothing recorded yet" />}
-        footer={(list.data?.total ?? 0) > 50 && <Pagination page={url.page} pageSize={50} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
+        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
       />
     </div>
   );

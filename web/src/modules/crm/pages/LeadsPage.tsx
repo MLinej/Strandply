@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { CUSTOMER_TYPES, LEAD_STAGES, type Lead, type LeadImportResult } from '@contracts/crm';
 import { useSession } from '@/app/session';
-import { Button, Card, Input, MenuItem, Modal, Pill, Select, useToast, type Column } from '@/components/ui';
+import { Button, Card, Input, MenuItem, Modal, Paged, Pill, Select, useToast, type Column } from '@/components/ui';
 import { duplicateOf } from '../../samples/api';
 import { errorMessage } from '../../samples/ui/errors';
 import { useDebounced } from '../../samples/ui/list-state';
@@ -90,34 +90,38 @@ function ImportDialog({ open, onClose }: { open: boolean; onClose: () => void })
             <p className="text-base">
               {preview.total} rows · <strong>{preview.valid} valid</strong> · {preview.duplicates} possible duplicates
             </p>
-            <div className="max-h-80 overflow-auto rounded border border-border">
-              <table className="w-full text-sm" aria-label="Import preview">
-                <thead className="sticky top-0 bg-page text-label font-semibold uppercase tracking-label text-muted">
-                  <tr>
-                    <th className="px-3 py-1.5 text-left">Row</th>
-                    <th className="px-3 py-1.5 text-left">Company</th>
-                    <th className="px-3 py-1.5 text-left">Mobile</th>
-                    <th className="px-3 py-1.5 text-left">City</th>
-                    <th className="px-3 py-1.5 text-left">Source</th>
-                    <th className="px-3 py-1.5 text-left">Check</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {preview.rows.map((r) => (
-                    <tr key={r.row} className="border-t border-divider align-top">
-                      <td className="px-3 py-1.5 tabular-nums text-muted">{r.row}</td>
-                      <td className="px-3 py-1.5">{r.companyName || '—'}</td>
-                      <td className="px-3 py-1.5 tabular-nums">{r.mobile || '—'}</td>
-                      <td className="px-3 py-1.5">{r.city ?? '—'}</td>
-                      <td className="px-3 py-1.5">{r.source ?? '—'}</td>
-                      <td className="px-3 py-1.5">
-                        {r.error ? <Pill tone="red">{r.error}</Pill> : r.duplicates.length ? <span title={r.duplicates.join('\n')}><Pill tone="amber">Possible duplicate</Pill></span> : <Pill tone="green">New</Pill>}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <Paged rows={preview.rows} name="Import preview">
+              {(page) => (
+                <div className="max-h-80 overflow-auto rounded border border-border">
+                  <table className="w-full text-sm" aria-label="Import preview">
+                    <thead className="sticky top-0 bg-page text-label font-semibold uppercase tracking-label text-muted">
+                      <tr>
+                        <th className="px-3 py-1.5 text-left">Row</th>
+                        <th className="px-3 py-1.5 text-left">Company</th>
+                        <th className="px-3 py-1.5 text-left">Mobile</th>
+                        <th className="px-3 py-1.5 text-left">City</th>
+                        <th className="px-3 py-1.5 text-left">Source</th>
+                        <th className="px-3 py-1.5 text-left">Check</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {page.map((r) => (
+                        <tr key={r.row} className="border-t border-divider align-top">
+                          <td className="px-3 py-1.5 tabular-nums text-muted">{r.row}</td>
+                          <td className="px-3 py-1.5">{r.companyName || '—'}</td>
+                          <td className="px-3 py-1.5 tabular-nums">{r.mobile || '—'}</td>
+                          <td className="px-3 py-1.5">{r.city ?? '—'}</td>
+                          <td className="px-3 py-1.5">{r.source ?? '—'}</td>
+                          <td className="px-3 py-1.5">
+                            {r.error ? <Pill tone="red">{r.error}</Pill> : r.duplicates.length ? <span title={r.duplicates.join('\n')}><Pill tone="amber">Possible duplicate</Pill></span> : <Pill tone="green">New</Pill>}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Paged>
             <p className="text-sm text-muted">Rows with an error are skipped. Possible duplicates are imported too (as legacy did); check them afterwards.</p>
           </>
         )}

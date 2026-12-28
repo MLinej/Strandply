@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router';
 import { CP_CATEGORIES, CP_MATERIALS, CP_PRIORITIES, CP_STATUSES, type ComplaintView, type CpStatus } from '@contracts/complaints';
 import { useSession } from '@/app/session';
 import { Button, Card, DataTable, EmptyState, Input, MultiSelect, Pagination, Select, Skeleton, Tabs, Textarea, type Column, useToast } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { DetailList } from '../../samples/ui/DetailList';
 import { errorMessage } from '../../samples/ui/errors';
@@ -227,9 +228,10 @@ export function RegisterPage() {
   const navigate = useNavigate();
   const { canDo } = useSession();
   const url = useUrlState(['status', 'priority', 'category', 'material', 'active', 'from', 'to'] as const);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const [search, setSearch] = useSearchParam(url);
   const v = url.values;
-  const list = useComplaints({ q: url.q || undefined, page: url.page, pageSize: PAGE_SIZE, filters: { status: v.status || undefined, priority: v.priority || undefined, category: v.category || undefined, material: v.material || undefined, open: v.active || undefined, from: v.from || undefined, to: v.to || undefined } });
+  const list = useComplaints({ q: url.q || undefined, page: url.page, pageSize, filters: { status: v.status || undefined, priority: v.priority || undefined, category: v.category || undefined, material: v.material || undefined, open: v.active || undefined, from: v.from || undefined, to: v.to || undefined } });
   const selected = url.open;
   const columns: Column<ComplaintView>[] = [
     { id: 'no', header: 'Complaint no.', width: '140px', className: 'font-mono text-sm font-semibold', cell: (c) => c.complaintNo },
@@ -292,7 +294,7 @@ export function RegisterPage() {
             loading={list.isLoading}
             onRowClick={(c) => url.set({ open: c.id, page: url.page })}
             empty={<EmptyState icon={MessageSquareWarning} title="No complaints match" />}
-            footer={(list.data?.total ?? 0) > PAGE_SIZE && <Pagination page={url.page} pageSize={PAGE_SIZE} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
+            footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
           />
         </div>
         {selected && <Detail key={selected} id={selected} onClose={() => url.set({ open: null, page: url.page })} onDeleted={() => url.set({ open: null })} />}

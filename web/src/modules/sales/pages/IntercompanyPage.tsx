@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import type { IntercompanyView } from '@contracts/sales';
 import { useSession } from '@/app/session';
 import { Button, Card, DataTable, EmptyState, Input, KpiTile, MenuItem, MenuSeparator, Modal, Pagination, Pill, useToast, type Column } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { formatDate } from '@/lib/format';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { errorMessage, fieldErrors } from '../../samples/ui/errors';
@@ -12,7 +13,7 @@ import { RowMenu, runAndClose } from '../../samples/ui/RowMenu';
 import { exportSales, useDeleteRecord, useIntercompany, useSalesMeta, useSaveIntercompany } from '../api';
 import { inr, lakh, rupeesText, sqmFmt, toPaise } from '../ui';
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 25;
 const FIELDS = ['billingDoc', 'billingDate', 'materialDesc', 'grade', 'thic', 'width', 'length', 'pcs', 'qtySqm', 'rate', 'cgst', 'sgst', 'igst', 'freight', 'vehicleNo'] as const;
 type Form = Record<(typeof FIELDS)[number], string>;
 
@@ -124,8 +125,9 @@ export function IntercompanyPage() {
   const toast = useToast();
   const { canDo } = useSession();
   const url = useUrlState(['from', 'to'] as const);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const [search, setSearch] = useSearchParam(url);
-  const list = useIntercompany({ q: url.q || undefined, page: url.page, pageSize: PAGE_SIZE, filters: { from: url.values.from || undefined, to: url.values.to || undefined } }).data;
+  const list = useIntercompany({ q: url.q || undefined, page: url.page, pageSize, filters: { from: url.values.from || undefined, to: url.values.to || undefined } }).data;
   const remove = useDeleteRecord('intercompany');
   const [form, setForm] = useState<IntercompanyView | 'new' | null>(null);
   const [toDelete, setToDelete] = useState<IntercompanyView | null>(null);
@@ -224,7 +226,7 @@ export function IntercompanyPage() {
         minWidth={1100}
         loading={!list}
         empty={<EmptyState icon={ArrowLeftRight} title="No inter-company transfers recorded" />}
-        footer={(list?.total ?? 0) > PAGE_SIZE && <Pagination page={url.page} pageSize={PAGE_SIZE} total={list!.total} onPageChange={(n) => url.set({ page: n })} />}
+        footer={(list?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list!.total} onPageChange={(n) => url.set({ page: n })} />}
       />
       <IcForm open={form !== null} row={form === 'new' ? null : form} onClose={() => setForm(null)} />
       <ConfirmDialog

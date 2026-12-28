@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 import type { DispatchView } from '@contracts/sampletrack';
 import { useSession } from '@/app/session';
 import { Button, Card, EmptyState, Input, Pagination, Pill, Skeleton, StatusPill, useToast } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { formatAmount, formatDate } from '@/lib/format';
 import { shareDispatchOnWhatsApp, useShipments, useTrackingDetail } from '../api';
 import { QrDialog, StatusUpdateDialog } from '../components/DispatchDialogs';
@@ -15,15 +16,16 @@ import { errorMessage } from '../ui/errors';
 import { useSearchParam, useUrlState } from '../ui/list-state';
 import { PageHeader } from '../ui/PageHeader';
 
-const PAGE_SIZE = 12;
+const PAGE_SIZE = 10;
 
 /** Live tracking (legacy renderTrackList / viewTrackDetail / updateDispStatus): every shipment, newest first, with its timeline. */
 export function TrackingPage() {
   const toast = useToast();
   const { can, canDo } = useSession();
   const url = useUrlState([] as const);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const [search, setSearch] = useSearchParam(url);
-  const list = useShipments({ q: url.q || undefined, page: url.page, pageSize: PAGE_SIZE });
+  const list = useShipments({ q: url.q || undefined, page: url.page, pageSize });
   const rows = list.data?.rows ?? [];
   const selectedId = url.open ?? rows[0]?.id;
   const detail = useTrackingDetail(selectedId);
@@ -86,9 +88,9 @@ export function TrackingPage() {
               })}
             </ul>
           )}
-          {(list.data?.total ?? 0) > PAGE_SIZE && (
+          {(list.data?.total ?? 0) > 0 && (
             <div className="border-t border-divider">
-              <Pagination page={url.page} pageSize={PAGE_SIZE} total={list.data!.total} onPageChange={(p) => url.set({ page: p, open: url.open })} />
+              <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(p) => url.set({ page: p, open: url.open })} />
             </div>
           )}
         </Card>

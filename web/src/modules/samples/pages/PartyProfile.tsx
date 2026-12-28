@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { PARTY_STATUSES, type PartyStatus, type PartyView } from '@contracts/sampletrack';
 import { useSession } from '@/app/session';
-import { Button, Card, Input, Modal, Pill, Select, Skeleton, Tabs, useToast } from '@/components/ui';
+import { Button, Card, Input, Modal, Paged, Pill, Select, Skeleton, Tabs, useToast } from '@/components/ui';
 import type { Tone } from '@/lib/status';
 import { useSaveRecord } from '../../crm/api';
 import { RecordForm } from '../../crm/components/RecordForm';
@@ -24,30 +24,34 @@ type Tab = 'overview' | 'samples' | 'followups' | 'deals' | 'timeline';
 function Table({ head, rows, empty }: { head: string[]; rows: React.ReactNode[][]; empty: string }) {
   if (!rows.length) return <p className="py-4 text-sm text-muted">{empty}</p>;
   return (
-    <div className="overflow-x-auto rounded border border-border bg-card">
-      <table className="w-full min-w-[640px] text-sm">
-        <thead className="bg-page text-label font-semibold uppercase tracking-label text-muted">
-          <tr>
-            {head.map((h) => (
-              <th key={h} className="px-3 py-1.5 text-left">
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r, i) => (
-            <tr key={i} className="border-t border-divider align-top">
-              {r.map((c, j) => (
-                <td key={j} className="px-3 py-1.5">
-                  {c}
-                </td>
+    <Paged rows={rows} name={head.join('|')}>
+      {(page) => (
+        <div className="overflow-x-auto rounded border border-border bg-card">
+          <table className="w-full min-w-[640px] text-sm">
+            <thead className="bg-page text-label font-semibold uppercase tracking-label text-muted">
+              <tr>
+                {head.map((h) => (
+                  <th key={h} className="px-3 py-1.5 text-left">
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {page.map((r, i) => (
+                <tr key={i} className="border-t border-divider align-top">
+                  {r.map((c, j) => (
+                    <td key={j} className="px-3 py-1.5">
+                      {c}
+                    </td>
+                  ))}
+                </tr>
               ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Paged>
   );
 }
 

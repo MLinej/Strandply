@@ -17,6 +17,7 @@ import {
 } from '@contracts/purchase';
 import { useSession } from '@/app/session';
 import { Button, Combo, DataTable, EmptyState, Input, KpiTile, MenuItem, MenuSeparator, Modal, MultiSelect, Pagination, Pill, Select, Textarea, type Column, useToast } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { formatDate } from '@/lib/format';
 import type { Tone } from '@/lib/status';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
@@ -28,7 +29,7 @@ import { exportPos, rupeesToPaise, useApprovePo, useDeletePo, usePurchaseOrders,
 import { printPo } from '../print';
 import { inr, inrShort, materialLabel, qtyFmt, useFy } from '../ui';
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 25;
 const PROGRESS_TONE: Record<PoProgress, Tone> = { Open: 'red', Partial: 'amber', Closed: 'green' };
 const PO_STATUS: Record<PoStatus, { tone: Tone; label: string }> = { pending: { tone: 'amber', label: 'Awaiting review' }, reviewed: { tone: 'purple', label: 'Reviewed' }, approved: { tone: 'green', label: 'Approved' } };
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
@@ -281,12 +282,13 @@ export function OrdersPage() {
   const toast = useToast();
   const { canDo } = useSession();
   const url = useUrlState(['material', 'progress', 'fy'] as const);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const [search, setSearch] = useSearchParam(url);
   const { fys } = useFy(url.values.fy);
   const list = usePurchaseOrders({
     q: url.q || undefined,
     page: url.page,
-    pageSize: PAGE_SIZE,
+    pageSize,
     filters: { material: (url.values.material || undefined) as MaterialId | undefined, progress: (url.values.progress || undefined) as PoProgress | undefined, fy: url.values.fy || undefined },
   });
   const approve = useApprovePo();
@@ -419,7 +421,7 @@ export function OrdersPage() {
         loading={list.isLoading}
         onRowClick={canDo('edit') ? (p) => setForm(p) : undefined}
         empty={<EmptyState icon={ClipboardList} title="No purchase orders" />}
-        footer={(list.data?.total ?? 0) > PAGE_SIZE && <Pagination page={url.page} pageSize={PAGE_SIZE} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
+        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
       />
       <PoForm open={form !== null} po={form === 'new' ? null : form} onClose={() => setForm(null)} />
       <ConfirmDialog

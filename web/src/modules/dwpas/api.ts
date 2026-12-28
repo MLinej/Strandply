@@ -98,6 +98,6 @@ export function useVariance(range: Range) {
   return useQuery({ queryKey: dwKeys.other('variance', range), queryFn: ({ signal }) => api<VarianceReport>(`${DW}/variance`, { query: range, signal }), placeholderData: keepPreviousData });
 }
 export const exportPlans = (range: Range = {}) => downloadFile(`${DW}/export`, range);
-export function useDwpasAudit(query: { q?: string; page?: number }) {
+export function useDwpasAudit(query: { q?: string; page?: number; pageSize?: number }) {
   return useQuery({ queryKey: dwKeys.other('audit', query), queryFn: ({ signal }) => api<ListResult<ActivityEntryView>>(`${DW}/audit`, { query, signal }), placeholderData: keepPreviousData });
 }

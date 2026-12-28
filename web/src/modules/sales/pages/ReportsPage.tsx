@@ -1,7 +1,7 @@
 import { ArrowLeft, Download, FileBarChart, Printer, X } from 'lucide-react';
 import { REPORT_DEFS, type ReportCell, type ReportColumn, type ReportId, type ReportResult } from '@contracts/sales';
 import { firmScopeLabel, useFirmScope, useSession } from '@/app/session';
-import { Button, Card, Input, KpiTile, Skeleton, useToast } from '@/components/ui';
+import { Button, Card, Input, KpiTile, Paged, Skeleton, useToast } from '@/components/ui';
 import { formatDate } from '@/lib/format';
 import { errorMessage } from '../../samples/ui/errors';
 import { useUrlState } from '../../samples/ui/list-state';
@@ -24,6 +24,7 @@ const numeric = (c: ReportColumn) => !!c.kind && c.kind !== 'text' && c.kind !==
 
 function ReportView({ r }: { r: ReportResult }) {
   const t = r.table;
+  const pivot = r.pivot;
   return (
     <div className="flex flex-col gap-3">
       {r.kpis && (
@@ -33,89 +34,101 @@ function ReportView({ r }: { r: ReportResult }) {
           ))}
         </div>
       )}
-      {r.pivot ? (
+      {pivot ? (
         <Card title="Balance to dispatch, by EDD">
-          <table className="w-full text-sm" aria-label={r.label}>
-            <thead className="bg-page text-label font-semibold uppercase tracking-label text-muted">
-              <tr>
-                <th className="px-3 py-1.5 text-left">Order / EDD / ship to / product</th>
-                <th className="px-3 py-1.5 text-right">Balance pcs</th>
-                <th className="px-3 py-1.5 text-right">Balance amount</th>
-              </tr>
-            </thead>
-            <tbody>
-              {r.pivot.orders.map((o) => [
-                <tr key={o.soId} className="border-t border-divider bg-primary-tint font-bold">
-                  <td className="px-3 py-1.5">
-                    {o.soNo} <span className="font-normal text-muted">· EDD {o.edd ? formatDate(o.edd) : '—'} · {o.shipTo}</span>
-                  </td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">{qtyFmt(o.pcs)}</td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">{inr(o.amountPaise)}</td>
-                </tr>,
-                ...o.lines.map((l, i) => (
-                  <tr key={`${o.soId}-${i}`} className="border-t border-divider">
-                    <td className="px-3 py-1.5 pl-8 text-muted">{l.itemName}</td>
-                    <td className="px-3 py-1.5 text-right tabular-nums">{qtyFmt(l.pcs)}</td>
-                    <td className="px-3 py-1.5 text-right tabular-nums">{inr(l.amountPaise)}</td>
+          <Paged rows={pivot.orders} name={`${r.label} orders`}>
+            {(page) => (
+              <table className="w-full text-sm" aria-label={r.label}>
+                <thead className="bg-page text-label font-semibold uppercase tracking-label text-muted">
+                  <tr>
+                    <th className="px-3 py-1.5 text-left">Order / EDD / ship to / product</th>
+                    <th className="px-3 py-1.5 text-right">Balance pcs</th>
+                    <th className="px-3 py-1.5 text-right">Balance amount</th>
                   </tr>
-                )),
-              ])}
-              <tr className="border-t-2 border-ink font-bold">
-                <td className="px-3 py-1.5">Grand total</td>
-                <td className="px-3 py-1.5 text-right tabular-nums">{qtyFmt(r.pivot.pcs)}</td>
-                <td className="px-3 py-1.5 text-right tabular-nums">{inr(r.pivot.amountPaise)}</td>
-              </tr>
-            </tbody>
-          </table>
+                </thead>
+                <tbody>
+                  {page.map((o) => [
+                    <tr key={o.soId} className="border-t border-divider bg-primary-tint font-bold">
+                      <td className="px-3 py-1.5">
+                        {o.soNo} <span className="font-normal text-muted">· EDD {o.edd ? formatDate(o.edd) : '—'} · {o.shipTo}</span>
+                      </td>
+                      <td className="px-3 py-1.5 text-right tabular-nums">{qtyFmt(o.pcs)}</td>
+                      <td className="px-3 py-1.5 text-right tabular-nums">{inr(o.amountPaise)}</td>
+                    </tr>,
+                    ...o.lines.map((l, i) => (
+                      <tr key={`${o.soId}-${i}`} className="border-t border-divider">
+                        <td className="px-3 py-1.5 pl-8 text-muted">{l.itemName}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums">{qtyFmt(l.pcs)}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums">{inr(l.amountPaise)}</td>
+                      </tr>
+                    )),
+                  ])}
+                  <tr className="border-t-2 border-ink font-bold">
+                    <td className="px-3 py-1.5">Grand total</td>
+                    <td className="px-3 py-1.5 text-right tabular-nums">{qtyFmt(pivot.pcs)}</td>
+                    <td className="px-3 py-1.5 text-right tabular-nums">{inr(pivot.amountPaise)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            )}
+          </Paged>
           <h3 className="mb-1.5 mt-4 text-label font-semibold uppercase tracking-label text-faint">Product-wise balance</h3>
-          <table className="w-full text-sm" aria-label="Product-wise balance">
-            <tbody>
-              {r.pivot.products.map((p) => (
-                <tr key={p.itemName} className="border-t border-divider">
-                  <td className="px-3 py-1.5">{p.itemName}</td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">{qtyFmt(p.pcs)} pcs</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <Paged rows={pivot.products} name="Product-wise balance">
+            {(page) => (
+              <table className="w-full text-sm" aria-label="Product-wise balance">
+                <tbody>
+                  {page.map((p) => (
+                    <tr key={p.itemName} className="border-t border-divider">
+                      <td className="px-3 py-1.5">{p.itemName}</td>
+                      <td className="px-3 py-1.5 text-right tabular-nums">{qtyFmt(p.pcs)} pcs</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </Paged>
         </Card>
       ) : (
         t && (
           <Card>
             {t.rows.length ? (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[640px] text-sm" aria-label={r.label}>
-                  <thead className="bg-page text-label font-semibold uppercase tracking-label text-muted">
-                    <tr>
-                      {t.columns.map((c) => (
-                        <th key={c.key} className={`px-3 py-1.5 ${numeric(c) ? 'text-right' : 'text-left'}`}>
-                          {c.label}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {t.rows.map((row, i) => (
-                      <tr key={i} className="border-t border-divider">
-                        {t.columns.map((c) => (
-                          <td key={c.key} className={`px-3 py-1.5 ${numeric(c) ? 'text-right tabular-nums' : ''}`}>
-                            {fmt(c, row[c.key])}
-                          </td>
+              <Paged rows={t.rows} name={r.label}>
+                {(page) => (
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[640px] text-sm" aria-label={r.label}>
+                      <thead className="bg-page text-label font-semibold uppercase tracking-label text-muted">
+                        <tr>
+                          {t.columns.map((c) => (
+                            <th key={c.key} className={`px-3 py-1.5 ${numeric(c) ? 'text-right' : 'text-left'}`}>
+                              {c.label}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {page.map((row, i) => (
+                          <tr key={i} className="border-t border-divider">
+                            {t.columns.map((c) => (
+                              <td key={c.key} className={`px-3 py-1.5 ${numeric(c) ? 'text-right tabular-nums' : ''}`}>
+                                {fmt(c, row[c.key])}
+                              </td>
+                            ))}
+                          </tr>
                         ))}
-                      </tr>
-                    ))}
-                    {t.totals && (
-                      <tr className="border-t-2 border-ink font-bold">
-                        {t.columns.map((c) => (
-                          <td key={c.key} className={`px-3 py-1.5 ${numeric(c) ? 'text-right tabular-nums' : ''}`}>
-                            {fmt(c, t.totals![c.key])}
-                          </td>
-                        ))}
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
+                        {t.totals && (
+                          <tr className="border-t-2 border-ink font-bold">
+                            {t.columns.map((c) => (
+                              <td key={c.key} className={`px-3 py-1.5 ${numeric(c) ? 'text-right tabular-nums' : ''}`}>
+                                {fmt(c, t.totals![c.key])}
+                              </td>
+                            ))}
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </Paged>
             ) : (
               <p className="text-sm text-muted">No data for this period.</p>
             )}

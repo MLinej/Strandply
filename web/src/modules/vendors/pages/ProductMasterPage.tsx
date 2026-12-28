@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { GST_RATES, PRODUCT_UNITS, type ProductUnit, type VendorProductInput, type VendorProductView } from '@contracts/vendors';
 import { useSession } from '@/app/session';
 import { Button, DataTable, EmptyState, Input, KpiTile, MenuItem, MenuSeparator, Modal, MultiSelect, Pagination, Select, Textarea, type Column, useToast } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { errorMessage, fieldErrors } from '../../samples/ui/errors';
 import { multiParam, useSearchParam, useUrlState } from '../../samples/ui/list-state';
@@ -12,7 +13,7 @@ import { sortMapping } from '../../samples/ui/table-sort';
 import { exportVendorProducts, useDeleteVendorProduct, useSaveVendorProduct, useVendorCategories, useVendorProducts, useVendorProductSummary } from '../api';
 import { CategoryPill } from '../ui';
 
-const PAGE_SIZE = 15;
+const PAGE_SIZE = 25;
 const SORT = sortMapping({ name: 'name', code: 'code', unit: 'unit' });
 const FIELDS = ['name', 'categoryId', 'unit', 'altUnit', 'convFactor', 'hsn', 'gstRate', 'moq', 'leadTimeDays', 'description', 'notes'] as const;
 type Form = Record<(typeof FIELDS)[number], string>;
@@ -98,8 +99,9 @@ export function ProductMasterPage() {
   const toast = useToast();
   const { canDo } = useSession();
   const url = useUrlState(['categoryId'] as const);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const [search, setSearch] = useSearchParam(url);
-  const query = { q: url.q || undefined, sort: url.sort || undefined, page: url.page, pageSize: PAGE_SIZE, filters: { categoryId: url.values.categoryId || undefined } };
+  const query = { q: url.q || undefined, sort: url.sort || undefined, page: url.page, pageSize, filters: { categoryId: url.values.categoryId || undefined } };
   const list = useVendorProducts(query);
   const summary = useVendorProductSummary().data;
   const categories = useVendorCategories().data ?? [];
@@ -225,7 +227,7 @@ export function ProductMasterPage() {
         manualSort
         onRowClick={canDo('edit') ? (p) => setForm(p) : undefined}
         empty={<EmptyState icon={Package} title="No products found" description="Add a product or change the filter." />}
-        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={PAGE_SIZE} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
+        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
       />
       <ProductForm open={form !== null} product={form === 'new' ? null : form} onClose={() => setForm(null)} />
       <ConfirmDialog open={!!toDelete} title={`Delete ${toDelete?.name ?? ''}?`} confirmLabel="Delete" danger busy={remove.isPending} onConfirm={onDelete} onClose={() => setToDelete(null)}>

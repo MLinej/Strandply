@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { CATEGORY_COLORS, type CategoryColor, type MasterStatus, type VendorCategoryInput, type VendorCategoryView } from '@contracts/vendors';
 import { useSession } from '@/app/session';
-import { Button, Card, EmptyState, Input, KpiTile, Modal, Select, Skeleton, Textarea, useToast } from '@/components/ui';
+import { Button, Card, EmptyState, Input, KpiTile, Modal, Paged, Select, Skeleton, Textarea, useToast } from '@/components/ui';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { errorMessage, fieldErrors } from '../../samples/ui/errors';
 import { PageHeader } from '../../samples/ui/PageHeader';
@@ -221,30 +221,34 @@ export function CategoriesPage() {
             ))}
           </ul>
           <Card flush title="Products per category">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[620px] text-base">
-                <thead>
-                  <tr className="h-row-head border-y border-divider bg-page text-left text-label font-semibold uppercase tracking-label text-muted">
-                    <th className="px-4 font-semibold">Category</th>
-                    <th className="px-4 text-right font-semibold">Products</th>
-                    <th className="px-4 text-right font-semibold">Vendors</th>
-                    <th className="px-4 font-semibold">Sample products</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {cats.map((c) => (
-                    <tr key={c.id} className="h-row border-b border-divider last:border-0">
-                      <td className="px-4">
-                        <CategoryPill name={c.name} icon={c.icon} color={c.color} />
-                      </td>
-                      <td className="px-4 text-right tabular-nums">{c.productCount}</td>
-                      <td className="px-4 text-right tabular-nums">{c.vendorCount}</td>
-                      <td className="px-4 text-sm text-muted">{c.sampleProducts.join(', ') || '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <Paged rows={cats} name="Products per category">
+              {(page) => (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[620px] text-base">
+                    <thead>
+                      <tr className="h-row-head border-y border-divider bg-page text-left text-label font-semibold uppercase tracking-label text-muted">
+                        <th className="px-4 font-semibold">Category</th>
+                        <th className="px-4 text-right font-semibold">Products</th>
+                        <th className="px-4 text-right font-semibold">Vendors</th>
+                        <th className="px-4 font-semibold">Sample products</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {page.map((c) => (
+                        <tr key={c.id} className="h-row border-b border-divider last:border-0">
+                          <td className="px-4">
+                            <CategoryPill name={c.name} icon={c.icon} color={c.color} />
+                          </td>
+                          <td className="px-4 text-right tabular-nums">{c.productCount}</td>
+                          <td className="px-4 text-right tabular-nums">{c.vendorCount}</td>
+                          <td className="px-4 text-sm text-muted">{c.sampleProducts.join(', ') || '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Paged>
           </Card>
         </>
       )}

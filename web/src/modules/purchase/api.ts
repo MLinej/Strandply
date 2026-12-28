@@ -349,7 +349,7 @@ export function usePurchaseReports(scope: Scope) {
 
 export const exportReport = (scope: Scope, kind: 'daywise' | 'product-day') => downloadFile(`${PU}/reports/export`, { ...scope, kind });
 
-export function usePurchaseAudit(query: { q?: string; page?: number }) {
+export function usePurchaseAudit(query: { q?: string; page?: number; pageSize?: number }) {
   return useQuery({
     queryKey: puKeys.audit(query),
     queryFn: ({ signal }) => api<ListResult<ActivityEntryView>>(`${PU}/audit`, { query, signal }),

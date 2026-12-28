@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { TNC_APPLIES, TNC_CATEGORIES, type MasterStatus, type TncApplies, type TncCategory, type TncClause, type TncInput } from '@contracts/vendors';
 import { useSession } from '@/app/session';
 import { Button, Card, EmptyState, Input, KpiTile, Modal, MultiSelect, Pagination, Pill, Select, Skeleton, Textarea, useToast } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import type { Tone } from '@/lib/status';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { errorMessage, fieldErrors } from '../../samples/ui/errors';
@@ -11,7 +12,7 @@ import { multiParam, useSearchParam, useUrlState } from '../../samples/ui/list-s
 import { PageHeader } from '../../samples/ui/PageHeader';
 import { useDeleteTnc, useSaveTnc, useTnc, useTncStats } from '../api';
 
-const PAGE_SIZE = 12;
+const PAGE_SIZE = 10;
 export const APPLIES_LABEL: Record<TncApplies, string> = { all: 'All documents', po: 'Purchase orders', vendor: 'Vendor agreements', quote: 'Quotations' };
 const CATEGORY_TONE: Record<TncCategory, Tone> = { Payment: 'purple', Delivery: 'green', Quality: 'amber', Legal: 'red', Warranty: 'amber', General: 'neutral' };
 
@@ -99,11 +100,12 @@ export function TncPage() {
   const toast = useToast();
   const { canDo } = useSession();
   const url = useUrlState(['category', 'appliesTo'] as const);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const [search, setSearch] = useSearchParam(url);
   const list = useTnc({
     q: url.q || undefined,
     page: url.page,
-    pageSize: PAGE_SIZE,
+    pageSize,
     filters: { category: (url.values.category || undefined) as TncCategory | undefined, appliesTo: (url.values.appliesTo || undefined) as TncApplies | undefined },
   });
   const stats = useTncStats().data;
@@ -189,7 +191,7 @@ export function TncPage() {
           })}
         </ul>
       )}
-      {(list.data?.total ?? 0) > PAGE_SIZE && <Pagination page={url.page} pageSize={PAGE_SIZE} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
+      {(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
       <TncForm open={form !== null} clause={form === 'new' ? null : form} onClose={() => setForm(null)} />
       <ConfirmDialog open={!!toDelete} title={`Delete “${toDelete?.title ?? ''}”?`} confirmLabel="Delete" danger busy={remove.isPending} onConfirm={onDelete} onClose={() => setToDelete(null)}>
         Documents already issued keep their text. To stop offering it but keep it on file, mark it inactive instead.

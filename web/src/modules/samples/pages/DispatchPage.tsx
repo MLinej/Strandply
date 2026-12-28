@@ -19,6 +19,7 @@ import { Link } from 'react-router';
 import { DISPATCH_MODES, DISPATCH_STATUSES, type DispatchDraft, type DispatchView } from '@contracts/sampletrack';
 import { useSession } from '@/app/session';
 import { Button, DataTable, EmptyState, Input, MenuItem, MenuSeparator, Modal, MultiSelect, Pagination, Pill, Popover, StatusPill, type Column, useToast } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { formatAmount, formatDate } from '@/lib/format';
 import { exportDispatches, fetchDispatchDraft, shareDispatchOnWhatsApp, useDeleteDispatch, useDispatch, useDispatches, useTrackingDetail } from '../api';
 import { DispatchForm } from '../components/DispatchForm';
@@ -58,6 +59,7 @@ export function DispatchPage() {
   const toast = useToast();
   const { can, canDo } = useSession();
   const url = useUrlState(['status', 'mode', 'overdue', 'fromRequest'] as const);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const [search, setSearch] = useSearchParam(url);
   const overdueOnly = url.values.overdue === 'true';
 
@@ -65,7 +67,7 @@ export function DispatchPage() {
     q: url.q || undefined,
     sort: url.sort || undefined,
     page: url.page,
-    pageSize: PAGE_SIZE,
+    pageSize,
     filters: {
       status: (url.values.status || undefined) as DispatchView['status'] | undefined,
       mode: (url.values.mode || undefined) as DispatchView['mode'] | undefined,
@@ -342,7 +344,7 @@ export function DispatchPage() {
             }
           />
         }
-        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={PAGE_SIZE} total={list.data!.total} onPageChange={(p) => url.set({ page: p })} />}
+        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(p) => url.set({ page: p })} />}
       />
 
       <Modal

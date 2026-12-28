@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { MATERIAL_BY_ID, MATERIALS, rateUnitOf, type MaterialId, type PurchaseEntryView, type PurchaseReturnView } from '@contracts/purchase';
 import { useSession } from '@/app/session';
 import { Button, DataTable, EmptyState, Input, Modal, MultiSelect, Pagination, Select, Textarea, type Column, useToast } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { formatDate } from '@/lib/format';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { errorMessage, fieldErrors } from '../../samples/ui/errors';
@@ -11,7 +12,7 @@ import { PageHeader } from '../../samples/ui/PageHeader';
 import { rupeesToPaise, useApproveReturn, useDeleteReturn, useEntries, usePurchaseProducts, useReturns, useSaveReturn } from '../api';
 import { EntryStatusPill, inr, materialLabel, qtyFmt, qtyWithUnit } from '../ui';
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 25;
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
 
 type Form = { date: string; material: MaterialId; entryId: string; species: string; vendorName: string; originalInvoiceNo: string; qty: string; rate: string; reason: string };
@@ -138,7 +139,8 @@ export function ReturnsPage() {
   const toast = useToast();
   const { canDo } = useSession();
   const url = useUrlState(['material'] as const);
-  const list = useReturns({ page: url.page, pageSize: PAGE_SIZE, filters: { material: (url.values.material || undefined) as MaterialId | undefined } });
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
+  const list = useReturns({ page: url.page, pageSize, filters: { material: (url.values.material || undefined) as MaterialId | undefined } });
   const approve = useApproveReturn();
   const remove = useDeleteReturn();
   const [adding, setAdding] = useState(false);
@@ -215,7 +217,7 @@ export function ReturnsPage() {
         minWidth={1020}
         loading={list.isLoading}
         empty={<EmptyState icon={Undo2} title="No returns" />}
-        footer={(list.data?.total ?? 0) > PAGE_SIZE && <Pagination page={url.page} pageSize={PAGE_SIZE} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
+        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
       />
       <ReturnForm open={adding} onClose={() => setAdding(false)} />
       <ConfirmDialog

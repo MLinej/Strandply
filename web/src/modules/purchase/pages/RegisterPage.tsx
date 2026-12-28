@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ENTRY_STATUSES, MATERIAL_BY_ID, MATERIAL_IDS, MATERIALS, rateUnitOf, type EntryStatus, type MaterialId, type PurchaseEntryView, type TypeKind } from '@contracts/purchase';
 import { useSession } from '@/app/session';
 import { Button, DataTable, EmptyState, Input, KpiTile, MenuItem, MenuSeparator, MultiSelect, Pagination, Tabs, type Column, useToast } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { formatDate } from '@/lib/format';
 import { ConfirmDialog } from '../../samples/ui/ConfirmDialog';
 import { errorMessage } from '../../samples/ui/errors';
@@ -16,7 +17,7 @@ import { EntryForm } from '../components/EntryForm';
 import { printEntry } from '../print';
 import { EntryStatusPill, FySelect, inr, inrShort, MonthSelect, NotePill, qtyFmt, qtyWithUnit, useFy } from '../ui';
 
-const PAGE_SIZE = 15;
+const PAGE_SIZE = 25;
 const SORT = sortMapping({ date: 'date', lot: 'lotNo', vendor: 'vendorName', spl: 'splQty' });
 const STATUS_LABEL: Record<EntryStatus, string> = { draft: 'Drafts', pending: 'Awaiting approval', approved: 'Approved' };
 
@@ -25,13 +26,14 @@ export function RegisterPage() {
   const toast = useToast();
   const { canDo } = useSession();
   const url = useUrlState(['material', 'fy', 'month', 'status'] as const);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const [search, setSearch] = useSearchParam(url);
   const material: MaterialId = (MATERIAL_IDS as readonly string[]).includes(url.values.material) ? (url.values.material as MaterialId) : 'nilgiri';
   const { fy, fys } = useFy(url.values.fy);
   const picked = listParam(url.values.status).filter((s): s is EntryStatus => (ENTRY_STATUSES as readonly string[]).includes(s));
   const status = picked.length ? picked : undefined;
   const filters = { material, fy: url.values.month ? undefined : fy || undefined, month: url.values.month || undefined, status };
-  const list = useEntries({ q: url.q || undefined, sort: url.sort || undefined, page: url.page, pageSize: PAGE_SIZE, filters }, { enabled: !!fy });
+  const list = useEntries({ q: url.q || undefined, sort: url.sort || undefined, page: url.page, pageSize, filters }, { enabled: !!fy });
   const stats = useEntryStats({ q: url.q || undefined, filters }).data;
   const opened = useEntry(url.open);
   const approve = useApproveEntry();
@@ -237,7 +239,7 @@ export function RegisterPage() {
         manualSort
         onRowClick={(e) => url.set({ open: e.id, page: url.page })}
         empty={<EmptyState icon={Truck} title={`No ${mat.label.toLowerCase()} entries`} description="Change the year or filters, or add an entry." />}
-        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={PAGE_SIZE} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
+        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
       />
       {url.open && <EntryDetail entry={opened.data} onClose={() => url.set({ open: null, page: url.page })} onEdit={(e) => setForm(e)} onDelete={(e) => setToDelete(e)} />}
       <EntryForm

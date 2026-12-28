@@ -2,7 +2,8 @@ import { Building2, Copy, Download, Eye, Pencil, Plus, Search, Trash2 } from 'lu
 import { useState } from 'react';
 import { PARTY_CATEGORIES, PARTY_STATUSES, PARTY_TYPES, type PartyCategory, type PartyReviewPair, type PartyStatus, type PartyType, type PartyView } from '@contracts/sampletrack';
 import { useSession } from '@/app/session';
-import { Button, DataTable, EmptyState, Input, MenuItem, MenuSeparator, Modal, MultiSelect, Pagination, Select, type Column, useToast } from '@/components/ui';
+import { Button, DataTable, EmptyState, Input, MenuItem, MenuSeparator, Modal, MultiSelect, Paged, Pagination, Select, type Column, useToast } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { exportParties, inUseOf, useDeleteParty, useParties, usePartyReview } from '../api';
 import { PartyForm } from '../components/PartyForm';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
@@ -40,24 +41,28 @@ function ReviewDialog({ open, onClose, onOpen }: { open: boolean; onClose: () =>
       ) : pairs.length === 0 ? (
         <p className="text-base text-muted">No look-alike parties found.</p>
       ) : (
-        <table className="w-full text-sm">
-          <thead className="text-label font-semibold uppercase tracking-label text-muted">
-            <tr>
-              <th className="py-1 text-left">Party</th>
-              <th className="py-1 text-left">Looks like</th>
-              <th className="py-1 text-left">Why</th>
-            </tr>
-          </thead>
-          <tbody>
-            {pairs.map((x) => (
-              <tr key={`${x.a.id}|${x.b.id}`} className="border-t border-divider align-top">
-                <td className="py-1.5 pr-2">{cell(x.a)}</td>
-                <td className="py-1.5 pr-2">{cell(x.b)}</td>
-                <td className="py-1.5 text-muted">{x.reason}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <Paged rows={pairs} name="Look-alikes">
+          {(page) => (
+            <table className="w-full text-sm">
+              <thead className="text-label font-semibold uppercase tracking-label text-muted">
+                <tr>
+                  <th className="py-1 text-left">Party</th>
+                  <th className="py-1 text-left">Looks like</th>
+                  <th className="py-1 text-left">Why</th>
+                </tr>
+              </thead>
+              <tbody>
+                {page.map((x) => (
+                  <tr key={`${x.a.id}|${x.b.id}`} className="border-t border-divider align-top">
+                    <td className="py-1.5 pr-2">{cell(x.a)}</td>
+                    <td className="py-1.5 pr-2">{cell(x.b)}</td>
+                    <td className="py-1.5 text-muted">{x.reason}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </Paged>
       )}
     </Modal>
   );
@@ -68,12 +73,13 @@ export function PartiesPage() {
   const toast = useToast();
   const { canDo } = useSession();
   const url = useUrlState(['type', 'category', 'status'] as const);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const [search, setSearch] = useSearchParam(url);
   const query = {
     q: url.q || undefined,
     sort: url.sort || undefined,
     page: url.page,
-    pageSize: PAGE_SIZE,
+    pageSize,
     filters: { type: (url.values.type || undefined) as PartyType | undefined, category: (url.values.category || undefined) as PartyCategory | undefined, status: (url.values.status || undefined) as PartyStatus | undefined },
   };
   const list = useParties(query, { enabled: !url.open });
@@ -225,7 +231,7 @@ export function PartiesPage() {
             }
           />
         }
-        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={PAGE_SIZE} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
+        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
       />
 
       <PartyForm

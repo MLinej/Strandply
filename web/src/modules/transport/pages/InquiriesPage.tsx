@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router';
 import { DELIVERY_TYPES, FREIGHT_PAID_BY, INQUIRY_STATUSES, INQUIRY_STATUS_LABEL, routeOf, type InquiryView, type Place } from '@contracts/transport';
 import { useSession } from '@/app/session';
 import { Button, Combo, DataTable, EmptyState, Input, MenuItem, Modal, MultiSelect, Pagination, Select, Textarea, type Column, useToast } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { errorMessage, fieldErrors } from '../../samples/ui/errors';
 import { multiParam, useSearchParam, useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
@@ -138,9 +139,10 @@ export function InquiriesPage() {
   const navigate = useNavigate();
   const { canDo } = useSession();
   const url = useUrlState(['status', 'from', 'to', 'new'] as const);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const [search, setSearch] = useSearchParam(url);
   const v = url.values;
-  const list = useInquiries({ q: url.q || undefined, page: url.page, pageSize: PAGE_SIZE, filters: { status: v.status || undefined, from: v.from || undefined, to: v.to || undefined } });
+  const list = useInquiries({ q: url.q || undefined, page: url.page, pageSize, filters: { status: v.status || undefined, from: v.from || undefined, to: v.to || undefined } });
   const opened = useInquiry(url.open);
   const cancel = useCancelInquiry();
   const [form, setForm] = useState<InquiryView | 'new' | null>(null);
@@ -270,7 +272,7 @@ export function InquiriesPage() {
         loading={list.isLoading}
         onRowClick={(i) => i.status !== 'cancelled' && rates(i)}
         empty={<EmptyState icon={FileText} title="No inquiries yet" description="Create one to start comparing transporter rates." />}
-        footer={(list.data?.total ?? 0) > PAGE_SIZE && <Pagination page={url.page} pageSize={PAGE_SIZE} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
+        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
       />
       <InquiryForm open={form !== null} inquiry={form === 'new' ? null : form} onClose={() => setForm(null)} onSaved={(i) => form === 'new' && navigate(`/transport/rates?inquiry=${i.id}`)} />
     </div>

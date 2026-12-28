@@ -7,7 +7,7 @@ import { formatDate } from '@/lib/format';
 import { errorMessage } from '../../samples/ui/errors';
 import { useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
-import { exportProduction, useDocs, useMattBatches, useProductionDashboard, type Range, type ViewByKind } from '../api';
+import { exportProduction, useAllDocs, useAllMattBatches, useProductionDashboard, type Range, type ViewByKind } from '../api';
 import { columns as chippingCols } from './ChippingPage';
 import { columns as cuttingCols } from './CuttingPage';
 import { columns as hotpressCols } from './HotPressPage';
@@ -63,7 +63,7 @@ function kpis<K extends DocKind>(kind: K, rows: ViewByKind[K][]): { label: strin
 }
 
 function KindTab<K extends DocKind>({ kind, range }: { kind: K; range: Range }) {
-  const list = useDocs(kind, { pageSize: 100, filters: range });
+  const list = useAllDocs(kind, range);
   const rows = list.data?.rows ?? [];
   const cols: Column<ViewByKind[K]>[] = [
     { id: 'no', header: 'Document', width: '120px', cell: (d) => <span className="font-semibold tabular-nums">{(d as { docNo: string }).docNo}</span> },
@@ -79,14 +79,13 @@ function KindTab<K extends DocKind>({ kind, range }: { kind: K; range: Range }) 
           <KpiTile key={k.label} variant="compact" label={k.label} value={k.value} />
         ))}
       </div>
-      {(list.data?.total ?? 0) > 100 && <p className="text-sm text-muted">Showing the latest 100 of {list.data!.total}; Excel has them all.</p>}
       <DataTable label={`${DOC_KINDS[kind].label} report`} columns={cols} rows={rows} getRowId={(d) => (d as { id: string }).id} minWidth={1100} loading={list.isLoading} empty={<EmptyState title="Nothing in this period" />} />
     </>
   );
 }
 
 function MattTab({ range }: { range: Range }) {
-  const rows = useMattBatches({ pageSize: 100, filters: range }).data?.rows ?? [];
+  const rows = useAllMattBatches(range).data?.rows ?? [];
   const matts = rows.reduce((s, b) => s + b.stats.count, 0);
   const withMatts = rows.filter((b) => b.stats.count);
   return (

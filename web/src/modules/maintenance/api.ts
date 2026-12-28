@@ -118,6 +118,6 @@ export function useMaintenanceReports(range: Range) {
   return useQuery({ queryKey: mtKeys.other('reports', range), queryFn: ({ signal }) => api<MaintenanceReports>(`${MT}/reports`, { query: range, signal }), placeholderData: keepPreviousData });
 }
 export const exportWorkOrders = (q: Range = {}) => downloadFile(`${MT}/export/work-orders`, q);
-export function useMaintenanceAudit(query: { q?: string; page?: number }) {
+export function useMaintenanceAudit(query: { q?: string; page?: number; pageSize?: number }) {
   return useQuery({ queryKey: mtKeys.other('audit', query), queryFn: ({ signal }) => api<ListResult<ActivityEntryView>>(`${MT}/audit`, { query, signal }), placeholderData: keepPreviousData });
 }

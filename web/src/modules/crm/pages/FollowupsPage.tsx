@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { FOLLOWUP_STATUSES, FOLLOWUP_TYPES, type FollowupView } from '@contracts/crm';
 import { useSession } from '@/app/session';
 import { Button, Card, DataTable, EmptyState, Input, MultiSelect, Pagination, Select, Tabs, type Column, useToast } from '@/components/ui';
+import { usePageSize } from '@/lib/page-size';
 import { errorMessage } from '../../samples/ui/errors';
 import { multiParam, useUrlState } from '../../samples/ui/list-state';
 import { PageHeader } from '../../samples/ui/PageHeader';
@@ -117,8 +118,9 @@ function Report() {
   const { canDo } = useSession();
   const meta = useCrmMeta().data;
   const url = useUrlState(['from', 'to', 'city', 'sp', 'type', 'status'] as const);
+  const [pageSize, setPageSize] = usePageSize(25);
   const v = url.values;
-  const list = useRecords('followups', { page: url.page, pageSize: 25, filters: { from: v.from || undefined, to: v.to || undefined, city: v.city || undefined, salesperson: v.sp || undefined, type: v.type || undefined, status: v.status || undefined } });
+  const list = useRecords('followups', { page: url.page, pageSize, filters: { from: v.from || undefined, to: v.to || undefined, city: v.city || undefined, salesperson: v.sp || undefined, type: v.type || undefined, status: v.status || undefined } });
   const charts = useCrmReports({ from: v.from || undefined, to: v.to || undefined, salesperson: v.sp || undefined }).data;
   const cities = useMemo(() => [...new Set((meta?.customers ?? []).map((c) => c.city).filter((c): c is string => !!c))].sort(), [meta?.customers]);
   const columns: Column<FollowupView>[] = [
@@ -170,7 +172,7 @@ function Report() {
         minWidth={1050}
         loading={list.isLoading}
         empty={<EmptyState icon={NotebookPen} title="No follow-ups match" />}
-        footer={(list.data?.total ?? 0) > 25 && <Pagination page={url.page} pageSize={25} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
+        footer={(list.data?.total ?? 0) > 0 && <Pagination page={url.page} pageSize={pageSize} onPageSizeChange={setPageSize} total={list.data!.total} onPageChange={(n) => url.set({ page: n })} />}
       />
     </div>
   );

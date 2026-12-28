@@ -203,6 +203,6 @@ export type ExportKind = 'customers' | 'items' | 'prices' | 'proformas' | 'order
 export const exportSales = (kind: ExportKind, range: Range = {}) => downloadFile(`${SL}/export/${kind}`, range);
 export const exportReport = (id: ReportId, range: Range = {}) => downloadFile(`${SL}/reports/${id}/export`, range);
 
-export function useSalesAudit(query: { q?: string; page?: number }) {
+export function useSalesAudit(query: { q?: string; page?: number; pageSize?: number }) {
   return useQuery({ queryKey: slKeys.other('audit', query), queryFn: ({ signal }) => api<ListResult<ActivityEntryView>>(`${SL}/audit`, { query, signal }), placeholderData: keepPreviousData });
 }
