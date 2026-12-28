@@ -1,3 +1,4 @@
+import { nextNumber } from '../../domain/numbering';
 import { mattStats, round3, type MattBatch, type MattBatchView, type WipBatchView, type WipLedgerRow } from '../../contracts/production';
 import { isoNow, type Clock } from '../../lib/clock';
 import { newId } from '../../lib/crypto';
@@ -6,7 +7,7 @@ import { conflict, HttpError, notFound, validationFailed } from '../../lib/error
 import type { DataLayer, ListQuery } from '../../repos';
 import type { ActivityService } from '../sampletrack/activity-service';
 import type { Actor } from '../sampletrack/actor';
-import { guardFy, nameMap, nextDocNo, wipLedger, wipViews } from './common';
+import { guardFy, nameMap, wipLedger, wipViews } from './common';
 
 type MattFilters = { fy: string; from: string; to: string; status: 'open' | 'closed' };
 /* eslint-disable @typescript-eslint/no-explicit-any -- validated at the route */
@@ -42,7 +43,7 @@ export class MattService {
       const at = isoNow(this.clock);
       const row = await tx.mattBatches.create({
         id: newId(),
-        docNo: await nextDocNo(tx, 'MWB', at),
+        docNo: await nextNumber(tx, 'matt', i.date, at),
         date: i.date,
         shift: i.shift,
         product: i.product,
@@ -169,7 +170,7 @@ export class WipService {
       const existing = await tx.wipBatches.getByChipping(chippingId);
       if (existing) throw conflict('wip_exists', `${chip.docNo} already has WIP batch ${existing.docNo}`);
       const at = isoNow(this.clock);
-      const b = await tx.wipBatches.create({ id: newId(), docNo: await nextDocNo(tx, 'WIP', at), chippingId, date: chip.date, remarks: chip.remarks, createdBy: actor.id, createdAt: at, updatedAt: at });
+      const b = await tx.wipBatches.create({ id: newId(), docNo: await nextNumber(tx, 'wip', chip.date, at), chippingId, date: chip.date, remarks: chip.remarks, createdBy: actor.id, createdAt: at, updatedAt: at });
       await this.activity.record(tx, actor, { action: 'Create', entityType: 'production_wip', entityId: b.id, details: `WIP batch ${b.docNo} from ${chip.docNo}` });
       return b.id;
     });

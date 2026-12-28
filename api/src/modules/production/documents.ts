@@ -1,3 +1,4 @@
+import { nextNumber } from '../../domain/numbering';
 import {
   calcCutting,
   calcHotPress,
@@ -27,12 +28,13 @@ import {
   type WfState,
 } from '../../contracts/production';
 import { isoNow, type Clock } from '../../lib/clock';
+import { businessToday } from '../../lib/dates';
 import { newId } from '../../lib/crypto';
 import { conflict, HttpError, notFound, validationFailed } from '../../lib/errors';
 import type { DataLayer, DocRepo, ListQuery, Repos } from '../../repos';
 import type { ActivityService } from '../sampletrack/activity-service';
 import type { Actor } from '../sampletrack/actor';
-import { amountFor, guardFy, lotOptions, nameMap, nextDocNo, readSettings, wipViews } from './common';
+import { amountFor, guardFy, lotOptions, nameMap, readSettings, wipViews } from './common';
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- each kind's input is validated by its own zod schema at the route */
 type Input = Record<string, any>;
@@ -375,7 +377,7 @@ export class ProductionDocService {
       await guardFy(tx, input.date);
       const fields = await spec.build(tx, input, null);
       const at = isoNow(this.clock);
-      const d = await spec.repo(tx).create({ id: newId(), docNo: await nextDocNo(tx, DOC_KINDS[kind].prefix, at), wfState: 'draft', wfTrail: [], ...fields, createdBy: actor.id, createdAt: at, updatedAt: at });
+      const d = await spec.repo(tx).create({ id: newId(), docNo: await nextNumber(tx, kind, businessToday(this.clock), at), wfState: 'draft', wfTrail: [], ...fields, createdBy: actor.id, createdAt: at, updatedAt: at });
       await this.activity.record(tx, actor, { action: 'Create', entityType: this.entity(kind), entityId: d.id, details: `${d.docNo}: ${spec.describe(d)}` });
       return d;
     });

@@ -1,3 +1,4 @@
+import { nextNumber } from '../../../domain/numbering';
 import { assertOpenParty, formatPartyCode } from '../masters/party-service';
 import type {
   Dispatch,
@@ -154,7 +155,7 @@ export class DispatchService {
       await this.checkLinkedRequest(tx, input.linkedRequestId ?? null, party.id);
 
       const at = isoNow(this.clock);
-      const dspNo = formatDspNo(await tx.counters.next(DSP_COUNTER, at));
+      const dspNo = await nextNumber(tx, 'dispatch', businessToday(this.clock), at);
       const d = await tx.dispatches.create({
         id: newId(),
         dspNo,

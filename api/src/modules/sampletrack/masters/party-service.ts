@@ -1,3 +1,4 @@
+import { nextNumber } from '../../../domain/numbering';
 import { salesRecordOf, syncSalesRecord } from '../../sales/party-link';
 import { quoteTotals } from '../../../contracts/crm';
 import {
@@ -20,6 +21,7 @@ import {
 import { roleLabel } from '../../../domain/access';
 import { conflict, forbidden, HttpError, notFound, validationFailed } from '../../../lib/errors';
 import { isoNow, type Clock } from '../../../lib/clock';
+import { businessToday } from '../../../lib/dates';
 import { newId } from '../../../lib/crypto';
 import { writeXlsx } from '../../../lib/spreadsheet';
 import { UniqueViolationError, unscoped, viewScope, type DataLayer, type ListQuery, type PartyPatch, type Repos } from '../../../repos';
@@ -135,7 +137,7 @@ export class PartyService {
       party = await tx.parties.create({
         id: newId(),
         // Same unit of work as the insert, so a failed insert doesn't use up a code.
-        code: formatPartyCode(await tx.counters.next(PARTY_COUNTER, at)),
+        code: await nextNumber(tx, 'party', businessToday(this.clock), at),
         name: input.name,
         contact: input.contact ?? null,
         mobile: input.mobile ?? null,

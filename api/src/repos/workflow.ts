@@ -16,6 +16,7 @@ import type {
   SampleRequest,
   SampleRequestItem,
 } from '../contracts/sampletrack';
+import type { NumberColumn } from '../domain/numbering';
 import type { NewRow, Patch } from './masters';
 import type { ListQuery, ListResult } from './types';
 
@@ -31,6 +32,10 @@ export interface CounterRepo {
   next(name: string, at: string): Promise<number>;
   /** The last value handed out (0 if none). */
   current(name: string): Promise<number>;
+  /** Makes `lastValue` the last value handed out, so the next one is `lastValue` + 1. */
+  set(name: string, lastValue: number, at: string): Promise<void>;
+  /** Which of `nos` a record already has (upper and lower case count as the same). */
+  used(column: NumberColumn, nos: string[]): Promise<string[]>;
 }
 
 // ── Requests (st_requests + st_request_items) ────────────────────────

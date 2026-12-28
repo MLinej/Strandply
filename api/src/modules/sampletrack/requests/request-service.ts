@@ -1,3 +1,4 @@
+import { nextNumber } from '../../../domain/numbering';
 import type {
   DispatchDraft,
   RequestCounts,
@@ -85,7 +86,7 @@ export class RequestService {
       const items = await this.buildItems(tx, id, input.items, actor, at);
 
       // The number comes from the same unit of work as the insert. A failed insert rolls the counter back too.
-      const reqNo = formatReqNo(await tx.counters.next(REQ_COUNTER, at));
+      const reqNo = await nextNumber(tx, 'request', businessToday(this.clock), at);
       const view = await tx.requests.create(
         {
           id,

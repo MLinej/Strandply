@@ -1,3 +1,4 @@
+import type { NumberingService } from './modules/sampletrack/settings/numbering-service';
 import type { PermissionSet } from './domain/access';
 import type { User, Session } from './repos';
 import type { AuthService } from './auth/auth-service';
@@ -66,6 +67,7 @@ export interface Services {
   permissions: PermissionService;
   users: UserService;
   teams: TeamService;
+  numbering: NumberingService;
   activity: ActivityService;
   parties: PartyService;
   couriers: CourierService;

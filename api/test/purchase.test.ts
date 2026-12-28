@@ -271,7 +271,8 @@ describe('returns', () => {
   it('RET-YY-NNN numbering, details from the original entry, amount with GST', async () => {
     const { call } = await admin();
     const r = await (await call('POST', '/returns', { date: '2026-09-28', material: 'resin', entryId: 'pe-2', qty: 100, ratePaise: 4000000 })).json();
-    expect(r).toMatchObject({ returnNo: 'RET-26-001', vendorName: 'V.K.Industrioes', originalInvoiceNo: 'INV-pe-2', amount: { basic: 400000, total: 472000 } });
+    // The fixture return already has RET-26-001.
+    expect(r).toMatchObject({ returnNo: 'RET-26-002', vendorName: 'V.K.Industrioes', originalInvoiceNo: 'INV-pe-2', amount: { basic: 400000, total: 472000 } });
     expect((await call('POST', '/returns', { date: '2026-09-28', material: 'nilgiri', entryId: 'pe-2', qty: 1, ratePaise: 1 })).status).toBe(422);
   });
 });

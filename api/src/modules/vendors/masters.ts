@@ -1,4 +1,5 @@
 // Vendors masters: categories, products and the T&C master.
+import { nextNumber } from '../../domain/numbering';
 import type {
   TncClause,
   TncFilters,
@@ -29,7 +30,7 @@ import type { Actor } from '../sampletrack/actor';
 import { changedKeys, collectAll } from '../sampletrack/masters/common';
 import type { CategoryCreate, CategoryUpdate, ProductCreate, ProductUpdate, TncCreate, TncUpdate } from './validation';
 
-/** Next code from a per-year counter, skipping any already taken (e.g. typed in by hand or imported). */
+/** Used by the legacy import, which knows the codes it will add. New records use nextNumber (domain/numbering.ts). */
 export async function nextCode(
   tx: Repos,
   clock: Clock,
@@ -219,7 +220,7 @@ export class VendorProductService {
     const product = await this.uniqueName(() =>
       this.data.uow.run(async (tx) => {
         await this.assertCategory(tx, input.categoryId);
-        const code = await nextCode(tx, this.clock, 'VP', productCode, async (c) => (await tx.vendorProducts.listAll()).some((p) => p.code === c));
+        const code = await nextNumber(tx, 'vendor_product', businessToday(this.clock), at);
         const p = await tx.vendorProducts.create({
           id: newId(),
           code,

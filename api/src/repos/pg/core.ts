@@ -6,6 +6,7 @@ import type { RolePermissionRepo, RolePermissionsRow } from '../role-permissions
 import type { Session, SessionRepo } from '../sessions';
 import type { SettingsRepo } from '../settings';
 import type { ListQuery } from '../types';
+import type { NumberColumn } from '../../domain/numbering';
 import type { CounterRepo } from '../workflow';
 import { anyOf, listPage, mapUnique, type Db } from './db';
 
@@ -160,5 +161,22 @@ export class PgCounterRepo implements CounterRepo {
     const sql = this.db();
     const [r] = await sql<{ lastValue: number }[]>`SELECT last_value FROM st_counters WHERE name = ${name}`;
     return r?.lastValue ?? 0;
+  }
+
+  async set(name: string, lastValue: number, at: string) {
+    const sql = this.db();
+    await sql`
+      INSERT INTO st_counters (name, last_value, created_at, updated_at) VALUES (${name}, ${lastValue}, ${at}, ${at})
+      ON CONFLICT (name) DO UPDATE SET last_value = EXCLUDED.last_value, updated_at = EXCLUDED.updated_at`;
+  }
+
+  async used({ pg: [table, column], keepsDeleted }: NumberColumn, nos: string[]) {
+    if (!nos.length) return [];
+    const sql = this.db();
+    const rows = await sql<{ no: string }[]>`
+      SELECT lower(${sql(column)}) AS no FROM ${sql(table)}
+      WHERE lower(${sql(column)}) IN ${sql(nos.map((n) => n.toLowerCase()))} ${keepsDeleted ? sql`` : sql`AND deleted_at IS NULL`}`;
+    const have = new Set(rows.map((r) => r.no));
+    return nos.filter((no) => have.has(no.toLowerCase()));
   }
 }

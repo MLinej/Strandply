@@ -1,3 +1,4 @@
+import { nextNumber } from '../../domain/numbering';
 import { skuCode, type LedgerLeg, type MoveKind, type SkuGroup, type SkuInfo, type SkuRef } from '../../contracts/stock';
 import type { Clock } from '../../lib/clock';
 import { businessToday } from '../../lib/dates';
@@ -73,7 +74,5 @@ export function docDate(input: string | undefined, clock: Clock) {
 
 /** ISS/2026/001: counter per prefix per calendar year of the document date (legacy genNo). */
 export async function nextNo(tx: Repos, prefix: 'ISS' | 'MRS' | 'STR', date: string, at: string) {
-  const year = date.slice(0, 4);
-  const n = await tx.counters.next(`${prefix}-${year}`, at);
-  return `${prefix}/${year}/${String(n).padStart(3, '0')}`;
+  return nextNumber(tx, { ISS: 'issue_slip', MRS: 'return_slip', STR: 'reclass' }[prefix], date, at);
 }

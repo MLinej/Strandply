@@ -120,7 +120,7 @@ export class MrnService {
     const mrn = await this.data.uow.run(async (tx) => {
       const at = isoNow(this.clock);
       const when = await this.stamp(tx, input);
-      const { no, fy } = await nextDocNo(tx, 'MRN', when.date, at, async (n) => !!(await tx.mrns.getByMrnNo(n)));
+      const { no, fy } = await nextDocNo(tx, 'MRN', when.date, at);
       const m = await tx.mrns.create({
         id: newId(),
         mrnNo: no,

@@ -72,6 +72,10 @@ const CASES: Case[] = [
   { method: 'GET', route: '/api/sampletrack/users/:id/permissions', path: '/api/sampletrack/users/u-victim/permissions', allowed: ADMINS, ok: 200 },
   { method: 'PUT', route: '/api/sampletrack/users/:id/permissions', path: '/api/sampletrack/users/u-victim/permissions', body: { permissions: fullSet }, allowed: ADMINS, ok: 200 },
 
+  { method: 'GET', route: '/api/sampletrack/settings/numbering', path: '/api/sampletrack/settings/numbering', allowed: ADMINS, ok: 200 },
+  { method: 'GET', route: '/api/sampletrack/settings/numbering/:key/preview', path: '/api/sampletrack/settings/numbering/chipping/preview?from=1', allowed: ADMINS, ok: 200 },
+  { method: 'PUT', route: '/api/sampletrack/settings/numbering/:key', path: '/api/sampletrack/settings/numbering/chipping', body: { next: 1 }, allowed: ADMINS, ok: 200 },
+
   { method: 'GET', route: '/api/sampletrack/role-permissions', path: '/api/sampletrack/role-permissions', allowed: ADMINS, ok: 200 },
   {
     method: 'PUT',

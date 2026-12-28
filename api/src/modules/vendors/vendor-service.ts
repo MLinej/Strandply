@@ -1,3 +1,4 @@
+import { nextNumber, peekNumber } from '../../domain/numbering';
 import { matches } from '../../lib/validate';
 import type {
   CountRow,
@@ -26,7 +27,6 @@ import { UniqueViolationError, type DataLayer, type ListQuery, type Repos, type 
 import type { ActivityService } from '../sampletrack/activity-service';
 import type { Actor } from '../sampletrack/actor';
 import { changedKeys, collectAll } from '../sampletrack/masters/common';
-import { nextCode, vendorCode } from './masters';
 import type { VendorCreate, VendorUpdate } from './validation';
 
 /** Which statuses each workflow step starts from, and where it goes. */
@@ -256,7 +256,7 @@ export class VendorService {
         if (!force) await this.assertNoDuplicate(tx, input.name);
         const code =
           input.code ??
-          (await nextCode(tx, this.clock, 'VEN', vendorCode, async (c) => (await tx.vendors.listAll()).some((v) => v.code === c)));
+          (await nextNumber(tx, 'vendor', businessToday(this.clock), at));
         const status = input.status ?? 'pending';
         const v = await tx.vendors.create({
           id: newId(),
@@ -381,11 +381,7 @@ export class VendorService {
 
   /** The code the next new vendor will get (shown read-only on the Add form). Doesn't use the number up. */
   async nextCode(): Promise<{ code: string }> {
-    const yy = businessToday(this.clock).slice(2, 4);
-    const taken = new Set((await this.data.repos.vendors.listAll()).map((v) => v.code));
-    let n = (await this.data.repos.counters.current(`VEN-${yy}`)) + 1;
-    while (taken.has(vendorCode(yy, n))) n++;
-    return { code: vendorCode(yy, n) };
+    return { code: await peekNumber(this.data.repos, 'vendor', businessToday(this.clock)) };
   }
 
   // ── Documents (GST certificate, cancelled cheque, Udyam…) ──────────

@@ -1,5 +1,5 @@
+import { nextNumber } from '../../domain/numbering';
 import type { Transporter, TransporterFilters, TransporterImportResult, TransporterImportRow, VehicleType } from '../../contracts/transport';
-import { fyOf } from '../../contracts/purchase';
 import { isoNow, type Clock } from '../../lib/clock';
 import { businessToday } from '../../lib/dates';
 import { newId } from '../../lib/crypto';
@@ -15,8 +15,7 @@ const defined = (o: Input) => Object.fromEntries(Object.entries(o).filter(([, v]
 
 /** TRP-26-001: one running number for all transporters, the year part from today's FY (legacy TRP-yy-nnn). */
 async function nextCode(tx: Repos, clock: Clock, at: string) {
-  const fy = fyOf(businessToday(clock));
-  return `TRP-${fy.slice(2, 4)}-${String(await tx.counters.next('TR-TRP', at)).padStart(3, '0')}`;
+  return nextNumber(tx, 'transporter', businessToday(clock), at);
 }
 
 const unique = <T,>(what: string, fn: () => Promise<T>) =>

@@ -1,3 +1,4 @@
+import { nextNumber } from '../../domain/numbering';
 import { matches } from '../../lib/validate';
 import {
   amountFor,
@@ -24,6 +25,7 @@ import {
 import type { CompanyBlock } from '../../contracts/sampletrack';
 import type { TncClause } from '../../contracts/vendors';
 import { isoNow, type Clock } from '../../lib/clock';
+import { businessToday } from '../../lib/dates';
 import { newId } from '../../lib/crypto';
 import { conflict, HttpError, notFound, validationFailed } from '../../lib/errors';
 import { writeXlsx } from '../../lib/spreadsheet';
@@ -33,11 +35,9 @@ import type { ActivityService } from '../sampletrack/activity-service';
 import type { Actor } from '../sampletrack/actor';
 import { changedKeys } from '../sampletrack/masters/common';
 import type { CompanyService } from '../sampletrack/settings/company-service';
-import { nextCode } from '../vendors/masters';
 import { currentFy, fyList, isPosted, materialLabel, returnedByEntry, stockParts } from './common';
 import type { PoCreate, PoUpdate, ReturnCreate } from './validation';
 
-const pad3 = (n: number) => String(n).padStart(3, '0');
 const rupees = (p: number) => Math.round(p) / 100;
 
 // ── Purchase orders ──────────────────────────────────────────────────
@@ -146,7 +146,7 @@ export class PurchaseOrderService {
         await this.checkTnc(tx, input.tncIds);
         const poNo =
           input.poNo ??
-          (await nextCode(tx, this.clock, 'PO', (yy, n) => `PO-${yy}-${pad3(n)}`, async (c) => !!(await tx.purchaseOrders.getByPoNo(c))));
+          (await nextNumber(tx, 'po', businessToday(this.clock), at));
         const p = await tx.purchaseOrders.create({
           id: newId(),
           poNo,
@@ -347,7 +347,7 @@ export class PurchaseReturnService {
       }
       const vendorName = input.vendorName ?? entry?.vendorName;
       if (!vendorName) throw validationFailed('Invalid input', [{ path: 'vendorName', message: 'Vendor is required' }]);
-      const returnNo = await nextCode(tx, this.clock, 'RET', (yy, n) => `RET-${yy}-${pad3(n)}`, async () => false);
+      const returnNo = await nextNumber(tx, 'purchase_return', businessToday(this.clock), at);
       const ret = await tx.purchaseReturns.create({
         id: newId(),
         returnNo,

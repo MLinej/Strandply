@@ -19,7 +19,7 @@ const VENDOR_PAGES = {
  * (`<module>.view`, `<module>.<page>`; `*` = everything). Each new module adds its mapping here,
  * so the server stays the single source of truth for what the sidebar shows.
  */
-export function erpPermissions(role: Role, st: PermissionSet, managesTeam = false): string[] {
+export function erpPermissions(role: Role, st: PermissionSet, managesTeam = false, wholeOrganisation = true): string[] {
   // An admin whose own permissions leave something out gets the exact list instead.
   if (role === 'superadmin' || (role === 'admin' && st.pages.length === PAGE_KEYS.length && st.actions.length === ACTION_KEYS.length)) return ['*'];
   const out = new Set<string>();
@@ -35,6 +35,8 @@ export function erpPermissions(role: Role, st: PermissionSet, managesTeam = fals
     } else if (page === 'settings') {
       out.add('admin.view');
       out.add('admin.settings');
+      // The next numbers tell how many orders there are, so they are for organisation level only.
+      if (wholeOrganisation) out.add('admin.numbers');
     } else if (page === 'notifications') {
       out.add('notifications.view');
     } else if (page.startsWith('hub_')) {

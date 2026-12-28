@@ -55,11 +55,6 @@ export function fyOptions(clock: Clock): string[] {
   return out;
 }
 
-/** HP-0001: one counter per prefix (legacy newId), taken in the insert's unit of work. */
-export async function nextDocNo(tx: Repos, prefix: string, at: string) {
-  return `${prefix}-${String(await tx.counters.next(`PR-${prefix}`, at)).padStart(4, '0')}`;
-}
-
 /** Names of the given users. */
 export async function nameMap(repos: Repos, ids: (string | null)[]) {
   const users = await repos.users.getByIds([...new Set(ids.filter((x): x is string => !!x))]);

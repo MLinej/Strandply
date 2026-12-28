@@ -26,7 +26,7 @@ export function mePayload(auth: AuthContext, managesTeam: boolean) {
     isSuperadmin: auth.user.role === 'superadmin',
     permissions: { pages, actions, widgets },
     /** ERP-wide permission strings for the web shell (sidebar, routes). */
-    erp: { permissions: erpPermissions(auth.user.role, auth.permissions, managesTeam), firms: [...FIRMS] },
+    erp: { permissions: erpPermissions(auth.user.role, auth.permissions, managesTeam, auth.user.role === 'superadmin' || auth.user.viewLevel === 'organisation'), firms: [...FIRMS] },
     can: {
       edit: actions.includes('edit'),
       delete: actions.includes('delete'),

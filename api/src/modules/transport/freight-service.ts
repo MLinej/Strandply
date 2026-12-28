@@ -1,3 +1,4 @@
+import { nextNumber } from '../../domain/numbering';
 import {
   rcCheck,
   routeOf,
@@ -10,7 +11,6 @@ import {
   type RateComparison,
   type RateComparisonView,
 } from '../../contracts/transport';
-import { fyOf } from '../../contracts/purchase';
 import { isoNow, type Clock } from '../../lib/clock';
 import { businessToday } from '../../lib/dates';
 import { newId } from '../../lib/crypto';
@@ -27,8 +27,7 @@ const defined = (o: Input) => Object.fromEntries(Object.entries(o).filter(([, v]
 
 /** INQ-26-001, RC-26-001, FRA-26-001, SFO-26-001: one counter per prefix and FY. */
 async function nextNo(tx: Repos, prefix: 'INQ' | 'RC' | 'FRA' | 'SFO', date: string, at: string) {
-  const fy = fyOf(date);
-  return `${prefix}-${fy.slice(2, 4)}-${String(await tx.counters.next(`TR-${prefix}-${fy}`, at)).padStart(3, '0')}`;
+  return nextNumber(tx, { INQ: 'freight_inquiry', RC: 'rate_comparison', FRA: 'freight_approval', SFO: 'freight_order' }[prefix], date, at);
 }
 
 /** The freight flow (legacy Inquiry → Rate Comparison → Approval → Order Form). */

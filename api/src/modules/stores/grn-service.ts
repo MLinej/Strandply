@@ -143,7 +143,7 @@ export class GrnService {
       const at = isoNow(this.clock);
       const when = await this.stamp(tx, input);
       if (when.date < mrn.date) throw validationFailed('Invalid input', [{ path: 'date', message: `Receiving can’t be before the gate entry (${mrn.date})` }]);
-      const { no, fy } = await nextDocNo(tx, 'GRN', when.date, at, async (n) => !!(await tx.grns.getByGrnNo(n)));
+      const { no, fy } = await nextDocNo(tx, 'GRN', when.date, at);
       const vendorName = input.vendorName ?? mrn.vendorName;
       const link = await findInvoice(tx, input.invoiceNo, vendorName);
       const g = await tx.grns.create({

@@ -229,3 +229,27 @@ export interface ActivityFeedFilters {
   from: string;
   to: string;
 }
+
+/** One running document number (Admin → Number series). */
+export interface NumberSeriesView {
+  key: string;
+  module: string;
+  label: string;
+  next: number;
+  /** The number the next document gets. */
+  nextNo: string;
+  /** Starts again at 1 by itself every financial or calendar year. */
+  restarts: 'fy' | 'calendar' | null;
+  /** The year `next` is for, when it restarts. */
+  period: string | null;
+  /** Numbers of deleted records can't be given again. */
+  keepsDeleted: boolean;
+}
+
+export interface NumberPreview {
+  /** The number asked for. */
+  askedNo: string;
+  /** What the next document would get: the same, or the first free one after it. */
+  nextNo: string;
+  next: number;
+}

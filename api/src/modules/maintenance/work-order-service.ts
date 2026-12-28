@@ -1,6 +1,6 @@
+import { nextNumber } from '../../domain/numbering';
 import { isOverdue, MAX_WO_PHOTO_BYTES, MAX_WO_PHOTOS, type MtArea, type MtAssignee, type MtStatus, type TimelineEntry, type WoPhoto, type WorkOrder, type WorkOrderFilters } from '../../contracts/maintenance';
 import type { BlobStore, StoredBlob } from '../../lib/blob-store';
-import { fyOf } from '../../contracts/purchase';
 import { isoNow, type Clock } from '../../lib/clock';
 import { businessToday } from '../../lib/dates';
 import { newId } from '../../lib/crypto';
@@ -180,8 +180,7 @@ export class WorkOrderService {
       await this.checkArea(tx, input.area);
       const at = isoNow(this.clock);
       const today = this.today();
-      const fy = fyOf(today);
-      const woNo = `WO-${fy.slice(2, 4)}-${String(await tx.counters.next(`MT-WO-${fy}`, at)).padStart(4, '0')}`;
+      const woNo = await nextNumber(tx, 'work_order', today, at);
       const status: MtStatus = input.status;
       const timeline = [this.entry(actor, 'created', 'Work order created.', at), this.entry(actor, 'assigned', `Assigned to ${input.assignee}.`, at)];
       if (status !== 'Open') timeline.push(this.entry(actor, 'status', `Status changed to ${status}.`, at));

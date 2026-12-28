@@ -5,6 +5,7 @@ import type { Courier, Dispatch, Party, Product, SampleRequest, SampleRequestIte
 import type { TncClause, Vendor, VendorCategory, VendorProduct } from '../src/contracts/vendors';
 import type { PurchaseDocument, PurchaseOrder } from '../src/contracts/purchase';
 import { grn, mrn, productionFixtures, salesFixtures, crmFixtures, purchaseEntry, stockFixtures, transportFixtures, maintenanceFixtures, electricityFixtures, complaintFixtures, dwpasFixtures } from './helpers';
+import { NUMBER_SERIES } from '../src/domain/numbering';
 import { DEFAULT_ROLE_PERMISSIONS } from '../src/domain/access';
 import { REF_SALES_ITEMS } from '../src/seed/sales-items';
 import { UniqueViolationError, type ActivityEntry, type DataLayer, type NewUser, type Session } from '../src/repos';
@@ -291,6 +292,16 @@ export function runRepoContract(name: string, makeEmpty: DataLayerFactory) {
           }),
         ).rejects.toThrow();
         expect(await repos.counters.current('REQ')).toBe(2);
+      });
+
+      it('counters: set moves the counter either way; used finds numbers of live records, any case', async () => {
+        const { repos } = await makeEmpty();
+        await repos.counters.set('PR-CHR', 40, at(1));
+        expect(await repos.counters.next('PR-CHR', at(2))).toBe(41);
+        await repos.counters.set('PR-CHR', 0, at(3));
+        expect(await repos.counters.next('PR-CHR', at(4))).toBe(1);
+        // Every series points at a real table and column.
+        for (const s of NUMBER_SERIES) expect(await repos.counters.used(s.column, [s.format(1, '2026-27')]), s.key).toEqual([]);
       });
 
       it('settings: getMany returns only existing keys; set inserts then replaces, keeping created*', async () => {

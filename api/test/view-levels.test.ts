@@ -225,8 +225,8 @@ describe('user level: only their own records', () => {
         if (a.includes(s)) leaks.push(`${path}: ${s}`);
       }
     }
-    // Managing users and teams needs organisation level; every other page opened, so was really checked.
-    expect(refused).toEqual(['users', 'users/stats', 'teams', 'role-permissions', 'activity'].map((x) => `${ST}/${x} 403`));
+    // Managing users, teams and numbers needs organisation level; every other page opened, so was really checked.
+    expect(refused).toEqual(['users', 'users/stats', 'teams', 'role-permissions', 'activity', 'settings/numbering'].map((x) => `${ST}/${x} 403`));
     expect(unchecked).toEqual([]);
     expect(leaks).toEqual([]);
     expect(secretsSeenByAdmin).toBeGreaterThan(60); // the same pages do show them to an admin

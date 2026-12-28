@@ -352,6 +352,7 @@ export const MODULES: ModuleDef[] = [
       { slug: 'roles', label: 'Roles & permissions', perm: 'admin.users', built: true },
       { slug: 'activity', label: 'Activity log', perm: 'admin.users', built: true },
       { slug: 'settings', label: 'Company settings', perm: 'admin.settings', built: true },
+      { slug: 'numbers', label: 'Number series', perm: 'admin.numbers', built: true },
       { slug: 'cities', label: 'City master', perm: 'admin.settings', built: true },
     ],
   },

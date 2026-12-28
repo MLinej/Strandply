@@ -1,6 +1,7 @@
 // Bulk import for the Vendors module (legacy openImport / confirmImportData), from .xlsx/.xls/.csv.
 // Like the legacy importer, rows whose name already exists are skipped, never overwritten.
 // A preview writes nothing; a commit re-plans inside one unit of work and adds every valid row together.
+import { nextNumber } from '../../domain/numbering';
 import type { z } from 'zod';
 import {
   CATEGORY_COLORS,
@@ -12,6 +13,7 @@ import {
   type VendorStatus,
 } from '../../contracts/vendors';
 import { isoNow, type Clock } from '../../lib/clock';
+import { businessToday } from '../../lib/dates';
 import { newId } from '../../lib/crypto';
 import { readFirstSheet, writeXlsx, type ParsedSheet } from '../../lib/spreadsheet';
 import { normName } from '../../lib/text';
@@ -20,7 +22,6 @@ import type { ActivityService } from '../sampletrack/activity-service';
 import type { Actor } from '../sampletrack/actor';
 import { normHeader } from '../sampletrack/masters/product-import';
 import { pincodeList } from '../sampletrack/masters/validation';
-import { nextCode, productCode, vendorCode } from './masters';
 import { categoryCreateBody, productCreateBody, vendorCreateBody } from './validation';
 
 type Fields = Record<string, string[]>;
@@ -238,7 +239,7 @@ export class VendorImportService {
         label: name,
         key: normName(name),
         apply: async (t, at, actor) => {
-          const finalCode = v.code ?? (await nextCode(t, this.clock, 'VEN', vendorCode, async (c) => (await t.vendors.listAll()).some((x) => x.code === c)));
+          const finalCode = v.code ?? (await nextNumber(t, 'vendor', businessToday(this.clock), at));
           await t.vendors.create({
             id: newId(),
             code: finalCode,
@@ -320,7 +321,7 @@ export class VendorImportService {
         label: name,
         key: normName(name),
         apply: async (t, at, actor) => {
-          const code = await nextCode(t, this.clock, 'VP', productCode, async (c) => (await t.vendorProducts.listAll()).some((x) => x.code === c));
+          const code = await nextNumber(t, 'vendor_product', businessToday(this.clock), at);
           await t.vendorProducts.create({
             id: newId(),
             code,

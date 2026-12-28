@@ -31,6 +31,7 @@ import type {
   RequestPatch,
   RequestRepo,
 } from '../workflow';
+import type { NumberColumn } from '../../domain/numbering';
 import { SoftTable } from './crud';
 import { listRows } from './list';
 import { readKey, type MemoryStore } from './store';
@@ -49,6 +50,22 @@ export class MemoryCounterRepo implements CounterRepo {
 
   async current(name: string) {
     return this.store.tables.counters.get(name)?.lastValue ?? 0;
+  }
+
+  async set(name: string, lastValue: number, at: string) {
+    const rows = this.store.tables.counters;
+    const current = rows.get(name);
+    rows.set(name, current ? { ...current, lastValue, updatedAt: at } : { name, lastValue, createdBy: null, createdAt: at, updatedAt: at, deletedAt: null });
+    this.store.changed();
+  }
+
+  async used({ table, field, keepsDeleted }: NumberColumn, nos: string[]) {
+    const have = new Set<string>();
+    for (const r of this.store.tables[table].values() as Iterable<object>) {
+      const row = r as Record<string, unknown>;
+      if (row[field] && (keepsDeleted || !row.deletedAt)) have.add(String(row[field]).toLowerCase());
+    }
+    return nos.filter((no) => have.has(no.toLowerCase()));
   }
 }
 

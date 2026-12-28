@@ -3,6 +3,8 @@ import type {
   ActivityEntryView,
   ActivityFeedFilters,
   NewRoleInput,
+  NumberPreview,
+  NumberSeriesView,
   PublicUser,
   RoleKey,
   RolePermissionsView,
@@ -28,6 +30,7 @@ export const adminKeys = {
   roles: ['admin', 'roles'] as const,
   teams: ['admin', 'teams'] as const,
   userPermissions: (id: string) => ['admin', 'user-permissions', id] as const,
+  numbers: ['admin', 'numbers'] as const,
   activity: ['admin', 'activity'] as const,
   activityList: (q: object) => ['admin', 'activity', 'list', q] as const,
 };
@@ -148,6 +151,28 @@ export function useSaveUserPermissions() {
       qc.setQueryData(adminKeys.userPermissions(id), v);
       invalidate();
     },
+  });
+}
+
+export function useNumberSeries() {
+  return useQuery({ queryKey: adminKeys.numbers, queryFn: ({ signal }) => api<{ rows: NumberSeriesView[] }>(`${ST}/settings/numbering`, { signal }).then((r) => r.rows) });
+}
+
+/** What the next document would get if the series started again from `from` (0 = not asked). */
+export function useNumberPreview(key: string | null, from: number) {
+  return useQuery({
+    queryKey: [...adminKeys.numbers, 'preview', key, from],
+    enabled: !!key && from > 0,
+    queryFn: ({ signal }) => api<NumberPreview>(`${ST}/settings/numbering/${key}/preview`, { query: { from }, signal }),
+  });
+}
+
+/** Any page may show a next number (e.g. Stores), so everything is refreshed. */
+export function useResetNumber() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ key, next }: { key: string; next: number }) => api<NumberSeriesView>(`${ST}/settings/numbering/${key}`, { method: 'PUT', body: { next } }),
+    onSuccess: () => void qc.invalidateQueries(),
   });
 }
 

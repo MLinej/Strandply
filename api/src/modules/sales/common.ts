@@ -1,6 +1,6 @@
+import { nextNumber } from '../../domain/numbering';
 import { fyLabel, fyOf } from '../../contracts/purchase';
 import {
-  counterName,
   DEFAULT_BRANDS,
   DEFAULT_DELIVERY_TERMS,
   DEFAULT_EMAIL_RECIPIENTS,
@@ -8,7 +8,6 @@ import {
   DEFAULT_FIRM_STATE_CODES,
   DEFAULT_GRADES,
   DEFAULT_PAYMENT_TERMS,
-  docNumber,
   EMAIL_DOCS,
   lineAmount,
   round4,
@@ -68,8 +67,7 @@ export function fyOptions(clock: Clock): string[] {
 
 /** The next number for a document dated `date`: one counter per kind, firm and FY, taken in the insert's unit of work. */
 export async function nextNo(tx: Repos, kind: 'order' | 'proforma' | 'invoice', firm: Firm, date: string, at: string) {
-  const fy = fyOf(date);
-  return docNumber(kind, firm, await tx.counters.next(counterName(kind, firm, fy), at), fy);
+  return nextNumber(tx, `sales_${kind}_${firm}`, date, at);
 }
 
 /** Names of the given users. */

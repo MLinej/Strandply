@@ -87,6 +87,11 @@ function fakeApi({ canManage = true } = {}) {
         recentDispatches: [{ id: 'd1', dspNo: 'DSP-0001', partyName: 'Gujarat Furniture Works', partyCity: 'Rajkot', status: 'Delivered' }],
         pendingRequests: [{ id: 'r1', reqNo: 'REQ-0001', partyName: 'Pune Traders', date: '2026-10-01', priority: 'Normal' }],
       });
+    if (url.startsWith('/api/sampletrack/settings/numbering')) {
+      const row = { key: 'chipping', module: 'Production', label: 'Chipping report', next: 17, nextNo: 'CHR-0017', restarts: null, period: null, keepsDeleted: false };
+      if (init?.method === 'PUT') return json({ ...row, next: 3, nextNo: 'CHR-0003' });
+      return json(url.includes('/preview') ? { askedNo: 'CHR-0001', nextNo: 'CHR-0003', next: 3 } : { rows: [row] });
+    }
     if (url === '/api/sampletrack/badges') return json({});
     return json({ rows: [], total: 0 });
   });
@@ -180,6 +185,20 @@ describe('View levels, teams and own permissions', () => {
     const sent = JSON.parse(String(calls(fetchFn, 'PUT')[0]!.body.body)).permissions;
     expect([...sent.pages].sort()).toEqual(['parties', 'requests', 'settings']);
     expect(sent.actions).toEqual([]);
+  });
+});
+
+describe('Number series page', () => {
+  it('resets a number, saying first when the asked one is in use', async () => {
+    const fetchFn = fakeApi();
+    renderAt('/admin/numbers', admin);
+    fireEvent.click(await screen.findByRole('button', { name: 'Reset Chipping report number' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Reset Chipping report number' });
+    expect((await within(dialog).findByRole('status')).textContent).toContain('CHR-0001 is already in use, so the next one will be CHR-0003');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Reset number' }));
+    await waitFor(() => expect(calls(fetchFn, 'PUT')).toHaveLength(1));
+    const put = calls(fetchFn, 'PUT')[0]!;
+    expect([put.url, JSON.parse(String(put.body.body))]).toEqual(['/api/sampletrack/settings/numbering/chipping', { next: 1 }]);
   });
 });
 

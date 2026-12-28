@@ -1,3 +1,4 @@
+import { nextNumber, peekNumber } from '../../domain/numbering';
 import { fyLabel, fyOf } from '../../contracts/purchase';
 import { materialForProduct, type InvoiceMatch, type StoreMaterial, type StoresSettings } from '../../contracts/stores';
 import type { Clock } from '../../lib/clock';
@@ -11,26 +12,13 @@ const hm = new Intl.DateTimeFormat('en-GB', { timeZone: BUSINESS_TZ, hour: '2-di
 /** The time in India as HH:MM. */
 export const businessTime = (clock: Clock) => hm.format(clock());
 
-/** "2026-27" → "26-27", as printed in MRN/26-27/0001. */
-const shortFy = (fy: string) => fy.slice(2);
-export const docNo = (prefix: 'MRN' | 'GRN', fy: string, n: number) => `${prefix}/${shortFy(fy)}/${String(n).padStart(4, '0')}`;
-export const counterName = (prefix: 'MRN' | 'GRN', fy: string) => `${prefix}-${fy}`;
-
 /** Next free MRN / GRN number for the FY of `date`. Must run in the unit of work that inserts the row. */
-export async function nextDocNo(tx: Repos, prefix: 'MRN' | 'GRN', date: string, at: string, taken: (no: string) => Promise<boolean>) {
-  const fy = fyOf(date);
-  for (let i = 0; i < 1000; i++) {
-    const no = docNo(prefix, fy, await tx.counters.next(counterName(prefix, fy), at));
-    if (!(await taken(no))) return { no, fy };
-  }
-  throw new Error(`No free ${prefix} number`);
+export async function nextDocNo(tx: Repos, prefix: 'MRN' | 'GRN', date: string, at: string) {
+  return { no: await nextNumber(tx, prefix === 'MRN' ? 'mrn' : 'grn', date, at), fy: fyOf(date) };
 }
 
 /** The number the next document would get, without using it up. */
-export async function peekDocNo(repos: Repos, prefix: 'MRN' | 'GRN', date: string) {
-  const fy = fyOf(date);
-  return docNo(prefix, fy, (await repos.counters.current(counterName(prefix, fy))) + 1);
-}
+export const peekDocNo = (repos: Repos, prefix: 'MRN' | 'GRN', date: string) => peekNumber(repos, prefix === 'MRN' ? 'mrn' : 'grn', date);
 
 /** Whole days from `date` to today (India), never negative. */
 export function daysSince(date: string, clock: Clock) {

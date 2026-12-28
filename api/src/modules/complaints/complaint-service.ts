@@ -1,5 +1,5 @@
+import { nextNumber } from '../../domain/numbering';
 import { isOpenStatus, MAX_COMPLAINT_PHOTOS, MAX_PHOTO_BYTES, MAX_VIDEO_BYTES, type Complaint, type ComplaintFilters, type CpEvent, type CpFile, type CpRecipient, type CpStatus } from '../../contracts/complaints';
-import { fyOf } from '../../contracts/purchase';
 import type { BlobStore, StoredBlob } from '../../lib/blob-store';
 import { isoNow, type Clock } from '../../lib/clock';
 import { businessToday } from '../../lib/dates';
@@ -118,8 +118,7 @@ export class ComplaintService {
       const at = isoNow(this.clock);
       const date = input.date ?? this.today();
       if (date > this.today()) throw bad('date', 'That date hasn’t come yet');
-      const fy = fyOf(date);
-      const complaintNo = `CMP/${fy.slice(2)}/${String(await tx.counters.next(`CP-${fy}`, at)).padStart(4, '0')}`;
+      const complaintNo = await nextNumber(tx, 'complaint', date, at);
       const refs = await this.refs(tx, { customerId: null, invoiceId: null, ...input });
       const c = await tx.complaints.create({
         id: newId(),

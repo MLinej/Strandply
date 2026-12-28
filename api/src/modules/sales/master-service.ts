@@ -1,3 +1,4 @@
+import { nextNumber } from '../../domain/numbering';
 import { matches } from '../../lib/validate';
 import {
   FIRM_LABEL,
@@ -25,7 +26,6 @@ import { UniqueViolationError, unscoped, viewScope, type DataLayer, type ListQue
 import type { ActivityService } from '../sampletrack/activity-service';
 import type { Actor } from '../sampletrack/actor';
 import { CLOSED_PARTY_STATUSES, partyKey, type Party } from '../../contracts/sampletrack';
-import { formatPartyCode, PARTY_COUNTER } from '../sampletrack/masters/party-service';
 import { badRef, readSettings, SETTING_KEYS } from './common';
 import { salesIdentity, salesRecordOf } from './party-link';
 
@@ -94,7 +94,7 @@ export class SalesMasterService {
     const gst = input.gstin ?? null;
     const p = await tx.parties.create({
       id: newId(),
-      code: formatPartyCode(await tx.counters.next(PARTY_COUNTER, at)),
+      code: await nextNumber(tx, 'party', at.slice(0, 10), at),
       name: input.name,
       contact: input.contactPerson ?? null,
       mobile: mobile10(input.mobile1),

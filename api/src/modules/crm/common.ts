@@ -1,5 +1,5 @@
+import { nextNumber } from '../../domain/numbering';
 import { DEFAULT_LOST_REASONS, DEFAULT_SOURCES, OPEN_FOLLOWUP, quoteTotals, type CrmCustomer, type CrmTask, type Followup, type FollowupView, type Opportunity, type OrderLost, type OrderWon, type Quotation, type TaskView, type WithCustomer } from '../../contracts/crm';
-import { fyOf } from '../../contracts/purchase';
 import type { Clock } from '../../lib/clock';
 import { businessToday } from '../../lib/dates';
 import { validationFailed } from '../../lib/errors';
@@ -18,8 +18,7 @@ export const badRef = (path: string, message: string) => validationFailed('Inval
 
 /** QT/26-27/0001 and ORD/26-27/0001 (legacy nextId), one counter per prefix and FY. */
 export async function nextNo(tx: Repos, prefix: 'QT' | 'ORD', date: string, at: string) {
-  const fy = fyOf(date);
-  return `${prefix}/${fy.slice(2)}/${String(await tx.counters.next(`CRM-${prefix}-${fy}`, at)).padStart(4, '0')}`;
+  return nextNumber(tx, prefix === 'QT' ? 'quotation' : 'order_won', date, at);
 }
 
 /** Customer name and city for records that point at a customer. */

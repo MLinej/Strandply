@@ -72,6 +72,7 @@ import { dwpasRoutes } from './modules/dwpas/routes';
 import { HubService } from './modules/hub/hub-service';
 import { hubRoutes } from './modules/hub/routes';
 import { WorkOrderService } from './modules/maintenance/work-order-service';
+import { NumberingService } from './modules/sampletrack/settings/numbering-service';
 import type { DataLayer } from './repos';
 import { scopedDataLayer } from './repos/scoped';
 
@@ -116,6 +117,7 @@ export function createServices({ data: raw, config, clock = systemClock, blobs =
     activity,
     permissions,
     users: new UserService(data, activity, clock, config.argon2, permissions),
+    numbering: new NumberingService(data, activity, clock),
     teams: new TeamService(data, activity, permissions, clock),
     auth: new AuthService(data, activity, clock, config),
     parties,
