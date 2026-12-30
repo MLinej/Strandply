@@ -1,9 +1,10 @@
 const inr2 = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const inr3 = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 const inr0 = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 });
 
 /** 110719.4 → "1,10,719.40" (Indian grouping). Pass `symbol` for "₹1,10,719.40". */
-export function formatAmount(value: number, { symbol = false, decimals = 2 }: { symbol?: boolean; decimals?: 0 | 2 } = {}) {
-  const s = (decimals === 2 ? inr2 : inr0).format(value);
+export function formatAmount(value: number, { symbol = false, decimals = 2 }: { symbol?: boolean; decimals?: 0 | 2 | 3 } = {}) {
+  const s = (decimals === 3 ? inr3 : decimals === 2 ? inr2 : inr0).format(value);
   return symbol ? `₹${s}` : s;
 }
 

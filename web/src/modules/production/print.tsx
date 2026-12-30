@@ -6,7 +6,7 @@ import { formatAmount, formatDate, formatDateTime } from '@/lib/format';
 import { PAGES, printHtml } from '@/lib/print';
 import { amountInWords, Box, DocHeader, DocTable, Grid, INK, KIT_CSS, KV, LINE, MUTED, Pill, RED, Sheet, Signatures, SOFT, Tile, WriteBlank, type Signer } from '@/lib/print-kit';
 import { fetchDocPrint, fetchMattPrint, type CompareRow, type PrintPayload, type ViewByKind } from './api';
-import { inr, kg, mins, perKg, qtyFmt, wfLabel } from './ui';
+import { inr, kg, kgRate, mins, perKg, qtyFmt, wfLabel } from './ui';
 
 
 type Cell = string | number | null | undefined;
@@ -212,7 +212,7 @@ export function ChippingDocument({ data }: { data: PrintPayload<ViewByKind['chip
       <Grid cols="1fr 1fr 1fr">
         <Tile label="Total chipped" value={kg(c.totalKg)} />
         <Tile label="Material value" value={`Rs. ${formatAmount(c.totalPaise / 100)}`} />
-        <Tile label="Average rate" value={`Rs. ${formatAmount(c.avgRatePaise / 100_000)} / kg`} />
+        <Tile label="Average rate" value={`Rs. ${kgRate(c.avgRatePaise)} / kg`} />
       </Grid>
       <DocTable
         label="Lots consumed"
@@ -231,11 +231,11 @@ export function ChippingDocument({ data }: { data: PrintPayload<ViewByKind['chip
                 <span style={{ display: 'block', height: '100%', width: `${share}%`, background: '#667085', borderRadius: 2 }} />
               </span>
             </span>,
-            formatAmount(l.ratePaise / 100_000),
+            kgRate(l.ratePaise),
             formatAmount(l.amountPaise / 100),
           ];
         })}
-        foot={['', 'Total', '', '', qtyFmt(c.totalKg), '100%', `${formatAmount(c.avgRatePaise / 100_000)} avg.`, formatAmount(c.totalPaise / 100)]}
+        foot={['', 'Total', '', '', qtyFmt(c.totalKg), '100%', `${kgRate(c.avgRatePaise)} avg.`, formatAmount(c.totalPaise / 100)]}
       />
       <Box style={{ marginBottom: '4mm' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6mm' }}>
@@ -246,7 +246,7 @@ export function ChippingDocument({ data }: { data: PrintPayload<ViewByKind['chip
           <div style={{ textAlign: 'right' }}>
             <div style={{ fontSize: 8.5, fontWeight: 700, letterSpacing: 0.8, color: MUTED }}>AVERAGE RATE</div>
             <div>
-              Rs. {formatAmount(c.totalPaise / 100)} ÷ {qtyFmt(c.totalKg)} kg = <strong>Rs. {formatAmount(c.avgRatePaise / 100_000)} / kg</strong>
+              Rs. {formatAmount(c.totalPaise / 100)} ÷ {qtyFmt(c.totalKg)} kg = <strong>Rs. {kgRate(c.avgRatePaise)} / kg</strong>
             </div>
           </div>
         </div>

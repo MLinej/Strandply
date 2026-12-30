@@ -9,8 +9,10 @@ export const qtyFmt = (n: number) => num.format(n);
 export const kg = (n: number) => `${num.format(n)} kg`;
 /** ₹ from paise. */
 export const inr = (paise: number) => formatAmount(paise / 100, { symbol: true });
-/** "₹7.50/kg" from paise per ton. */
-export const perKg = (paisePerTon: number) => `${formatAmount(paisePerTon / 100_000, { symbol: true })}/kg`;
+/** "7.500" from paise per ton: a rate per kg always shows 3 decimals. */
+export const kgRate = (paisePerTon: number) => formatAmount(paisePerTon / 100_000, { decimals: 3 });
+/** "₹7.500/kg" from paise per ton. */
+export const perKg = (paisePerTon: number) => `₹${kgRate(paisePerTon)}/kg`;
 export const mins = (m: number) => `${Math.floor(m / 60)}h ${m % 60}m`;
 export const stamp = (iso: string) =>
   new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));

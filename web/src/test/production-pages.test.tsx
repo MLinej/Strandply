@@ -200,7 +200,7 @@ describe('Chipping form', () => {
     const dlg = await screen.findByRole('dialog', { name: 'New chipping report' });
     await waitFor(() => expect(within(dlg).getByLabelText('Lot 1').querySelectorAll('option').length).toBe(2));
     fireEvent.change(within(dlg).getByLabelText('Lot 1'), { target: { value: 'pe-1' } });
-    expect(within(dlg).getByText(/= net/).textContent).toContain('₹7.50/kg');
+    expect(within(dlg).getByText(/= net/).textContent).toContain('₹7.500/kg');
     fireEvent.change(within(dlg).getByLabelText('Quantity, lot 1'), { target: { value: '8000' } });
     fireEvent.click(within(dlg).getByRole('button', { name: 'Save report' }));
     expect(await within(dlg).findByText('Only 7,730 kg left')).toBeTruthy();
