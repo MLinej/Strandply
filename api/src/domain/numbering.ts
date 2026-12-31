@@ -5,6 +5,7 @@ import { counterName, docNumber, type Firm } from '../contracts/sales';
 import { DOC_KINDS, type DocKind } from '../contracts/production';
 import { fyOf } from '../contracts/purchase';
 import type { Repos } from '../repos';
+import type { NumberedRecord } from '../repos/workflow';
 import type { TableName } from '../repos/memory/store';
 
 /** Where a series' numbers are stored. */
@@ -26,6 +27,8 @@ export interface NumberSeries {
   year: 'fy' | 'calendar' | null;
   /** A new year starts again at 1 by itself. */
   restarts: boolean;
+  /** Saved records can be numbered again in date order. Only where nothing else keeps a copy of the number. */
+  renumber?: boolean;
   /** `y` is "2026-27", "2026" or "" depending on `year`. */
   counter: (y: string) => string;
   format: (n: number, y: string) => string;
@@ -36,7 +39,7 @@ const pad = (n: number, width: number) => String(n).padStart(width, '0');
 
 const production = (kind: DocKind, table: TableName, pgTable: string) => prod(kind, DOC_KINDS[kind].label, DOC_KINDS[kind].prefix, table, pgTable);
 const prod = (key: string, label: string, prefix: string, table: TableName, pgTable: string): NumberSeries => ({
-  key, module: 'Production', label, year: null, restarts: false,
+  key, module: 'Production', label, year: null, restarts: false, renumber: true,
   counter: () => `PR-${prefix}`,
   format: (n) => `${prefix}-${pad(n, 4)}`,
   column: { table, field: 'docNo', pg: [pgTable, 'doc_no'] },
@@ -154,6 +157,14 @@ export async function nextNumber(tx: Repos, key: string, date: string, at: strin
   const free = await firstFree(tx, s, n, y);
   if (free !== n) await tx.counters.set(s.counter(y), free, at);
   return s.format(free, y);
+}
+
+/** Saved records numbered 1, 2, 3… by date; records of one day keep the order they have now. */
+export function renumberByDate(s: NumberSeries, records: NumberedRecord[]) {
+  const n = (no: string) => Number(/\d+$/.exec(no)?.[0] ?? Infinity);
+  return [...records]
+    .sort((a, b) => a.date.localeCompare(b.date) || n(a.no) - n(b.no) || a.id.localeCompare(b.id))
+    .map((r, i) => ({ ...r, newNo: s.format(i + 1, '') }));
 }
 
 /** The number the next document would get, without using it up. */

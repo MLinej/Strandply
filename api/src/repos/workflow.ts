@@ -22,6 +22,13 @@ import type { ListQuery, ListResult } from './types';
 
 // ── Counters (st_counters) ───────────────────────────────────────────
 
+export interface NumberedRecord {
+  id: string;
+  no: string;
+  /** YYYY-MM-DD */
+  date: string;
+}
+
 export interface CounterRepo {
   /**
    * Adds 1 to the counter and returns the new value. A missing counter starts at 0.
@@ -36,6 +43,10 @@ export interface CounterRepo {
   set(name: string, lastValue: number, at: string): Promise<void>;
   /** Which of `nos` a record already has (upper and lower case count as the same). */
   used(column: NumberColumn, nos: string[]): Promise<string[]>;
+  /** Every live record of a dated table with the number it has. */
+  numbered(column: NumberColumn): Promise<NumberedRecord[]>;
+  /** Gives records other numbers. `no`s may still belong to another record of the same call. Run it in a unit of work. */
+  renumber(column: NumberColumn, changes: { id: string; no: string }[]): Promise<void>;
 }
 
 // ── Requests (st_requests + st_request_items) ────────────────────────

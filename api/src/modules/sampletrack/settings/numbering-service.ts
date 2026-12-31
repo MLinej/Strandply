@@ -1,9 +1,10 @@
-import type { NumberPreview, NumberSeriesView } from '../../../contracts/admin';
-import { firstFree, NUMBER_SERIES, seriesByKey, seriesYear, type NumberSeries } from '../../../domain/numbering';
+import type { NumberPreview, NumberSeriesView, RenumberPlan } from '../../../contracts/admin';
+import { firstFree, NUMBER_SERIES, renumberByDate, seriesByKey, seriesYear, type NumberSeries } from '../../../domain/numbering';
 import { isoNow, type Clock } from '../../../lib/clock';
 import { businessToday } from '../../../lib/dates';
-import { forbidden, notFound } from '../../../lib/errors';
+import { conflict, forbidden, notFound } from '../../../lib/errors';
 import { viewScope, type DataLayer, type Repos } from '../../../repos';
+import { guardFy } from '../../production/common';
 import type { ActivityService } from '../activity-service';
 import type { Actor } from '../actor';
 
@@ -22,7 +23,7 @@ export class NumberingService {
   private async view(repos: Repos, s: NumberSeries): Promise<NumberSeriesView> {
     const y = this.year(s);
     const next = await firstFree(repos, s, (await repos.counters.current(s.counter(y))) + 1, y);
-    return { key: s.key, module: s.module, label: s.label, next, nextNo: s.format(next, y), restarts: s.restarts ? s.year : null, period: s.restarts ? y : null, keepsDeleted: !!s.column.keepsDeleted };
+    return { key: s.key, module: s.module, label: s.label, next, nextNo: s.format(next, y), restarts: s.restarts ? s.year : null, period: s.restarts ? y : null, keepsDeleted: !!s.column.keepsDeleted, canRenumber: !!s.renumber };
   }
 
   /** The next numbers tell how many orders there are, so a user limited to their own or their team's records doesn't get them. */
@@ -67,6 +68,48 @@ export class NumberingService {
         details: `Set the ${s.label} number to ${s.format(next, y)}${after.nextNo === s.format(next, y) ? '' : ` (in use, so the next is ${after.nextNo})`}; it was going to be ${before.nextNo}`,
       });
       return after;
+    });
+  }
+
+  private async plan(repos: Repos, s: NumberSeries): Promise<RenumberPlan> {
+    const all = renumberByDate(s, await repos.counters.numbered(s.column));
+    return {
+      total: all.length,
+      changes: all.filter((r) => r.no !== r.newNo).map((r) => ({ id: r.id, date: r.date, oldNo: r.no, newNo: r.newNo })),
+      nextNo: s.format(all.length + 1, ''),
+    };
+  }
+
+  private findRenumber(key: string) {
+    const s = this.find(key);
+    if (!s.renumber) throw conflict('cannot_renumber', `Saved ${s.label} numbers can’t be changed`);
+    return s;
+  }
+
+  async renumberPlan(key: string): Promise<RenumberPlan> {
+    return this.plan(this.data.repos, this.findRenumber(key));
+  }
+
+  /** Numbers the saved records 1, 2, 3… by date. `seen` is how many changes the admin was shown; if that is out of date, nothing happens. */
+  async renumber(actor: Actor, key: string, seen: number): Promise<RenumberPlan> {
+    const s = this.findRenumber(key);
+    const at = isoNow(this.clock);
+    return this.data.uow.run(async (tx) => {
+      // Writing the counter locks it, so no record gets a number until this is done.
+      await tx.counters.set(s.counter(''), await tx.counters.current(s.counter('')), at);
+      const plan = await this.plan(tx, s);
+      if (plan.changes.length !== seen) throw conflict('list_changed', 'Records were added or changed since you opened this. Check the new list and try again.');
+      await guardFy(tx, ...plan.changes.map((c) => c.date)); // a closed year's records don't change
+      await tx.counters.renumber(s.column, plan.changes.map((c) => ({ id: c.id, no: c.newNo })));
+      await tx.counters.set(s.counter(''), plan.total, at);
+      // Every old number is kept in the log, so a printed copy can still be matched to its record.
+      await this.activity.record(tx, actor, {
+        action: 'Edit',
+        entityType: 'number_series',
+        entityId: s.key,
+        details: `Renumbered ${s.label} by date (${plan.changes.length} of ${plan.total} changed): ${plan.changes.map((c) => `${c.oldNo} → ${c.newNo}`).join(', ')}`,
+      });
+      return plan;
     });
   }
 }

@@ -7,7 +7,7 @@ import type { Session, SessionRepo } from '../sessions';
 import type { SettingsRepo } from '../settings';
 import type { ListQuery } from '../types';
 import type { NumberColumn } from '../../domain/numbering';
-import type { CounterRepo } from '../workflow';
+import type { CounterRepo, NumberedRecord } from '../workflow';
 import { anyOf, listPage, mapUnique, type Db } from './db';
 
 export class PgSessionRepo implements SessionRepo {
@@ -178,5 +178,21 @@ export class PgCounterRepo implements CounterRepo {
       WHERE lower(${sql(column)}) IN ${sql(nos.map((n) => n.toLowerCase()))} ${keepsDeleted ? sql`` : sql`AND deleted_at IS NULL`}`;
     const have = new Set(rows.map((r) => r.no));
     return nos.filter((no) => have.has(no.toLowerCase()));
+  }
+
+  async numbered({ pg: [table, column] }: NumberColumn) {
+    const sql = this.db();
+    return [...(await sql<NumberedRecord[]>`SELECT id, ${sql(column)} AS no, to_char(date, 'YYYY-MM-DD') AS date FROM ${sql(table)} WHERE deleted_at IS NULL`)];
+  }
+
+  /** In two steps: the unique index is checked row by row, so the old numbers must be out of the way first. */
+  async renumber({ pg: [table, column] }: NumberColumn, changes: { id: string; no: string }[]) {
+    if (!changes.length) return;
+    const sql = this.db();
+    const ids = changes.map((c) => c.id);
+    await sql`UPDATE ${sql(table)} SET ${sql(column)} = '~' || id WHERE id = ANY(${ids}::text[])`;
+    await sql`
+      UPDATE ${sql(table)} AS t SET ${sql(column)} = v.no
+      FROM unnest(${ids}::text[], ${changes.map((c) => c.no)}::text[]) AS v(id, no) WHERE t.id = v.id`;
   }
 }

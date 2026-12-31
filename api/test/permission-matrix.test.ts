@@ -74,6 +74,8 @@ const CASES: Case[] = [
 
   { method: 'GET', route: '/api/sampletrack/settings/numbering', path: '/api/sampletrack/settings/numbering', allowed: ADMINS, ok: 200 },
   { method: 'GET', route: '/api/sampletrack/settings/numbering/:key/preview', path: '/api/sampletrack/settings/numbering/chipping/preview?from=1', allowed: ADMINS, ok: 200 },
+  { method: 'GET', route: '/api/sampletrack/settings/numbering/:key/renumber', path: '/api/sampletrack/settings/numbering/chipping/renumber', allowed: ADMINS, ok: 200 },
+  { method: 'POST', route: '/api/sampletrack/settings/numbering/:key/renumber', path: '/api/sampletrack/settings/numbering/chipping/renumber', body: { changes: 0 }, allowed: ADMINS, ok: 422 },
   { method: 'PUT', route: '/api/sampletrack/settings/numbering/:key', path: '/api/sampletrack/settings/numbering/chipping', body: { next: 1 }, allowed: ADMINS, ok: 200 },
 
   { method: 'GET', route: '/api/sampletrack/role-permissions', path: '/api/sampletrack/role-permissions', allowed: ADMINS, ok: 200 },

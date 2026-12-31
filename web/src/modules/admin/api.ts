@@ -6,6 +6,7 @@ import type {
   NumberPreview,
   NumberSeriesView,
   PublicUser,
+  RenumberPlan,
   RoleKey,
   RolePermissionsView,
   TeamInput,
@@ -173,6 +174,26 @@ export function useResetNumber() {
   return useMutation({
     mutationFn: ({ key, next }: { key: string; next: number }) => api<NumberSeriesView>(`${ST}/settings/numbering/${key}`, { method: 'PUT', body: { next } }),
     onSuccess: () => void qc.invalidateQueries(),
+  });
+}
+
+/** What numbering a series again by date would change. */
+export function useRenumberPlan(key: string | null) {
+  return useQuery({
+    queryKey: [...adminKeys.numbers, 'renumber', key],
+    enabled: !!key,
+    staleTime: 0,
+    gcTime: 0,
+    queryFn: ({ signal }) => api<RenumberPlan>(`${ST}/settings/numbering/${key}/renumber`, { signal }),
+  });
+}
+
+/** `changes`: how many the admin was shown. The server refuses if that is no longer right. Every page may show a number, so all are refreshed. */
+export function useRenumber() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ key, changes }: { key: string; changes: number }) => api<RenumberPlan>(`${ST}/settings/numbering/${key}/renumber`, { method: 'POST', body: { changes } }),
+    onSettled: () => void qc.invalidateQueries(),
   });
 }
 

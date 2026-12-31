@@ -244,6 +244,17 @@ export interface NumberSeriesView {
   period: string | null;
   /** Numbers of deleted records can't be given again. */
   keepsDeleted: boolean;
+  /** Saved records can be numbered again from 1 by date. */
+  canRenumber: boolean;
+}
+
+/** What numbering a series again by date does. */
+export interface RenumberPlan {
+  total: number;
+  /** Only the records whose number changes, oldest first. */
+  changes: { id: string; date: string; oldNo: string; newNo: string }[];
+  /** What the next new record gets afterwards. */
+  nextNo: string;
 }
 
 export interface NumberPreview {

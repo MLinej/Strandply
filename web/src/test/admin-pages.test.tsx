@@ -88,7 +88,8 @@ function fakeApi({ canManage = true } = {}) {
         pendingRequests: [{ id: 'r1', reqNo: 'REQ-0001', partyName: 'Pune Traders', date: '2026-10-01', priority: 'Normal' }],
       });
     if (url.startsWith('/api/sampletrack/settings/numbering')) {
-      const row = { key: 'chipping', module: 'Production', label: 'Chipping report', next: 17, nextNo: 'CHR-0017', restarts: null, period: null, keepsDeleted: false };
+      const row = { key: 'chipping', module: 'Production', label: 'Chipping report', next: 17, nextNo: 'CHR-0017', restarts: null, period: null, keepsDeleted: false, canRenumber: true };
+      if (url.endsWith('/renumber')) return json({ total: 3, changes: [{ id: 'c2', date: '2026-04-10', oldNo: 'CHR-0026', newNo: 'CHR-0002' }, { id: 'c3', date: '2026-04-12', oldNo: 'CHR-0027', newNo: 'CHR-0003' }], nextNo: 'CHR-0004' });
       if (init?.method === 'PUT') return json({ ...row, next: 3, nextNo: 'CHR-0003' });
       return json(url.includes('/preview') ? { askedNo: 'CHR-0001', nextNo: 'CHR-0003', next: 3 } : { rows: [row] });
     }
@@ -199,6 +200,19 @@ describe('Number series page', () => {
     await waitFor(() => expect(calls(fetchFn, 'PUT')).toHaveLength(1));
     const put = calls(fetchFn, 'PUT')[0]!;
     expect([put.url, JSON.parse(String(put.body.body))]).toEqual(['/api/sampletrack/settings/numbering/chipping', { next: 1 }]);
+  });
+
+  it('renumbers saved records only after showing every change', async () => {
+    const fetchFn = fakeApi();
+    renderAt('/admin/numbers', admin);
+    fireEvent.click(await screen.findByRole('button', { name: 'Renumber Chipping report by date' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Renumber Chipping report by date' });
+    expect((await within(dialog).findByText('CHR-0026')).closest('tr')!.textContent).toContain('CHR-0002');
+    expect(calls(fetchFn, 'POST')).toHaveLength(0);
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Change 2 numbers' }));
+    await waitFor(() => expect(calls(fetchFn, 'POST')).toHaveLength(1));
+    const post = calls(fetchFn, 'POST')[0]!;
+    expect([post.url, JSON.parse(String(post.body.body))]).toEqual(['/api/sampletrack/settings/numbering/chipping/renumber', { changes: 2 }]);
   });
 });
 

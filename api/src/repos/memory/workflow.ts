@@ -67,6 +67,17 @@ export class MemoryCounterRepo implements CounterRepo {
     }
     return nos.filter((no) => have.has(no.toLowerCase()));
   }
+
+  async numbered({ table, field }: NumberColumn) {
+    const rows = [...(this.store.tables[table].values() as Iterable<object>)] as Record<string, unknown>[];
+    return rows.filter((r) => !r.deletedAt).map((r) => ({ id: String(r.id), no: String(r[field]), date: String(r.date) }));
+  }
+
+  async renumber({ table, field }: NumberColumn, changes: { id: string; no: string }[]) {
+    const rows = this.store.tables[table] as unknown as Map<string, object>;
+    for (const { id, no } of changes) rows.set(id, { ...rows.get(id)!, [field]: no });
+    this.store.changed();
+  }
 }
 
 /** Joined row used for search and sort. Stripped back to RequestView before returning. */
