@@ -26,6 +26,7 @@ export function Combo({
   placeholder = 'Type to search',
   ariaLabel,
   required,
+  emptyText = 'Nothing matches',
 }: {
   label?: string;
   value: string | null;
@@ -37,6 +38,8 @@ export function Combo({
   ariaLabel?: string;
   /** Red asterisk after the label. */
   required?: boolean;
+  /** Shown in place of the list when it has nothing to offer: say why if it isn't the search. */
+  emptyText?: string;
 }) {
   const id = useId();
   const listId = `${id}-list`;
@@ -132,7 +135,7 @@ export function Combo({
         {open && (
           <ul id={listId} role="listbox" className="absolute left-0 right-0 top-full z-20 mt-1 max-h-60 overflow-y-auto rounded border border-border bg-card py-1 shadow-overlay">
             {matches.length === 0 ? (
-              <li className="px-3 py-2 text-base text-muted">Nothing matches</li>
+              <li className="px-3 py-2 text-base text-muted">{emptyText}</li>
             ) : (
               matches.map((o, i) => (
                 <li

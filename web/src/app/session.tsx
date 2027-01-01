@@ -33,6 +33,7 @@ export interface SessionUser {
   st: PermissionSetView;
   /** Only a Super Admin edits role permissions, purges the activity log and manages Super Admin accounts. */
   isSuperadmin?: boolean;
+  viewLevel?: ViewLevelKey;
 }
 
 /** GET /api/me (see api/src/auth/routes.ts). */
@@ -59,6 +60,7 @@ export function toSessionUser(me: MePayload): SessionUser {
     permissions: me.erp.permissions,
     st: me.permissions,
     isSuperadmin: me.isSuperadmin,
+    viewLevel: me.viewLevel,
   };
 }
 

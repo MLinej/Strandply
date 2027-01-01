@@ -4,6 +4,7 @@ import { Button, Input, Modal, Select, Textarea, useToast } from '@/components/u
 import { formatDate } from '@/lib/format';
 import { errorMessage, fieldErrors } from '../../samples/ui/errors';
 import { useDocList, useDocOne, useFirmFilter, useSalesMeta, useSalesOptions, useSaveDoc } from '../api';
+import { orderEmptyText } from './picker-text';
 import { inr, qtyFmt, rupeesText, sqmFmt, toPaise, TotalsBlock } from '../ui';
 import { Combo } from '@/components/ui';
 
@@ -32,7 +33,8 @@ export function InvoiceForm({ open, doc, soId: presetSo, onClose, onSaved }: { o
   const firm = useFirmFilter();
   const opts = useSalesOptions({ enabled: open }).data;
   const save = useSaveDoc('invoices');
-  const openOrders = useDocList('orders', { pageSize: 100, sort: '-date', filters: { firm, status: 'open' } }, { enabled: open && !doc }).data?.rows ?? [];
+  const ordersQuery = useDocList('orders', { pageSize: 100, sort: '-date', filters: { firm, status: 'open' } }, { enabled: open && !doc });
+  const openOrders = ordersQuery.data?.rows ?? [];
   const [f, setF] = useState<Form>(EMPTY);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const so = useDocOne('orders', f.soId).data;
@@ -154,7 +156,7 @@ export function InvoiceForm({ open, doc, soId: presetSo, onClose, onSaved }: { o
             {doc ? (
               <Input label="Sales order" value={doc.soNo ?? '—'} readOnly />
             ) : (
-              <Combo required label="Sales order" value={f.soId} options={so && !orderOptions.some((o) => o.id === so.id) ? [...orderOptions, { id: so.id, label: so.soNo, hint: so.shipTo }] : orderOptions} onChange={(id) => setF({ ...f, soId: id, lines: [] })} error={errors.soId} placeholder="Search SO no. or party" />
+              <Combo required label="Sales order" value={f.soId} options={so && !orderOptions.some((o) => o.id === so.id) ? [...orderOptions, { id: so.id, label: so.soNo, hint: so.shipTo }] : orderOptions} onChange={(id) => setF({ ...f, soId: id, lines: [] })} error={errors.soId} placeholder="Search SO no. or party" emptyText={orderEmptyText(ordersQuery)} />
             )}
           </div>
           <Input label="Customer PO" value={so?.poNo ?? ''} readOnly />

@@ -18,6 +18,7 @@ import {
 import { Button, Input, Modal, Select, Textarea, useToast } from '@/components/ui';
 import { errorMessage, fieldErrors } from '../../samples/ui/errors';
 import { useSalesMeta, useSalesOptions, useSaveDoc } from '../api';
+import { usePartyEmptyText } from './picker-text';
 import { FirmSelect, inr, qtyFmt, rupeesText, toPaise, TotalsBlock, useDefaultFirm } from '../ui';
 import { Combo } from '@/components/ui';
 
@@ -58,7 +59,9 @@ const fromLine = (l: OrderLine): Line => blank({ itemId: l.itemId, brand: l.bran
 export function OrderForm({ kind, open, doc, onClose, onSaved }: { kind: Kind; open: boolean; doc: Doc | null; onClose: () => void; onSaved: (d: Doc) => void }) {
   const toast = useToast();
   const meta = useSalesMeta().data;
-  const opts = useSalesOptions({ enabled: open }).data;
+  const optsQuery = useSalesOptions({ enabled: open });
+  const opts = optsQuery.data;
+  const noParty = usePartyEmptyText(optsQuery);
   const save = useSaveDoc(kind);
   const defaultFirm = useDefaultFirm();
   const [f, setF] = useState<Form>(() => empty(defaultFirm, ''));
@@ -251,9 +254,9 @@ export function OrderForm({ kind, open, doc, onClose, onSaved }: { kind: Kind; o
           )}
         </div>
         <div className="grid gap-3 sm:grid-cols-2 [&>*]:min-w-0">
-          <Combo required label="Bill to" value={f.billToId} options={partyOpts} onChange={setBillTo} error={errors.billToId} disabled={locked} placeholder="Search party name, code or city" />
+          <Combo required label="Bill to" value={f.billToId} options={partyOpts} onChange={setBillTo} error={errors.billToId} disabled={locked} placeholder="Search party name, code or city" emptyText={noParty} />
           <div className="flex flex-col gap-1">
-            <Combo label="Ship to" value={f.shipToId} options={partyOpts} onChange={(id) => set('shipToId', id)} error={errors.shipToId} disabled={locked} placeholder="Same as bill to" />
+            <Combo label="Ship to" value={f.shipToId} options={partyOpts} onChange={(id) => set('shipToId', id)} error={errors.shipToId} disabled={locked} placeholder="Same as bill to" emptyText={noParty} />
             {!locked && f.shipToId && f.shipToId !== f.billToId && (
               <button type="button" className="self-start text-caption font-medium text-muted underline hover:text-ink" onClick={() => set('shipToId', f.billToId)}>
                 Same as bill to
