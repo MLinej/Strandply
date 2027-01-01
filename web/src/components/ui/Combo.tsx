@@ -10,11 +10,12 @@ export interface ComboOption {
   hint?: string | null;
 }
 
-const MAX = 50;
+/** Options drawn at a time; more are added as the list is scrolled. */
+const STEP = 50;
 
 /**
  * Searchable picker over a list already loaded (parties, items). Matches every word typed, in the label
- * or hint, and shows the first 50. Picked value shows as a chip with a clear button.
+ * or hint; scrolling shows the whole list. Picked value shows as a chip with a clear button.
  */
 export function Combo({
   label,
@@ -46,13 +47,15 @@ export function Combo({
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  const [shown, setShown] = useState(STEP);
   const inputRef = useRef<HTMLInputElement>(null);
   const picked = value ? options.find((o) => o.id === value) : null;
-  const matches = useMemo(() => {
+  const all = useMemo(() => {
     const words = text.toLowerCase().split(/\s+/).filter(Boolean);
-    const hits = words.length ? options.filter((o) => words.every((w) => `${o.label} ${o.hint ?? ''}`.toLowerCase().includes(w))) : options;
-    return hits.slice(0, MAX);
+    return words.length ? options.filter((o) => words.every((w) => `${o.label} ${o.hint ?? ''}`.toLowerCase().includes(w))) : options;
   }, [options, text]);
+  const matches = all.slice(0, shown);
+  const more = all.length - matches.length;
 
   function choose(o: ComboOption) {
     onChange(o.id);
@@ -60,14 +63,22 @@ export function Combo({
     setOpen(false);
   }
 
+  /** Keyboard: keeps the highlighted option drawn and in view. */
+  function move(to: number) {
+    if (to < 0) return;
+    setActive(to);
+    if (to >= shown) setShown(to + STEP);
+    requestAnimationFrame(() => document.getElementById(`${listId}-${to}`)?.scrollIntoView?.({ block: 'nearest' }));
+  }
+
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       setOpen(true);
-      setActive((a) => Math.min(a + 1, matches.length - 1));
+      move(Math.min(active + 1, all.length - 1));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      setActive((a) => Math.max(a - 1, 0));
+      move(Math.max(active - 1, 0));
     } else if (e.key === 'Enter' && open && matches[active]) {
       e.preventDefault();
       choose(matches[active]!);
@@ -125,15 +136,28 @@ export function Combo({
               setText(e.target.value);
               setOpen(true);
               setActive(0);
+              setShown(STEP);
             }}
-            onFocus={() => setOpen(true)}
+            onFocus={() => {
+              setOpen(true);
+              setActive(0);
+              setShown(STEP);
+            }}
             onBlur={() => setTimeout(() => setOpen(false), 120)}
             onKeyDown={onKeyDown}
             className="h-full min-w-0 flex-1 bg-transparent placeholder:text-faint focus-visible:outline-none"
           />
         </div>
         {open && (
-          <ul id={listId} role="listbox" className="absolute left-0 right-0 top-full z-20 mt-1 max-h-60 overflow-y-auto rounded border border-border bg-card py-1 shadow-overlay">
+          <ul
+            id={listId}
+            role="listbox"
+            onScroll={(e) => {
+              const el = e.currentTarget;
+              if (more > 0 && el.scrollHeight - el.scrollTop - el.clientHeight < 200) setShown((n) => n + STEP);
+            }}
+            className="absolute left-0 right-0 top-full z-20 mt-1 max-h-60 overflow-y-auto rounded border border-border bg-card py-1 shadow-overlay"
+          >
             {matches.length === 0 ? (
               <li className="px-3 py-2 text-base text-muted">{emptyText}</li>
             ) : (
@@ -152,6 +176,11 @@ export function Combo({
                   {o.hint && <span className="text-muted"> · {o.hint}</span>}
                 </li>
               ))
+            )}
+            {more > 0 && (
+              <li role="presentation" className="px-3 py-1.5 text-caption text-muted">
+                {more} more. Scroll down, or type to search.
+              </li>
             )}
           </ul>
         )}
