@@ -346,6 +346,29 @@ describe('permissions per user', () => {
     expect((await w.get(a, '/api/me')).erp.permissions).not.toContain('*');
   });
 
+  it('a user added to a team has their role’s permissions; the admin also sets the manager’s', async () => {
+    const w = await world();
+    const a = await w.login('admin');
+    const view = (id: string) => w.get<UserPermissionsView>(a, `${ST}/users/${id}/permissions`);
+    const teams = (await w.get<TeamsView>(a, `${ST}/teams`)).rows;
+    expect(teams[0]!.manager).toMatchObject({ id: w.ids.meena, ownPermissions: false });
+    // Different roles in one team: each has what their own role gives.
+    const disha = await w.user('disha', 'Disha Dispatch', 'user', null, 'dispatch');
+    expect((await w.request('PATCH', `${ST}/teams/${w.teamId}`, { cookie: a, body: { memberIds: [w.ids.suresh, disha] } })).status).toBe(200);
+    for (const id of [w.ids.suresh, disha]) expect(await view(id)).toMatchObject({ own: false, permissions: (await view(id)).role });
+    expect((await view(disha)).permissions).not.toEqual((await view(w.ids.suresh)).permissions);
+    // The manager gets a page from the admin, and can then give it to a member.
+    const give = async (cookie: string, id: string) => {
+      const p = (await view(id)).permissions as PermissionSet;
+      return (await (await put(w, cookie, id, { ...p, pages: [...p.pages, 'sales_orders'] })).json()) as UserPermissionsView;
+    };
+    expect((await give(w.as.meena, w.ids.suresh)).permissions.pages).not.toContain('sales_orders');
+    expect((await give(a, w.ids.meena)).own).toBe(true);
+    expect((await w.get<TeamsView>(a, `${ST}/teams`)).rows[0]!.manager!.ownPermissions).toBe(true);
+    expect((await give(w.as.meena, w.ids.suresh)).permissions.pages).toContain('sales_orders');
+    expect((await give(a, disha)).own).toBe(true);
+  });
+
   it('a new role starts from what it gives', async () => {
     const w = await world();
     await put(w, w.su, w.ids.suresh, perms({ pages: ['settings'] }));

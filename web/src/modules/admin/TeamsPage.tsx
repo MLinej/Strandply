@@ -1,8 +1,8 @@
 import { KeyRound, Pencil, Plus, Trash2, UsersRound } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
-import type { TeamView } from '@contracts/admin';
+import type { PublicUser, TeamView } from '@contracts/admin';
 import { useSession } from '@/app/session';
-import { Button, Card, EmptyState, Input, Modal, MultiSelect, Select, Skeleton, StatusPill, useToast } from '@/components/ui';
+import { Button, Card, EmptyState, Input, Modal, MultiSelect, Pill, Select, Skeleton, StatusPill, useToast } from '@/components/ui';
 import { ConfirmDialog } from '../samples/ui/ConfirmDialog';
 import { errorMessage, fieldErrors } from '../samples/ui/errors';
 import { PageHeader } from '../samples/ui/PageHeader';
@@ -64,6 +64,7 @@ function TeamForm({ open, team, teams, onClose }: { open: boolean; team: TeamVie
           hint={manager?.viewLevel === 'user' ? `${manager.name} is at User level and would still see only their own records. Set them to Team level on the Users page.` : 'Can set the permissions of the members, up to their own.'}
         />
         <MultiSelect label="Members" placeholder="Pick the members" options={users.map((u) => ({ value: u.id, label: `${u.name} · ${u.roleLabel}` }))} value={f.memberIds} onChange={(memberIds) => setF((x) => ({ ...x, memberIds }))} />
+        <p className="text-caption text-faint">Everyone keeps the permissions of their role until you or the manager change them on the team’s card.</p>
         {errors.memberIds && <p className="text-caption text-primary">{errors.memberIds}</p>}
         {moving.length > 0 && <p className="text-sm text-muted">{moving.map((u) => `${u.name} moves here from ${teams.find((t) => t.id === u.teamId)?.name ?? 'another team'}`).join('. ')}.</p>}
       </form>
@@ -71,10 +72,36 @@ function TeamForm({ open, team, teams, onClose }: { open: boolean; team: TeamVie
   );
 }
 
-/** Teams: admins add them, and pick the manager and members; a manager sees their own and sets the members' permissions. */
+/** One person of a team, with what they may do. Nobody changes their own or a Super Admin's permissions. */
+function PersonRow({ user: u, manager = false, onPermissions }: { user: PublicUser; manager?: boolean; onPermissions: (id: string) => void }) {
+  const me = useSession().user;
+  const everything = u.role === 'superadmin';
+  return (
+    <li className="flex flex-wrap items-center gap-2 px-4 py-2.5">
+      <span className="min-w-0 flex-1 leading-tight">
+        <span className="block truncate font-semibold text-ink">
+          {u.name}
+          {u.id === me.id && <span className="ml-1.5 text-caption font-normal text-faint">(you)</span>}
+        </span>
+        <span className="text-caption text-muted">
+          {u.roleLabel} · {VIEW_LEVEL_LABEL[everything ? 'organisation' : u.viewLevel]} level · {everything ? 'every permission' : u.ownPermissions ? 'custom permissions' : 'role permissions'}
+        </span>
+      </span>
+      {manager && <Pill tone="purple">Manager</Pill>}
+      {u.status !== 'Active' && <StatusPill status={u.status} />}
+      {u.id !== me.id && !everything && (
+        <Button size="sm" icon={KeyRound} aria-label={`Permissions of ${u.name}`} onClick={() => onPermissions(u.id)}>
+          Permissions
+        </Button>
+      )}
+    </li>
+  );
+}
+
+/** Teams: admins add them, and pick the manager and members; a manager sees their own and sets the members' permissions. Admins set the manager's here too. */
 export function TeamsPage() {
   const toast = useToast();
-  const { user: me, canDo } = useSession();
+  const { canDo } = useSession();
   const query = useTeams();
   const remove = useDeleteTeam();
   const [form, setForm] = useState<TeamView | 'new' | null>(null);
@@ -99,7 +126,7 @@ export function TeamsPage() {
     <div className="flex flex-col gap-3.5 p-6">
       <PageHeader
         title="Teams"
-        description={manage || !query.data ? 'Who works together, and who manages them.' : 'The people you manage. You can give them any permission you have yourself.'}
+        description={manage || !query.data ? 'Who works together, and who manages them. Everyone starts with the permissions of their role; you or their manager can change them at any time.' : 'The people you manage. You can give them any permission you have yourself.'}
         actions={
           canEdit && (
             <Button variant="primary" icon={Plus} onClick={() => setForm('new')}>
@@ -125,35 +152,28 @@ export function TeamsPage() {
               <div className="flex items-center gap-2 border-b border-divider px-4 py-3">
                 <div className="min-w-0 flex-1">
                   <h2 className="truncate text-base font-semibold text-ink">{t.name}</h2>
-                  <p className="text-sm text-muted">{t.managerName ? `Manager: ${t.managerName}` : 'No manager'}</p>
+                  <p className="text-sm text-muted">
+                    {t.members.length} member{t.members.length === 1 ? '' : 's'}
+                    {!t.managerName && ' · no manager'}
+                  </p>
                 </div>
                 {canEdit && <Button size="sm" icon={Pencil} aria-label={`Edit ${t.name}`} onClick={() => setForm(t)} />}
                 {manage && canDo('delete') && <Button size="sm" icon={Trash2} aria-label={`Delete ${t.name}`} onClick={() => setDeleting(t)} />}
               </div>
-              {t.members.length === 0 ? (
-                <p className="px-4 py-3 text-base text-muted">Nobody in this team yet.</p>
+              {t.manager && (
+                <ul className="border-b border-divider bg-page">
+                  <PersonRow user={t.manager} manager onPermissions={setPermissionsOf} />
+                </ul>
+              )}
+              {t.members.every((u) => u.id === t.managerId) ? (
+                <p className="px-4 py-3 text-base text-muted">{t.manager ? 'No other members yet.' : 'Nobody in this team yet.'}</p>
               ) : (
                 <ul className="divide-y divide-divider">
-                  {t.members.map((u) => (
-                    <li key={u.id} className="flex flex-wrap items-center gap-2 px-4 py-2.5">
-                      <span className="min-w-0 flex-1 leading-tight">
-                        <span className="block truncate font-semibold text-ink">
-                          {u.name}
-                          {u.id === me.id && <span className="ml-1.5 text-caption font-normal text-faint">(you)</span>}
-                        </span>
-                        <span className="text-caption text-muted">
-                          {u.roleLabel} · {VIEW_LEVEL_LABEL[u.role === 'superadmin' ? 'organisation' : u.viewLevel]} level
-                          {u.ownPermissions && ' · own permissions'}
-                        </span>
-                      </span>
-                      {u.status !== 'Active' && <StatusPill status={u.status} />}
-                      {u.id !== me.id && u.role !== 'superadmin' && (
-                        <Button size="sm" icon={KeyRound} aria-label={`Permissions of ${u.name}`} onClick={() => setPermissionsOf(u.id)}>
-                          Permissions
-                        </Button>
-                      )}
-                    </li>
-                  ))}
+                  {t.members
+                    .filter((u) => u.id !== t.managerId)
+                    .map((u) => (
+                      <PersonRow key={u.id} user={u} onPermissions={setPermissionsOf} />
+                    ))}
                 </ul>
               )}
             </Card>

@@ -52,11 +52,13 @@ export class TeamService {
 
   private async views(teams: Team[], repos: Repos = this.data.repos): Promise<TeamView[]> {
     const [members, managers] = await Promise.all([repos.users.listByTeams(teams.map((t) => t.id)), repos.users.getByIds(teams.map((t) => t.managerId).filter((x): x is string => !!x))]);
+    const byId = new Map(managers.map((u) => [u.id, toPublicUser(u)]));
     return teams.map((t) => ({
       id: t.id,
       name: t.name,
       managerId: t.managerId,
-      managerName: managers.find((u) => u.id === t.managerId)?.name ?? null,
+      managerName: byId.get(t.managerId ?? '')?.name ?? null,
+      manager: byId.get(t.managerId ?? '') ?? null,
       members: members.filter((u) => u.teamId === t.id).map(toPublicUser),
       updatedAt: t.updatedAt,
     }));

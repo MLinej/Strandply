@@ -144,6 +144,8 @@ export interface TeamView {
   name: string;
   managerId: string | null;
   managerName: string | null;
+  /** The manager's account (they may or may not be a member too). */
+  manager: PublicUser | null;
   members: PublicUser[];
   updatedAt: string;
 }

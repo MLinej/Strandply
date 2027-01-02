@@ -57,7 +57,7 @@ const perms = (role: RolePermissionsView['role'], pages: string[], locked = fals
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
-const team: TeamView = { id: 't1', name: 'Marketing', managerId: 'u-mgr', managerName: 'Meena Manager', members: [user({ viewLevel: 'user', teamId: 't1' })], updatedAt: '2026-10-01T00:00:00Z' };
+const team: TeamView = { id: 't1', name: 'Marketing', managerId: 'u-mgr', managerName: 'Meena Manager', manager: user({ id: 'u-mgr', username: 'meena', name: 'Meena Manager', viewLevel: 'team', ownPermissions: false }), members: [user({ viewLevel: 'user', teamId: 't1' })], updatedAt: '2026-10-01T00:00:00Z' };
 /** Meena may give requests, parties and edit; Ankit also has the settings page, which she can't touch. */
 const ankit: UserPermissionsView = {
   user: team.members[0]!,
@@ -166,6 +166,17 @@ describe('View levels, teams and own permissions', () => {
     await waitFor(() => expect(calls(fetchFn, 'POST')).toHaveLength(1));
     expect(JSON.parse(String(calls(fetchFn, 'POST')[0]!.body.body))).toMatchObject({ viewLevel: 'team', teamId: 't1' });
     expect(await screen.findByRole('dialog', { name: 'Ankit Marketing’s permissions' })).toBeTruthy();
+  });
+
+  it('an admin opens the manager’s permissions from the team; the manager has no button for their own', async () => {
+    const fetchFn = fakeApi();
+    renderAt('/admin/teams', admin);
+    fireEvent.click(await screen.findByRole('button', { name: 'Permissions of Meena Manager' }));
+    await waitFor(() => expect(fetchFn.mock.calls.some(([u]) => String(u) === '/api/sampletrack/users/u-mgr/permissions')).toBe(true));
+    cleanup();
+    renderAt('/admin/teams', { ...admin, id: 'u-mgr' });
+    await screen.findByText('(you)');
+    expect(screen.queryByRole('button', { name: 'Permissions of Meena Manager' })).toBeNull();
   });
 
   it('a manager sees their team and changes only what they have themselves', async () => {
